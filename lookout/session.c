@@ -11,6 +11,7 @@ static const char *const KNOWS[] = { "0.21", "0.17", "0.16", "0.15", "0.14", "0.
 static const char FAR[] = "far";       /* the same for a stretch from the history on disk */
 static const char DAY[] = "day";       /* and for the lanes in use over hours */
 static const char UNITS[] = "units";   /* and, with a number, of a question about what held them */
+static const char WHY[] = "why";       /* and, with a number, of what kept the machine busy */
 static const char PAST[] = "used";      /* the key of the lanes in use over the last ten minutes */
 
 void session_begin(session *s, void (*send)(void *to, const char *message), void *to)
@@ -57,6 +58,7 @@ void session_lost(session *s)
     past_clear(&s->back);
     past_clear(&s->coming);
     day_clear(&s->day);
+    causes_clear(&s->causes);
 }
 
 /* A question whose answer has not come in SESSION_ANSWER is let go, so that it is asked again: an
@@ -242,6 +244,29 @@ const day *session_day(session *s, double from, double to, double now)
     return d;
 }
 
+bool session_ask_causes(session *s, double at, double about, double now)
+{
+    causes *c = &s->causes;
+    causes_clear(c);
+    c->at = at;
+    c->about = about > CAUSES_ABOUT ? about : CAUSES_ABOUT;
+    if (!s->state || !s->live)
+        return false;
+    char m[192];
+    c->waiting = true;
+    snprintf(m, sizeof m, "{\"t\": \"history\", \"key\": \"%s%d\", \"what\": \"causes\", \"from\": %.3f, \"to\": %.3f%s}",
+             WHY, ++c->asked, at - c->about, at + c->about < now ? at + c->about : now, has_store(s) ? ", \"earlier\": true" : "");
+    s->send(s->to, m);
+    return true;
+}
+
+static bool answers_why(const causes *c, const json *m)
+{
+    char key[32];
+    snprintf(key, sizeof key, "%s%d", WHY, c->asked);
+    return c->waiting && json_is_text(json_get(m, "key"), key);
+}
+
 static bool answers_day(const day *d, const json *m)
 {
     char key[32];
@@ -283,6 +308,8 @@ static bool take_no(session *s, const json *no, double now)
         s->coming.refused = now;
         past_move(&s->back, &s->coming);
     }
+    if (answers_why(&s->causes, no))
+        causes_clear(&s->causes);       /* a Warden from before it keeps none */
     if (answers_day(&s->day, no)) {
         const char *why = json_get_string(no, "why");
         snprintf(s->day.why, sizeof s->day.why, "%s", why ? why : "Warden did not answer");
@@ -371,6 +398,10 @@ bool session_message(session *s, const char *text, size_t length, double now)
     } else if (strcmp(kind, "history") == 0 && json_is_text(json_get(m, "key"), PAST)) {
         trace_past(&s->used, m);
         changed = true;
+    } else if (strcmp(kind, "history") == 0 && answers_why(&s->causes, m)) {
+        causes_clear(&s->causes);
+        s->causes.answer = m;           /* kept: it is not freed here */
+        return false;
     } else if (strcmp(kind, "history") == 0 && answers_day(&s->day, m)) {
         day_answer(&s->day, m);
         changed = true;

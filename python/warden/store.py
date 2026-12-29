@@ -72,6 +72,12 @@ create index job_went on job(went);
 SLEPT = "create table if not exists slept(warden integer, began real, ended real)"
 
 
+# What kept the machine busy while the brake was on (`causes.py`; owner, 2026-12-29), a snapshot as
+# JSON: a table that came later too.
+CAUSE = "create table if not exists cause(at real, warden integer, what text)"
+CAUSE_AT = "create index if not exists cause_at on cause(at)"
+
+
 # SQLite's errors that are one entry's and not the file's. Every other error of SQLite's or of
 # the system's is the file's; what is neither is a fault here, and one entry's too.
 ENTRY = (
@@ -208,6 +214,9 @@ class Store:
     def level(self, at, budget, on=None, held=None, busy=None):
         self._q.put(("level", at, budget, on, held, busy))
 
+    def cause(self, what):
+        self._q.put(("cause", what))
+
     def close(self):
         """Write what is waiting, for a few seconds at most."""
         self._stop.set()
@@ -257,6 +266,8 @@ class Store:
                     if column not in {r[1] for r in db.execute("pragma table_info(%s)" % table)}:
                         db.execute("alter table %s add column %s %s" % (table, column, kind))
             db.execute(SLEPT)
+            db.execute(CAUSE)
+            db.execute(CAUSE_AT)
             db.execute(LEVEL_AT)
             # What an earlier Warden left running ended when that one did.
             db.execute(
@@ -463,6 +474,7 @@ class Store:
             "delete from level where warden in (select n from warden where last < ?)", (before,)
         )
         db.execute("delete from slept where ended < ?", (before,))
+        db.execute("delete from cause where at < ?", (before,))
         # A Warden that runs for longer than the days kept has its old samples of the load go.
         db.execute("delete from level where at < ? and busy is not null", (before,))
         db.execute("delete from warden where last < ? and n != ?", (before, self.warden))
@@ -495,6 +507,12 @@ class Store:
         self._db.execute(
             "insert into level(warden, at, budget, brake, kept, busy) values(?, ?, ?, ?, ?, ?)",
             (self.warden, at, budget, None if on is None else int(on), held, busy),
+        )
+
+    def _on_cause(self, what):
+        self._db.execute(
+            "insert into cause values(?, ?, ?)",
+            (what["at"], self.warden, json.dumps(what, separators=(",", ":"))),
         )
 
     def _name(self, ident, unit):
@@ -677,6 +695,27 @@ def read(path, start, end, warden, since, days=None, now=None):
             raise TooMany("the stretch has more than %d records: ask for a shorter one" % MOST)
         out = [_record(r, warden) for r in sorted(rows, key=lambda r: r[10])]
         return out, _levels(db, start, end, warden), first
+    finally:
+        db.close()
+
+
+def causes(path, start, end, warden, since, most):
+    """The last `most` snapshots of what kept the machine busy between `start` and `end`, in
+    order, but for those that Warden number `warden` has in memory, which are from `since` on; an
+    earlier Warden's say which, as its records do. For a thread that is not the dispatcher's."""
+    db = _reader(path)
+    try:
+        out = []
+        for n, what in db.execute(
+            "select warden, what from cause where at >= ? and at <= ? "
+            "and (warden != ? or at < ?) order by at desc limit ?",
+            (start, end, warden, since, most),
+        ):
+            got = json.loads(what)
+            if n != warden:
+                got["warden"] = n
+            out.append(got)
+        return out[::-1]
     finally:
         db.close()
 

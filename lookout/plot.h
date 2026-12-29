@@ -67,6 +67,10 @@ box lanes_layout(picture *p, const plot_wants *w);
 /* What the mouse says at a point of the plot. Empty for nothing. */
 void chart_tip(char *tip, size_t room, const plot_wants *w, box plot, int x, int y);
 void lanes_tip(char *tip, size_t room, const plot_wants *w, box plot, int x, int y);
+/* Whether the brake held back lanes at a point of the plot: for the chart, in its column. In
+   `about` the seconds that column covers. */
+bool chart_braked(const plot_wants *w, box plot, int x, double *about);
+bool lanes_braked(const plot_wants *w, box plot, int x, int y, double *about);
 
 /* ---- for the two views themselves */
 

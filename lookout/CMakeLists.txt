@@ -22,7 +22,7 @@ add_link_options(/INCREMENTAL:NO)
 add_compile_definitions(UNICODE _UNICODE _CRT_SECURE_NO_WARNINGS _WIN32_WINNT=0x0A00)
 
 # Everything but the window and the pipe.
-set(CORE json.c chart.c day.c lanes.c past.c picture.c plot.c session.c state.c strip.c
+set(CORE json.c causes.c chart.c day.c lanes.c past.c picture.c plot.c session.c state.c strip.c
          titlebar.c trace.c)
 add_library(lookout_core STATIC ${CORE})
 

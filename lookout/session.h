@@ -6,6 +6,7 @@
 #ifndef LOOKOUT_SESSION_H
 #define LOOKOUT_SESSION_H
 
+#include "causes.h"
 #include "day.h"
 #include "json.h"
 #include "past.h"
@@ -35,6 +36,7 @@ typedef struct {
     past back;                  /* and a stretch of it from further back, once a view is there */
     past coming;                /* the next such stretch, while it is asked for */
     day day;                    /* the lanes in use over hours, once a view shows so long a time */
+    causes causes;              /* what kept the machine busy at the moment last asked about */
     /* the rest is the conversation's own */
     double seq;
     double at;                  /* the moment of the last whole state or batch: all is heard up to it */
@@ -60,6 +62,9 @@ const past *session_view(session *s, double from, double to, double now);
 /* The same for a view of more than two hours: the lanes in use in steps, asked for again as the view
    moves, and at now as time goes. */
 const day *session_day(session *s, double from, double to, double now);
+/* Ask what kept the machine busy at the moment `at`, as `causes` then has it once it waits no
+   more; a snapshot may be `about` seconds from it. False if there is no Warden to ask. */
+bool session_ask_causes(session *s, double at, double about, double now);
 /* What is said while there is no state: no Warden, an answer awaited, or one that could not
    be read. */
 const char *session_absent(const session *s);

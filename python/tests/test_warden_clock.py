@@ -1180,6 +1180,84 @@ class Brake(Case):
         self.offer(c, 1)
         self.assertEqual(self.granted(c), [1])
 
+    def processes(self, made=1000, **more):
+        """A machine whose processes have used, at any moment of the set clock, as much as is said:
+        {pid: (processors, parent, name)}, but 0, the idle time."""
+        t, runs = self.w.clock.now(), dict(self.busy_by, **more)
+        out = {0: (0, t * (16 - sum(x for x, _, _ in runs.values())), 0, "Idle")}
+        for pid, (x, parent, name) in runs.items():
+            out[pid] = (made + pid, t * x, parent, name)
+        return out
+
+    def test_the_brake_s_snapshots_say_what_kept_the_machine_busy(self):
+        # The owner, 2026-12-29. Whose a process is, its parents say: a job's Drover, a service, a
+        # Claude session. What is not on the table is said apart.
+        c, _ = self.w.job("a")
+        drover = self.w.jobs["J-1"].pid
+        self.busy_by = {
+            7: (0.0, 1, "claude.exe"),
+            drover: (0.0, 7, "python.exe"),
+            drover + 1: (3.0, drover, "node.exe"),
+            drover + 2: (2.0, drover, "node.exe"),
+            drover + 3: (6.0, 7, "node.exe"),
+            drover + 4: (3.0, 1, "vmmemWSL"),
+            drover + 5: (0.01, 1, "small.exe"),
+        }
+        self.w.causes.table = self.processes
+        self.w.causes.claude = lambda table: {7: "stride-10"} if 7 in table else {}
+        self.meter.busy = 15.0
+        self.w.run(2.5)
+        self.assertTrue(self.brake()["on"])
+        (one,) = self.w.history(c, "causes")["causes"]
+        self.assertEqual((one["processors"], one["busy"], one["unseen"]), (16, 14.01, 0.0))
+        self.assertEqual(
+            [
+                (p["name"], p["n"], p["busy"], p.get("job"), p.get("session"))
+                for p in one["processes"]
+            ],
+            [
+                ("node.exe", 1, 6.0, None, "stride-10"),
+                ("node.exe", 2, 5.0, "J-1", "stride-10"),
+                ("vmmemWSL", 1, 3.0, None, None),
+            ],
+        )
+        self.assertEqual(one["processes"][1]["job_name"], "p:a")
+        self.assertEqual(one["processes"][1]["pid"], drover + 1)  # the one that used most
+        self.assertEqual(one["others"], 0.01)
+        # Another each 10 s while it stays on, and none once it is off.
+        self.w.run(20)
+        self.assertEqual(len(self.w.history(c, "causes")["causes"]), 3)
+        self.meter.busy = 2.0
+        self.w.run(30)
+        got = self.w.history(c, "causes")["causes"]
+        self.assertEqual(len(got), 3)
+        at = got[1]["at"]
+        self.assertEqual(self.w.history(c, "causes", start=at, end=at)["causes"], got[1:2])
+
+    def test_a_brake_that_engages_again_and_again_has_a_snapshot_each_5_s_at_most(self):
+        c, _ = self.w.job("a")
+        self.busy_by = {5: (15.0, 1, "a.exe")}
+        self.w.causes.table = self.processes
+        for _ in range(10):  # on for 2 s or so, off for as long
+            self.meter.busy = 16.0
+            self.w.run(2.25)
+            self.meter.busy = 0.0
+            self.w.run(1.0)
+        ats = [s["at"] for s in self.w.history(c, "causes")["causes"]]
+        self.assertGreaterEqual(len(ats), 4)
+        self.assertTrue(all(b - a >= 5 for a, b in zip(ats, ats[1:], strict=False)), ats)
+
+    def test_no_table_is_read_while_the_machine_is_far_from_the_mark(self):
+        reads = []
+        self.w.causes.table = lambda: reads.append(1) or {}
+        self.meter.busy = 6.0
+        self.w.run(10)
+        self.assertEqual(reads, [])
+        self.meter.busy = 12.0
+        self.w.run(10)
+        self.assertGreater(len(reads), 5)
+        self.assertLess(len(reads), 12)
+
     def test_it_lets_go_below_the_lower_mark_only(self):
         c, _ = self.w.job("a")
         self.meter.busy = 14.0

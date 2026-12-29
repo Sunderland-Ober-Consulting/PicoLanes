@@ -112,8 +112,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
    commit: commit it (below, "In hand").
 2. **Then ask the owner what comes next: no work is under way.** The candidates, none chosen:
    DE-6's four choices; that Warden says in its log why a logoff ends it; the session's choices
-   not yet read (all under "In hand"); a release of what is committed since 0.31.1, which the
-   session holds until there is more to put in it. Held by the owner: a Linux Drover inside
+   not yet read (all under "In hand"); a release, 0.32.0, of what is committed since 0.31.1, the
+   brake's snapshots among it (below, "The brake is in release 0.24.3"). Held by the owner: a Linux Drover inside
    WSL as a client of the Windows Warden ("Not now", 2026-12-29). Each mend has a test that fails on
    the code before, run on a copy (`topics/testing.md`). Work is started only at the owner's word.
 3. For work on Lookout, Warden's messages or the history, read `topics/lookout.md` (sections 3, 9
@@ -254,8 +254,13 @@ are now; what was done is in `git log`, and the owner's decisions are in
   2026-12-20). Only a Warden that reads its settings has it, the file there or not. To watch on the machine's Warden under
   real load: **measured on 2026-12-29** (`topics/brake.md` section 8): on 28% of the time, 72
   lane-hours held back in a week, at most half of them with a processor idle; over half of the
-  machine's load is not the units', and what it is, is not known. The owner has not yet said what
-  follows from it. The projects need no new pin for it;
+  machine's load is not the units'. The owner left it as it is, and asked for snapshots of what loads the
+  machine: **built and committed, in no release yet** (`topics/brake.md` section 9, with the session's
+  choices the owner has not read; `spec/monitor.md` section 8e): Warden's `causes.py`, and a right click
+  on a braked lane in Lookout. It adds to a monitor's messages, so its release is version 0.32 of the
+  text, with its row in `spec/CHANGES.md`; "not yet in a release" stands in section 8e until then.
+  The machine's Warden has it once that release is installed and taken up. Seen while it was
+  tried: a script of session stride-10, started outside Warden, with about 8 processors. The projects need no new pin for it;
   the services' new versions reach a project with its pin.
 - **`{root}` and `{jobdir}` inside a parameter's value are in release 0.25.0, version 0.25 of
   the text** (the owner, 2026-12-21; `spec/job-file.md` section 2a): in a

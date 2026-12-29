@@ -329,7 +329,7 @@ hours (section 8c). What is older is on disk (section 8d). A monitor asks for a 
 | Member | What it is |
 |---|---|
 | `key` | Whatever the monitor chooses. The answer carries it |
-| `what` | `units`, each record of the stretch; or `lanes`, the lanes in use over it, in steps |
+| `what` | `units`, each record of the stretch; `lanes`, the lanes in use over it, in steps; or `causes`, what kept the machine busy while the brake was on (section 8e) |
 | `from`, `to` | The stretch, in seconds since 1970. Left out, `from` is the record's beginning and `to` is now. A `to` after now is taken as now |
 | `earlier` | `true` asks for what is on disk as well (section 8d) |
 | `step` | For `lanes`: the seconds of one step. Left out, a 120th of the stretch, and no less than a second |
@@ -482,6 +482,46 @@ with `"earlier": true` is answered from memory and the file together:
   cannot read its file.
 - The file itself is Warden's own. Its layout is not specified, and a release may begin it
   again.
+
+### 8e. `causes`: what kept the machine busy while the brake was on
+
+Since version 0.32, not yet in a release. The brake (section 4) goes by the whole machine's load,
+which may be none of PicoLanes' work. While it holds lanes back, Warden takes **snapshots** of the
+processes that use the processors: one as it engages, unless the last is less than 5 s old, and one
+each 10 s while it stays on.
+
+```json
+{"t": "history", "key": "h4", "what": "causes", "from": 1765302600, "to": 1765302630, "earlier": true}
+{"t": "history", "key": "h4", "what": "causes", "from": 1765302600, "to": 1765302630, "since": 1765296000.25,
+ "causes": [{"at": 1765302611.4, "secs": 2.0, "processors": 16, "busy": 14.9, "others": 0.4, "unseen": 2.1,
+  "processes": [
+   {"name": "python.exe", "n": 2, "pid": 71292, "busy": 7.6, "session": "web-3"},
+   {"name": "node.exe", "n": 5, "pid": 4852, "busy": 4.8, "job": "J-11", "job_name": "demo:all", "session": "demo-1"}]}]}
+```
+
+| Member of a snapshot | What it is |
+|---|---|
+| `at`, `secs` | When it was taken, and the seconds up to then that it is over |
+| `processors`, `busy` | The logical processors, and how many of them were busy on the average |
+| `processes` | The processes that used most, the most first: one entry for those of one name and one owner, 24 at most |
+| `others` | The processors used by processes that are not in `processes` |
+| `unseen` | The processors in use that no process there accounts for: those of processes that had ended, and the system's interrupts |
+| `warden` | An earlier Warden's number, as in a record (section 8d) |
+
+| Member of an entry | What it is |
+|---|---|
+| `name`, `n` | The program's name, and how many processes the entry is |
+| `pid` | The one of them that used most |
+| `busy` | The processors they used, on the average |
+| `job`, `job_name` | The job whose Drover started them, or an ancestor of theirs; not there for none |
+| `service` | The name of the service they belong to; not there for none |
+| `session` | The name of the Claude session they were started from, where that can be told; not there for none |
+
+- **The answer is one message,** with the snapshots in order, the last 200 of the stretch.
+- A Warden that measures no load (section 4, `machine`) takes none, and answers with an empty list. An
+  older Warden refuses the request.
+- An owner is found by the processes' parents. One whose parent had gone may have none, and work inside
+  WSL has none.
 
 ## 9. Not in this version
 

@@ -5711,6 +5711,63 @@ class ConnectionFaults(unittest.TestCase):
                 self.assertIn("a connection could not be taken", self.said[0])
 
 
+class Causes(unittest.TestCase):
+    """What a snapshot of the machine's processes is made of (`causes.py`), on this machine's."""
+
+    def test_the_table_has_this_process_as_the_system_knows_it(self):
+        from lanebase import win
+
+        end = time.process_time() + 0.2
+        while time.process_time() < end:
+            pass
+        table = win.process_table()
+        made, cpu, parent, name = table[os.getpid()]
+        self.assertAlmostEqual(cpu, time.process_time(), delta=0.1)
+        self.assertAlmostEqual(
+            made / 1e7 - 11644473600.0, win.process_began(os.getpid()), delta=0.001
+        )
+        self.assertEqual(parent, os.getppid())
+        self.assertEqual(name.lower(), os.path.basename(win.image(os.getpid())).lower())
+        self.assertEqual(table[0][3], "Idle")
+
+    def test_a_session_is_known_by_its_register_and_its_start(self):
+        from warden.causes import sessions
+
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        table = {n: (100 + n, 0.0, 1, "claude.exe") for n in (1, 2, 3, 4, 5)}
+        for name, text in {
+            "1.json": '{"pid": 1, "procStart": "101", "name": "one-3"} left "over"}',
+            "2.json": '{"pid": 2, "procStart": "7", "name": "its number was given again"}',
+            "3.json": '{"pid": 3, "procStart": "103", "cwd": "D:\\\\wc\\\\three"}',
+            "4.json": "no json",
+            "5.key": "never read",
+            "9.json": '{"pid": 9, "procStart": "109", "name": "gone"}',
+        }.items():
+            with open(os.path.join(d, name), "w", encoding="utf-8") as f:
+                f.write(text)
+        self.assertEqual(sessions(table, d), {1: "one-3", 3: "three"})
+        self.assertEqual(sessions(table, os.path.join(d, "none")), {})
+
+    def test_a_process_is_its_nearest_owner_s_by_parents_that_are_older(self):
+        from warden.causes import owner
+
+        jobs, services, claude = {20: ("J-1", "t:a")}, {40: "tbbroker"}, {10: "s-1"}
+        kin = {10: (1, 0), 20: (2, 10), 21: (3, 20), 22: (4, 21), 40: (5, 39), 41: (6, 40)}
+        kin.update({50: (1, 20), 60: (9, 61), 61: (9, 60), 0: (0, 0)})
+        whose = {"job": "J-1", "job_name": "t:a", "session": "s-1"}
+        for pid, want in (
+            (22, whose),
+            (20, whose),
+            (10, {"session": "s-1"}),
+            (41, {"service": "tbbroker"}),
+            (50, {}),  # made before the process that has its parent's number now
+            (60, {}),  # a circle ends
+            (99, {}),
+        ):
+            self.assertEqual(owner(pid, kin, jobs, services, claude), want, pid)
+
+
 class Stored(WardenCase):
     """What ran, kept on disk (`store.py`; topics/history-store.md)."""
 
@@ -5768,6 +5825,23 @@ class Stored(WardenCase):
         from drover.monitor import history
 
         return history(self.pipe, what, **more)
+
+    def test_the_brake_s_snapshots_are_kept_on_disk(self):
+        # The owner, 2026-12-29: a lane held back a while ago says what kept the machine busy too.
+        self.again()
+        t0, mine = time.time(), {"busy": 15.0, "processes": [{"name": "\u00e9.exe", "busy": 9.0}]}
+        self.server.past.cause(dict(mine, at=t0))
+        self.assertTrue(self.until(lambda: self.rows("select at from cause") == [(t0,)]), self.log)
+        for earlier in (False, True):  # once, though it is in memory and in the file
+            got = self.ask("causes", start=t0 - 1, earlier=earlier)
+            self.assertEqual(got["causes"], [dict(mine, at=t0)])
+        self.again()
+        t1 = time.time()
+        self.server.past.cause(dict(mine, at=t1))
+        self.assertEqual(len(self.ask("causes", start=t0 - 1)["causes"]), 1)
+        got = self.ask("causes", start=t0 - 1, earlier=True)["causes"]
+        self.assertEqual([(c["at"], c.get("warden")) for c in got], [(t0, 1), (t1, None)])
+        self.assertEqual(self.ask("causes", start=t0 - 9, end=t0 - 5, earlier=True)["causes"], [])
 
     def test_an_earlier_wardens_jobs_have_their_rows_from_the_file(self):
         # A view that looks back names the jobs of the time on screen, and an earlier Warden's
@@ -6799,7 +6873,7 @@ class Past(WardenCase):
         self.addCleanup(link.close)
         no = link.ask({"t": "history", "key": "k1", "what": "cases"})
         self.assertEqual((no["t"], no["key"]), ("no", "k1"))
-        self.assertIn("`units` or `lanes`", no["why"])
+        self.assertIn("`units`, `lanes` or `causes`", no["why"])
         no = link.ask({"t": "history", "key": "k2", "what": "units", "from": "noon"})
         self.assertEqual((no["t"], no["key"]), ("no", "k2"))
 

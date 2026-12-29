@@ -484,6 +484,10 @@ class Services:
 
     # ------------------------------------------------------------------ another Warden
 
+    def pids(self):
+        """{pid: name} of the services that run."""
+        return {s.proc.pid: s.name for s in self.by_key.values() if s.proc is not None}
+
     def unsettled(self):
         """The names of the services that start or stop: while there is one, none is given."""
         return sorted(s.name for s in self.by_key.values() if s.state != "ready")

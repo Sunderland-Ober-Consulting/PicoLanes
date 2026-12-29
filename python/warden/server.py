@@ -64,6 +64,7 @@ from . import rows as numbering
 from . import store as storing
 from . import times as timing
 from .answers import Answers, Found
+from .causes import Causes, Snapshot
 from .clock import Clock
 from .connections import Connections
 from .dispatch import Hold, Settings, Warden
@@ -584,6 +585,17 @@ class Server:
         # monitors; only a Warden with a settings file measures them, as only it has a brake.
         self.sampler = braking.Sampler(history.SAMPLE) if sample else None
         self.machine = None  # the last sample: {processors, busy, at}
+        # What keeps the machine busy while the brake is on, for the same Warden (`causes.py`).
+        self.causes = (
+            Causes(
+                self.clock,
+                lambda snapshot: self.q.put((None, snapshot)),
+                self._owners,
+                lambda text: self.say(text),
+            )
+            if sample
+            else None
+        )
         self.say = say
         # System load (topics/system-load.md): a resource of Warden's own. While a job holds
         # it the lanes to share are `load`, the logical processors and two unless a trial
@@ -721,6 +733,8 @@ class Server:
     def stop(self):
         self.q.put((None, "stop"))
         self.answers.stop()
+        if self.causes is not None:
+            self.causes.stop()
         self.conns.stop_listening()
         # Only the serving thread ends the services. Called from another thread, as a test's
         # tearDown does, this would end them while that thread may be starting a service's
@@ -890,6 +904,12 @@ class Server:
             at = self.clock.at()
             self.machine = {"processors": b.meter.processors, "busy": busy, "at": at}
             self._level(at, busy)
+        if self.causes is not None:
+            self._shown("what keeps the machine busy", self.causes.look, b)
+
+    def _owners(self):
+        """Whose a process may be: the jobs by their Drovers' pids, and the services by theirs."""
+        return {j.pid: (j.id, j.name) for j in self.jobs.values()}, self.services.pids()
 
     def _level(self, at, busy=None):
         """The lanes to share and the brake as they are now, on the record (`past.py`); with
@@ -1004,6 +1024,9 @@ class Server:
     def _on(self, conn, msg):
         if isinstance(msg, Found):
             self._shown("the answers about the past", self.answers.found, conn, msg)
+            return
+        if isinstance(msg, Snapshot):
+            self._shown("what keeps the machine busy", self.past.cause, msg.what)
             return
         if isinstance(msg, Earlier):
             self._shown("what earlier Wardens left", self._carry_on, msg)

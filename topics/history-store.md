@@ -215,6 +215,8 @@ in `spec/monitor.md` section 8d. The tests are `Stored` in `test_warden.py`, and
 10. **The brake and the machine's load are on the budget's levels** (the owner, 2026-12-20):
     the table `level` has the columns `brake`, `kept` and `busy` more, put into a file from
     before as `backstop` was, and is read by time (`level_at`). `brake.md` section 5.
+11. **What kept the machine busy while the brake was on** (the owner, 2026-12-29) is in a table
+    of its own, `cause`: a snapshot as JSON, with its time and its Warden. `brake.md` section 9.
 
 ## 9. How long work waited
 

@@ -315,14 +315,15 @@ box lanes_layout(picture *p, const plot_wants *w)
     return plot;
 }
 
-void lanes_tip(char *tip, size_t room, const plot_wants *w, box plot, int x, int y)
+/* What held the lane under the mouse, whose row it gives; or NULL. */
+static const held *held_at(const plot_wants *w, box plot, int x, int y, int *of)
 {
     int rows = count_rows(w), row = 0;
     double at = plot_time(w, plot, x), near_by = w->time->span / plot_most(1, plot.w) * 2, best = near_by;
     const held *found = NULL;
-    tip[0] = 0;
     while (row + 1 < rows && y >= row_top(plot, rows, row + 1))
         row++;
+    *of = row;
     /* The one under the mouse, or a sliver within two pixels; a block only if nothing ran in it. */
     for (size_t i = 0; i < w->past->count; i++) {
         const held *h = &w->past->item[i];
@@ -336,10 +337,27 @@ void lanes_tip(char *tip, size_t room, const plot_wants *w, box plot, int x, int
             best = off;
         }
     }
+    return found;
+}
+
+bool lanes_braked(const plot_wants *w, box plot, int x, int y, double *about)
+{
+    int row;
+    double at = plot_time(w, plot, x), was;
+    *about = w->time->span / plot_most(1, plot.w);
+    return !held_at(w, plot, x, y, &row)
+        && (held_rows(w, at, at + *about, count_rows(w), (int)plot_budget(w, &was)) >> row & 1);
+}
+
+void lanes_tip(char *tip, size_t room, const plot_wants *w, box plot, int x, int y)
+{
+    int row;
+    double about;
+    const held *found = held_at(w, plot, x, y, &row);
+    tip[0] = 0;
     if (!found) {
-        double a_column = w->time->span / plot_most(1, plot.w), was;
-        if (held_rows(w, at, at + a_column, rows, (int)plot_budget(w, &was)) >> row & 1)
-            snprintf(tip, room, "Lane %d\nfree, and held back by the brake:\nthe machine was busy", row + 1);
+        if (lanes_braked(w, plot, x, y, &about))
+            snprintf(tip, room, "Lane %d\nfree, and held back by the brake:\nthe machine was busy (right-click for what)", row + 1);
         return;
     }
     char from[48], to[16], took[32], usual[48] = "";

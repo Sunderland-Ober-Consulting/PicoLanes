@@ -2,6 +2,7 @@
    events, the conversation, the past, the strip's layout. Given this folder as its argument;
    exits with 1 if anything is not as it should be. */
 
+#include "../causes.h"
 #include "../json.h"
 #include "../picture.h"
 #include "../plot.h"
@@ -824,8 +825,16 @@ static void test_the_brake_in_the_larger_views(void)
     CHECK(strstr(tip, "Lane 1\nfree, and held back by the brake") != NULL);
     lanes_tip(tip, sizeof tip, &w, plot, plot.x + plot.w * (1015 - 960) / 60, plot.y + 3);
     CHECK(strstr(tip, "held back") == NULL);
+    /* Where a right click asks what kept the machine busy: on what is dotted, and no other row. */
+    double about;
+    int right = plot.x + plot.w * (1015 - 960) / 60;
+    CHECK(lanes_braked(&w, plot, x, plot.y + 3, &about) && near_to(about, 60.0 / plot.w));
+    CHECK(!lanes_braked(&w, plot, x, plot.y + plot.h * 3 / 8, &about));     /* J-1's unit is there */
+    CHECK(!lanes_braked(&w, plot, right, plot.y + 3, &about));
 
     plot = chart_layout(&p, &w);
+    CHECK(chart_braked(&w, plot, plot.x + plot.w * (1005 - 960) / 60, &about));
+    CHECK(!chart_braked(&w, plot, plot.x + plot.w * (1015 - 960) / 60, &about));
     CHECK(count_kind(&p, SHAPE_DOTS, soft) >= 1);
     CHECK(count_kind(&p, SHAPE_FILL, soft) >= 2);              /* the load's line, at 15 and at 12 */
     x = plot.x + plot.w * (1005 - 960) / 60;
@@ -856,6 +865,56 @@ static void test_the_brake_in_the_larger_views(void)
     past_free(&s.past);
     session_lost(&s);
     picture_free(&p);
+}
+
+/* What kept the machine busy (the owner, 2026-12-29): asked about a moment, the nearest snapshot
+   of the answer in lines; and why there is none. */
+static void test_what_kept_the_machine_busy(void)
+{
+    session s;
+    causes_line line[CAUSES_LINES];
+    session_begin(&s, catch_sent, NULL);
+    session_opened(&s, 5000);
+    CHECK(!session_ask_causes(&s, 4990, 0, 5000));              /* no state yet */
+    CHECK(hear(&s, "{\"t\": \"state\", \"seq\": 1, \"at\": 5000, \"spec\": \"0.24\", \"budget\": 4, \"used\": 0,"
+                   " \"store\": {\"path\": \"h\"}, \"jobs\": []}", 5000));
+    CHECK(session_ask_causes(&s, 4990, 0, 5000) && s.causes.waiting);
+    /* Another question before the answer: the first one's is not taken. */
+    CHECK(session_ask_causes(&s, 4980, 60, 5000));
+    CHECK(near_to(s.causes.about, 60));
+    CHECK(session_ask_causes(&s, 4990, 2, 5000));
+    CHECK(near_to(s.causes.about, CAUSES_ABOUT));
+    CHECK(!hear(&s, "{\"t\": \"history\", \"key\": \"why2\", \"what\": \"causes\", \"causes\": []}", 5000) && s.causes.waiting);
+    CHECK(!hear(&s, "{\"t\": \"history\", \"key\": \"why3\", \"what\": \"causes\", \"causes\": ["
+                    "{\"at\": 4980, \"processors\": 16, \"busy\": 15.5, \"processes\": []},"
+                    "{\"at\": 4991, \"processors\": 16, \"busy\": 14.9, \"others\": 0.4, \"unseen\": 2.1, \"processes\": ["
+                    "{\"name\": \"python.exe\", \"n\": 1, \"busy\": 7.54, \"session\": \"stride-10\"},"
+                    "{\"name\": \"node.exe\", \"n\": 3, \"busy\": 4, \"job\": \"J-5\", \"job_name\": \"web:test\", \"session\": \"R&D\"},"
+                    "{\"name\": \"b.exe\", \"n\": 1, \"busy\": 0.8, \"service\": \"tbbroker\"},"
+                    "{\"name\": \"c.exe\", \"n\": 1, \"busy\": 0.5},"
+                    "{\"name\": \"System\", \"n\": 1, \"busy\": 0.4},"
+                    "{\"name\": \"bash.exe\", \"n\": 1, \"busy\": 0.1, \"session\": \"stride-10\"}]}]}", 5000));
+    CHECK(!s.causes.waiting && s.causes.answer);
+    CHECK(causes_say(&s.causes, 5000, line) == 8);
+    CHECK(strncmp(line[0].what, "14.9 of 16 processors busy at ", 30) == 0 && !line[0].much[0]);
+    CHECK(strcmp(line[1].what, "python.exe  Claude session stride-10") == 0 && strcmp(line[1].much, "7.5") == 0);
+    CHECK(strcmp(line[2].what, "node.exe x3  J-5 web:test  Claude session R&D") == 0 && strcmp(line[2].much, "4.0") == 0);
+    CHECK(strcmp(line[3].what, "b.exe  service tbbroker") == 0);
+    /* What used less than half a processor is among the others, unless a session started it. */
+    CHECK(strcmp(line[4].what, "c.exe") == 0);
+    CHECK(strcmp(line[5].what, "bash.exe  Claude session stride-10") == 0 && strcmp(line[5].much, "0.1") == 0);
+    CHECK(strcmp(line[6].what, "other processes") == 0 && strcmp(line[6].much, "0.8") == 0);
+    CHECK(strcmp(line[7].what, "processes that had ended, and interrupts") == 0);
+    /* None near enough; a Warden from before it; and a connection that went. */
+    CHECK(session_ask_causes(&s, 4900, 0, 5000));
+    CHECK(!hear(&s, "{\"t\": \"history\", \"key\": \"why4\", \"what\": \"causes\", \"causes\": [{\"at\": 4920}]}", 5000));
+    CHECK(causes_say(&s.causes, 5000, line) == 1 && strstr(line[0].what, "has no snapshot"));
+    CHECK(session_ask_causes(&s, 4990, 0, 5000));
+    hear(&s, "{\"t\": \"no\", \"key\": \"why5\", \"why\": \"`what` is `units` or `lanes`\"}", 5000);
+    CHECK(!s.causes.waiting && causes_say(&s.causes, 5000, line) == 1 && strstr(line[0].what, "did not say"));
+    CHECK(session_ask_causes(&s, 4990, 0, 5000));
+    session_lost(&s);
+    CHECK(!s.causes.waiting && !s.causes.answer);
 }
 
 static void test_the_larger_views(const char *folder)
@@ -1563,6 +1622,7 @@ int main(int count, char **word)
     test_the_larger_views(word[1]);
     test_a_backstop();
     test_the_brake_in_the_larger_views();
+    test_what_kept_the_machine_busy();
     test_a_strip_cell_shows_two_digits();
     test_the_brake_dots_the_free_lanes();
     test_a_state_in_the_middle();

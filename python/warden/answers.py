@@ -52,7 +52,8 @@ class Answers:
 
     def ask(self, conn, msg):
         """A request for what ran in a stretch of time: `units`, each record; or `lanes`, the
-        lanes in use by job, in steps."""
+        lanes in use by job, in steps; or `causes`, the snapshots of what kept the machine busy
+        while the brake was on."""
         key, what = msg.get("key"), msg.get("what")
         # What is on disk is only for who asks for it: the ids of an earlier Warden's jobs
         # are this one's too, and a monitor from before version 0.15 would mix them up.
@@ -63,8 +64,8 @@ class Answers:
 
         start, end = msg.get("from"), msg.get("to")
         why = None
-        if what not in ("units", "lanes"):
-            why = "`what` is `units` or `lanes`, not %r" % (what,)
+        if what not in ("units", "lanes", "causes"):
+            why = "`what` is `units`, `lanes` or `causes`, not %r" % (what,)
         elif not all(v is None or number(v) for v in (start, end)):
             why = "`from` and `to` are seconds since 1970"
         elif earlier and start is None:
@@ -90,6 +91,12 @@ class Answers:
             "since": self.past.since,
         }
         earlier = earlier and self.store is not None and self.store.warden is not None
+        if what == "causes":
+            head["causes"] = [c for c in self.past.causes if start <= c["at"] <= end]
+            head["causes"] = head["causes"][-history.CAUSES :]
+            if not earlier:
+                self.conns.send(conn, head, keep=True)
+                return
         if what == "lanes" or earlier:
             # Worked out on a thread of its own, from the records as they are now: over two
             # full hours it is a third of a second's work, and a disk may be slow. No `go`
@@ -145,6 +152,9 @@ class Answers:
                 return  # Warden stops
             conn, head, recs, levels, step, now, earlier, rows = asked
             try:
+                if head["what"] == "causes":
+                    self.conns.send(conn, self._earlier_causes(head), keep=True)
+                    continue
                 if earlier:
                     recs, levels = (
                         self._earlier if head["what"] == "units" else self._earlier_lanes
@@ -197,6 +207,23 @@ class Answers:
             ended + [r for r in recs if r["to"] is None],
             [v for v in was if v[0] < first] + levels,
         )
+
+    def _earlier_causes(self, head):
+        """The snapshots on disk before those in memory. A file that cannot be read leaves what is
+        in memory."""
+        try:
+            old = storing.causes(
+                self.store.path,
+                head["from"],
+                head["to"],
+                self.store.warden,
+                head["since"],
+                history.CAUSES,
+            )
+        except (storing.sqlite3.Error, OSError):
+            return head
+        head["causes"] = (old + head["causes"])[-history.CAUSES :]
+        return head
 
     def _rows(self, recs, rows):
         """The rows of the jobs of `recs`: from what the record in memory had when the request

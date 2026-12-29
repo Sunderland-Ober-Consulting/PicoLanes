@@ -39,6 +39,7 @@ with measured load as a brake.
 |---|---|
 | `python/warden/brake.py` | `Meter`, the machine; `Brake`, the decision on Warden's clock; the setting's default and check |
 | `python/warden/dispatch.py` | `braked`, set by the server before each pass; `held` |
+| `python/warden/causes.py` | What kept the machine busy while it was on (section 9) |
 | `python/warden/server.py` | `_brake` in the tick, before the dispatch; the setting read, reloaded and handed over; `brake` in the state; the log lines |
 | `python/warden/watch.py` | `brake` among the members of a `lanes` event |
 | `python/drover/link.py` | a line in `status` while it is on |
@@ -128,3 +129,37 @@ Warden up. The scripts were the session's, not kept.
   Warden, WSL's with it, whose processes had ended and are in no record.
 
 Not tried: how it meets the lanes a service with `busy: start` takes.
+
+## 9. What kept the machine busy
+
+Owner, 2026-12-29: the settings stay as they are, and a right click on any lane the brake held
+back shows which processes caused it. The contract is `spec/monitor.md` section 8e; the code is
+`python/warden/causes.py`, `win.process_table`, and `causes.c` in `lookout/`.
+
+- **A reading of the system's table of processes,** by one call that opens none of them: each
+  one's CPU time, start, parent and name. It took 7 to 11 ms for 360 processes. What a process used
+  is the difference of two readings, so while the load is at half the brake's mark or more the table
+  is read once a second, on a thread of its own; below that never.
+- **A snapshot** is of the last 2 s: as the brake engages, but 5 s after the last at the least, and
+  each 10 s while it stays on. Processes of one name and one owner are one entry; it has at most
+  24, and says the rest in one figure. **Lookout shows those with half a processor or more, and
+  those a Claude session started whatever they used** (the owner, 2026-12-29), the rest as "other
+  processes"; Warden leaves out only what used less than 0.05.
+- **Whose a process is, its parents say:** a job, by its Drover; a service; a Claude session. One
+  whose parent went before it was seen has no owner.
+- **The Claude session** is in the register that Claude Code keeps, `~/.claude/sessions/<pid>.json`:
+  its name, and the process's start, which tells a number given out again. It is Claude's own and
+  may change: without it a snapshot names no session. Tried against `CLAUDE_CODE_SESSION_ID` in the
+  processes' environments: the parents gave the same for 56 of 57, and none for the last.
+- **No command line and no environment is read:** both may hold a key or a token. So a script shows
+  as its `python.exe`.
+- **Not seen:** a process that began and ended between two readings. What the machine was busy with
+  beyond the processes read is said as `unseen`, 0.5 to 3.7 processors where tried. Work inside WSL
+  is one process, `vmmem`, with no owner.
+- **Kept** for two hours in memory and in the history's table `cause` for as long as its records.
+- **Seen in the first trial:** a session's own script, started outside Warden, with 7.6 to 8.1
+  processors for as long as it was watched, about 12 minutes.
+
+The session's choices, not yet read by the owner: the figures above (half the mark, 1 s, 2 s, 5 s,
+10 s, 24 entries, 0.05); the snapshot at the top of the usual menu, and the whole column of the chart
+taken for a braked lane; `causes`, the members' names and Lookout's words.

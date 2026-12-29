@@ -831,6 +831,18 @@ box chart_layout(picture *p, const plot_wants *w)
     return plot;
 }
 
+bool chart_braked(const plot_wants *w, box plot, int x, double *about)
+{
+    double at = plot_time(w, plot, x);
+    *about = w->time->span / plot_most(1, plot.w);
+    if (!plot_long(w))
+        return past_series_mean(&w->past->held_back, at, at + *about) > 0;
+    const day *d = w->day;
+    int step = d->steps && at >= d->from && at < d->to ? (int)((at - d->from) / d->step) : -1;
+    *about = d->step;
+    return step >= 0 && d->held && d->held[step] > 0;
+}
+
 void chart_tip(char *tip, size_t room, const plot_wants *w, box plot, int x, int y)
 {
     (void)y;

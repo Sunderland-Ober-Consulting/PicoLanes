@@ -491,6 +491,43 @@ def resume(popen):
     ntdll.NtResumeProcess(int(popen._handle))
 
 
+_ROOM = 1 << 20  # bytes for the table of processes, as last needed
+
+
+def process_table():
+    """{pid: (made, CPU seconds, its parent's pid, its program's name)} of every process now, by
+    one call that opens none of them; {} if it cannot be had. `made` is in the system's steps of
+    100 ns; process 0 is the idle time of every processor."""
+    global _ROOM
+    import ctypes
+    import struct
+
+    if os.name != "nt" or ctypes.sizeof(ctypes.c_void_p) != 8:
+        return {}
+    ask = ctypes.WinDLL("ntdll").NtQuerySystemInformation
+    need = ctypes.c_ulong()
+    for _ in range(8):
+        buf = ctypes.create_string_buffer(_ROOM)
+        got = ask(5, buf, _ROOM, ctypes.byref(need)) & 0xFFFFFFFF  # SystemProcessInformation
+        if got != 0xC0000004:  # STATUS_INFO_LENGTH_MISMATCH: more came since
+            break
+        _ROOM = max(_ROOM, need.value) + (1 << 18)
+    if got:
+        return {}
+    base, raw, at, out = ctypes.addressof(buf), memoryview(buf), 0, {}
+    while True:
+        # SYSTEM_PROCESS_INFORMATION: the times, the name's length and place, the two pids.
+        after = struct.unpack_from("<I", raw, at)[0]
+        made, user, kernel_, length, name, pid, parent = struct.unpack_from(
+            "<qqqH6xQ8xQQ", raw, at + 32
+        )
+        text = bytes(raw[name - base : name - base + length]).decode("utf-16-le", "replace")
+        out[pid] = (made, (user + kernel_) / 1e7, parent, text if name else "Idle")
+        if not after:
+            return out
+        at += after
+
+
 def open_process(pid):
     """A handle that tells when the process has exited, and by which it can be ended; or None.
     It stays this process's even if the number is given out again."""

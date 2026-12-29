@@ -18,6 +18,7 @@ PART = 500  # the records in one part of an answer: some 3 ms of the loop's time
 ASKED = 16  # the answers one connection may have unfinished
 STEPS = 2000  # the steps a `lanes` answer has at most
 STEP = 0.1  # the shortest step, in seconds
+CAUSES = 200  # the snapshots one answer has at most, the last of its stretch
 SAMPLE = 10.0  # seconds over which the machine's busy processors are averaged and kept
 
 
@@ -48,6 +49,8 @@ class Past:
         # warden is None for this one's jobs (`job`, `went`), its number for an earlier one's
         # (`load`); a row goes once its job went before what the record keeps.
         self.jobs = {}
+        # What kept the machine busy while the brake was on (`causes.py`), by time.
+        self.causes = []
         self.store = None  # who keeps it on disk too (`store.py`), if anyone
         self.used = lambda: None  # the lanes in use now, for the store's rows
         self.n = 0  # the records the store was told of
@@ -128,6 +131,12 @@ class Past:
         if self.store is not None:
             self.store.level(at, budget, on, held, busy)
 
+    def cause(self, what):
+        """A snapshot of what kept the machine busy while the brake was on."""
+        self.causes.append(what)
+        if self.store is not None:
+            self.store.cause(what)
+
     def prune(self, now):
         """Let go of what ended more than `keep` seconds ago, and of the oldest above `most`."""
         n = bisect.bisect_left(self.ends, now - self.keep)
@@ -139,6 +148,8 @@ class Past:
             del self.closed[:n], self.ends[:n]
         while len(self.levels) > 1 and self.levels[1][0] <= self.since:
             del self.levels[0]
+        while self.causes and self.causes[0]["at"] < self.since:
+            del self.causes[0]
         for key in [k for k, row in self.jobs.items() if (row["went"] or now) < self.since]:
             del self.jobs[key]
 

@@ -63,7 +63,8 @@ The colours are jobs. A job that has ended is drawn in grey, or keeps its colour
   leaves room for it.
 - **Decided: a unit in WSL is drawn like any other.** Where CPU time is shown, it says "not
   measured" for it, never a zero.
-- Lookout shows what Warden granted, not what the processors do. Work that left its job
+- Lookout shows what Warden granted, not what the processors do, but for the machine's load and what
+  kept it busy while the brake was on (section 9, "A right click on a braked lane"). Work that left its job
   (in WSL, or the install manager's `python` launcher and interpreter that a unit's own program
   starts) is not in the picture.
 - It is the view for "what ran where, and what is next".
@@ -243,6 +244,7 @@ The three views are built. All three stand (the owner, 2026-12-10).
 | `past.c` | What held lanes: Warden's `history` answers with `units`, kept up by the events. Kept only while a larger view is shown, for two hours | no |
 | `plot.c` | What the larger views share: the time on screen, its axis, the line above | no |
 | `chart.c`, `lanes.c` | The stacked chart with the table of jobs; the lane strips with the queue | no |
+| `causes.c` | What kept the machine busy while the brake was on: Warden's snapshot nearest to a moment, in lines | no |
 | `picture.c`, `strip.c` | Rectangles and texts; the compact strip laid out as those | no |
 | `titlebar.c` | Where the titlebar's parts are and what a point in it does | no |
 | `pipe.c` | Warden's pipe, on a thread of its own | posts to it |
@@ -273,6 +275,13 @@ stalls my work"). `python lookout\trial.py PICTURE.png --view 0`, `1` or `2` sta
 desktop, a lease from tbbroker, with settings of its own, takes its picture and ends it; `--pipe` names a
 trial Warden. A script that asks more of the window imports `Trial` from there. What needs the owner's own
 desktop, such as UI Automation from another desktop or a taskbar, is asked for first.
+
+**A right click on a braked lane** (the owner, 2026-12-29) opens the menu with what kept the
+machine busy at that moment on top: how many processors were, and each program with the job, the
+service or the Claude session it was started from and the processors it used (`brake.md` section 9).
+It works on what is dotted in the strip and the lanes view, and in any column of the chart where lanes
+were held back, a past one too. Lookout asks Warden for the snapshot then (`spec/monitor.md` section
+8e), and the menu waits for it a second at most; without one it says so.
 
 **The keys:** 1, 2, 3 for the views; + and - (or the wheel, or up and down) for less and more
 time; left and right (or Shift and the wheel, or drawing the plot along) to go back and

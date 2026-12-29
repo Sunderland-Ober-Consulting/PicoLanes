@@ -18,6 +18,9 @@
 #include <windowsx.h>
 
 #define TICK 1                  /* the timer: clocks, and a Warden that is asked again */
+#define ANSWER 2                /* the timer: how long the menu waits for Warden's snapshot */
+#define ANSWER_WAIT 1000        /* milliseconds */
+#define WM_ANSWERED (WM_APP + 100)
 #define MENU_TOP 1
 #define MENU_CLOSE 2
 #define MENU_NOW 3
@@ -82,6 +85,8 @@ static struct {
     POINT at;
     bool drags;                 /* the plot is drawn along with it */
     int wheel;                  /* what is left of a notch */
+    bool menu_waits;            /* the menu is to open once Warden has said what kept the machine */
+    POINT menu_at;              /* busy, here on the screen */
     wchar_t tip[1024];          /* the one that is out, or nothing */
     wchar_t settings[MAX_PATH];
 } our;
@@ -876,7 +881,32 @@ static void wheel(int turned, bool along, int screen_x, int screen_y)
         along ? move_time(0.1) : scale_time(1.25, at.x);
 }
 
-static void menu(int x, int y)
+/* What kept the machine busy, at the top of the menu: the owner asked by a right click on a lane
+   the brake held back (2026-12-29). Nothing happens when one of these is chosen. */
+static void append_causes(HMENU m)
+{
+    causes_line line[CAUSES_LINES];
+    int n = causes_say(&our.session.causes, seconds_now(), line);
+    for (int i = 0; i < n; i++) {
+        char text[2 * sizeof line->what + sizeof line->much + 2];
+        wchar_t wide[ARRAYSIZE(text)];
+        size_t to = 0;
+        for (const char *c = line[i].what; *c; c++) {
+            if (*c == '&')          /* else it would underline the next letter */
+                text[to++] = '&';
+            text[to++] = *c;
+        }
+        snprintf(text + to, sizeof text - to, "%s%s", line[i].much[0] ? "\t" : "", line[i].much);
+        widen(text, wide, ARRAYSIZE(wide));
+        AppendMenuW(m, MF_STRING, 0, wide);
+        if (!i)
+            AppendMenuW(m, MF_SEPARATOR, 0, NULL);
+    }
+    if (n > 1)
+        AppendMenuW(m, MF_SEPARATOR, 0, NULL);
+}
+
+static void menu(int x, int y, bool why)
 {
     if (x == -1 && y == -1) {           /* by the keyboard */
         POINT at = { 0, 0 };
@@ -885,6 +915,8 @@ static void menu(int x, int y)
         y = at.y;
     }
     HMENU m = CreatePopupMenu();
+    if (why)
+        append_causes(m);
     for (int i = 0; i < VIEWS; i++)
         AppendMenuW(m, MF_STRING, MENU_VIEW + (UINT)i, VIEW[i].says);
     CheckMenuRadioItem(m, MENU_VIEW, MENU_VIEW + VIEWS - 1, MENU_VIEW + (UINT)our.view, MF_BYCOMMAND);
@@ -915,6 +947,56 @@ static void menu(int x, int y)
         PostMessageW(our.window, WM_CLOSE, 0, 0);
 }
 
+/* Whether a point of the window is on a lane the brake held back: when, and how exact that is. */
+static bool braked_at(POINT at, double *when, double *about)
+{
+    box b = our.plot;
+    *when = seconds_now();
+    *about = 0;
+    if (!our.session.state)
+        return false;
+    if (our.view == VIEW_STRIP) {
+        for (size_t i = 0; i < our.picture.count; i++) {
+            const shape *s = &our.picture.shape[i];
+            if (s->kind == SHAPE_DOTS && at.x >= s->at.x && at.x < s->at.x + s->at.w && at.y >= s->at.y && at.y < s->at.y + s->at.h)
+                return true;
+        }
+        return false;
+    }
+    if (at.x < b.x || at.x >= b.x + b.w || at.y < b.y || at.y >= b.y + b.h)
+        return false;
+    plot_wants w = plot_wanted(0, 0);
+    *when = plot_time(&w, b, at.x);
+    return our.view == VIEW_CHART ? chart_braked(&w, b, at.x, about) : lanes_braked(&w, b, at.x, at.y, about);
+}
+
+/* A right click: on a lane the brake held back, the menu waits a moment for what kept the machine
+   busy then, and has it at its top. */
+static void menu_asked(int x, int y)
+{
+    POINT at = { x, y };
+    double when, about;
+    ScreenToClient(our.window, &at);
+    if (our.menu_waits)
+        return;
+    if ((x == -1 && y == -1) || !braked_at(at, &when, &about) || !session_ask_causes(&our.session, when, about, seconds_now())) {
+        menu(x, y, false);
+        return;
+    }
+    our.menu_waits = true;
+    our.menu_at = (POINT){ x, y };
+    SetTimer(our.window, ANSWER, ANSWER_WAIT, NULL);
+}
+
+static void menu_answered(void)
+{
+    if (!our.menu_waits)
+        return;
+    our.menu_waits = false;
+    KillTimer(our.window, ANSWER);
+    menu(our.menu_at.x, our.menu_at.y, true);
+}
+
 static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM w, LPARAM l)
 {
     switch (message) {
@@ -936,6 +1018,11 @@ static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM w, LPARAM l
         if (session_message(&our.session, (const char *)l, (size_t)w, seconds_now()))
             changed();
         free((void *)l);
+        if (our.menu_waits && !our.session.causes.waiting)
+            PostMessageW(window, WM_ANSWERED, 0, 0);    /* the menu has a loop of its own */
+        return 0;
+    case WM_ANSWERED:
+        menu_answered();
         return 0;
     case WM_PIPE_LOST:
         our.connection = 0;
@@ -943,6 +1030,10 @@ static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM w, LPARAM l
         changed();
         return 0;
     case WM_TIMER:
+        if (w == ANSWER) {
+            menu_answered();            /* with no answer: it says so */
+            return 0;
+        }
         session_tick(&our.session, seconds_now());
         changed();
         return 0;
@@ -1063,7 +1154,7 @@ static LRESULT CALLBACK on_message(HWND window, UINT message, WPARAM w, LPARAM l
         wheel(-GET_WHEEL_DELTA_WPARAM(w), true, GET_X_LPARAM(l), GET_Y_LPARAM(l));
         return 0;
     case WM_CONTEXTMENU:
-        menu(GET_X_LPARAM(l), GET_Y_LPARAM(l));
+        menu_asked(GET_X_LPARAM(l), GET_Y_LPARAM(l));
         return 0;
     case WM_KEYDOWN:
         key(w);

@@ -80,7 +80,7 @@ static void cell_tip(char *tip, size_t room, const strip_wants *w, int lane, con
         return;
     }
     if (!c->job && held) {
-        snprintf(tip, room, "Lane %d is free, and held back:\nthe machine is busy", lane);
+        snprintf(tip, room, "Lane %d is free, and held back:\nthe machine is busy (right-click for what)", lane);
         return;
     }
     if (!c->job) {

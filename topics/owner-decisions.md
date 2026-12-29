@@ -548,7 +548,13 @@ accident, add one line "replaces the choice of DATE to ...".
   is a line over the chart** (the same day, "A line over the chart"), on the lanes' scale, its
   value in the tip. Chosen over the tips alone and over nothing in Lookout yet. **The session's
   choices in the brake stand** (the same day, "Brake's open choices are approved"): those of
-  `topics/brake.md` section 7, and letting go below 13.
+  `topics/brake.md` section 7, and letting go below 13. **Measured under real load, it is left as
+  it is** (2026-12-29), and **Warden samples what loads the machine while it is on** (the same day):
+  its snapshots go to Lookout through Warden, "so that right-clicking on any braked lane would show the
+  snapshot of what processes were causing braking", and a process launched from Claude is connected to
+  its session if there is any way ("that would be awesome, but if not, that's fine too"). **Lookout lists the processes above 0.5 of a
+  processor, and those with a session** (the same day). Chosen over
+  the session's proposal of a sampler beside Warden, run for a day or two.
 - **Long units get no limited width** (2026-12-20): "Let's abandon this idea. It trades off
   progress (throughput) for latency, and I don't want that." Chosen over a reserve of lanes for
   short units on the whole machine and over a cap on each job's long units; a job of long units
