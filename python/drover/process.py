@@ -57,7 +57,6 @@ import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
 
-from . import SPEC
 from .cpu import SUSPENDED, Meter, UnitGroup, home_group, resume, thread_clock
 
 PREFIX = "@drover "
@@ -252,6 +251,19 @@ def _take_stdin():
     finally:
         os.close(null)
     return os.fdopen(private, "rb")
+
+
+# The version a program's list is written for: the lowest that has all it sends, so that an older
+# Drover that can run it does (owner, 2026-12-29: "Name the lowest"). 0.4 has the lines that this
+# module writes itself, as node/drover.mjs's; an attribute of a unit that came later says its own.
+LEAST = "0.4"
+SINCE = {"priority": "0.17", "backstop": "0.23"}
+
+
+def written_for(units):
+    """The lowest version of the specification that has what these units say."""
+    said = [v for k, v in SINCE.items() if any(u.get(k) is not None for u in units)]
+    return max([LEAST] + said, key=lambda v: [int(x) for x in v.split(".")])
 
 
 def _normalise(units):
@@ -465,7 +477,7 @@ def serve(units, run, stdin=None, stdout=None, slots=1, children=False):
             if slots > 1 and i == 0:
                 chunk["slots"] = slots
             emit(chunk)
-        emit({"listed": True, "v": SPEC})
+        emit({"listed": True, "v": written_for(units)})
         emit.apart = True
         threading.Thread(target=read, name="drover-stdin", daemon=True).start()
         for raw in iter(lines.get, None):

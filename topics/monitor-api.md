@@ -384,7 +384,7 @@ the same day):
     `status` says so under the unit, and that the job ends "at no known time"; Lookout puts its "!" before
     the job, the reason in the tip, and "overdue" for the end. Both work it out from `times` and the
     grant's `for`, so no message changes and nothing is ended. One with no passing run on record is
-    never marked. The rule's figures and the words are the session's, not yet read by the owner.
+    never marked. The rule's figures and the words are the session's, and stand ("They all stand", the same day).
 12. **The version of the text is 0.14,** by the rule (two new members). A monitor that asks
     for 0.12 or 0.13 gets the new members too, and ignores what it does not know.
 13. `monitor.apply` works on a copy, so an event stays as it was sent.

@@ -66,6 +66,7 @@ these may say `"0.1"`. The checker refuses a lower one.
 | `backstop` in `defaults` | 0.23 |
 | `{root}` or `{jobdir}` in a parameter's value | 0.25 |
 | `{python}` | 0.30 |
+| `null` for `limits.wall` | 0.33 |
 
 ## 2. A process
 
@@ -234,8 +235,11 @@ the header, in processes and in services, and of a process's `wrapper`.
   `leave`, section 6h) and the unit's result is `error`, with a message naming the limit; the
   record says which limit. The other units carry on, in a fresh copy if need be (droverish.md
   section 5).
-- A job file with no `limits` has none of its own. Warden may then apply defaults of its settings
-  (**not built:** Warden has none); a run without Warden applies none.
+- **Under Warden a unit that names no wall limit is ended after 2 hours,** in a job whose `limits` name no
+  `wall` either (since version 0.33, not yet in a release): its result is `error`, as at a limit of its
+  own. The 2 hours are Warden's setting `wall` (`../python/README.md`). A `wall` in the job's `limits`,
+  whatever it is, stands in its place, and **`"wall": null` there is no limit.** It holds whatever version a job
+  file says. A run without Warden applies none.
 - **A third limit is on waiting: `limits.wait`, in seconds.** A job waits when
   nothing of its own runs: before it begins, for what its header needs or for Warden; and
   later, while none of its units is running, for lanes or for a resource. The wait clock

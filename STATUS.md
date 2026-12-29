@@ -52,7 +52,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   --progress SECONDS` and `DROVER_PROGRESS`, a line every SECONDS of how far the run is and the
   unit that has run longest, alone and under Warden; a `progress` object under `--echo json`.
   Version 0.31 of the text, no field of the job file. The shape (the names, the line, the
-  object's members) is the session's, not yet read by the owner. Its check passed at the first
+  object's members) is the session's, and stands ("They all stand", 2026-12-29). Its check passed at the first
   try; tagged on `6081705` (tag object `47317626155b`) and installed. **The projects were
   told** the same evening: stride-10, tbLauncher-10, PELoader-10 (the request's own),
   tbIDEAutomation-10, z80js-11 and of tbdocs's two tbdocs-11, the owner's choice for the
@@ -119,10 +119,11 @@ are now; what was done is in `git log`, and the owner's decisions are in
    whether Warden is up, which release it is, with what budget and which jobs. A
    `python/tests/runs.csv` changed and not committed holds the lines of runs since the last
    commit: commit it (below, "In hand").
-2. **Then ask the owner what comes next: no work is under way.** **Decided and to be built**
-   (2026-12-29, `topics/owner-decisions.md`): the default wall limit of 2 hours, that the Python module names the
-   lowest version it needs, and that Warden logs a logoff and the next Warden a silent end. The candidates, none chosen: the session's choices
-   not yet read (all under "In hand"). Held by the owner: a Linux Drover inside
+2. **Then ask the owner what comes next: no work is under way.** The first candidate is **release 0.33.0**, of
+   what is committed since 0.32.0: the default wall limit of 2 hours, with `null` for `limits.wall`
+   (version 0.33 of the text: "not yet in a release" stands in `spec/job-file.md` section 5, "after release 0.32.0" in
+   `python/README.md`, and its row in `spec/CHANGES.md` is to be marked "Older files"); the lowest version that `drover.process` names; the
+   lines of a Warden that ends, and of the next where it could not; and the Claude session a job says. Held by the owner: a Linux Drover inside
    WSL as a client of the Windows Warden ("Not now", 2026-12-29). Each mend has a test that fails on
    the code before, run on a copy (`topics/testing.md`). Work is started only at the owner's word.
 3. For work on Lookout, Warden's messages or the history, read `topics/lookout.md` (sections 3, 9
@@ -144,10 +145,6 @@ are now; what was done is in `git log`, and the owner's decisions are in
     clock (`tests/drover_virtual.py`), 52 written and 300 random, run on a copy of the code
     before and on the new, their exit codes, lines with times, `result.json`, events and
     `lanes.log` compared byte for byte, in 7 s. The script was the session's, not kept.
-  - **The session's choices not yet read by the owner:** that the warning is said of any
-    process with no meter; the new row "A run under Warden" in "What works";
-    `has_lanes`, `more_copies`, `select` and `tell_width`, whose names are more than the old
-    ones without the underscore.
 - Beside it runs an experiment by itself, the next item.
 - **Gathering experience of `--changed`, about a month from 2026-12-27** (the owner: "Let's
   turn it off for daily use. ~50% savings are good, but not good enough to warrant trusting it
@@ -172,15 +169,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
   on GitHub with `git ls-remote` on 2026-12-29: `main` at `3e8b2ee`, and every tag up to
   `spec-0.32.0`; `git log origin/main..` lists what is not pushed. Commits, tags and releases are the session's; a push, a
   restart and a swap the owner's (`WIP.md`). The machine's Warden is on 0.32.0, so a swap is
-  made by code that has WK-6's mend (above, "Where things stand"). **A logoff ends Warden and leaves no line in its log:** the
+  made by code that has WK-6's mend (above, "Where things stand"). **Up to release 0.32.0 a logoff ends Warden and leaves no line in its log:** the
   owner's of 2026-12-28 00:33 ended process 49848 after its last line at 00:31:59, no crash
   and no reboot (Windows' events, Explorer started 11:02); the next run started 15548 at 11:03. Open for the owner, each to be put as its own question, with what is built, what
   weighs, the options and a recommendation:
-  - **the session's choices not yet read by the owner:** `{python}`'s wording and limits
-    (0.30.0), `--progress`'s shape (its names, the line, the `progress` object's members, the
-    first line one interval after the loop begins, "done" of the units picked and listed so
-    far; 0.31.0), and the WSL trace's (from 20 s, every 10 s, a 10 s probe,
-    `LANES_TEST_TRACE`);
   - **the projects' Linux runs inside WSL go alone, outside Warden:** on 2026-12-28 from about
     20:14 z80js's `drover run jobs/test.job.json --only vitest --width 8` and pe-ci's
     `drover run batch/linux.job.json --width 4`, each a Linux Drover alone in WSL, held WSL's
@@ -189,12 +181,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
     that a Linux Drover inside WSL could run as a client of the Windows Warden, is held: a
     draft of its design was offered on 2026-12-29 ("Not now"). Telling those sessions of their load
     was offered, and the owner chose tests robust to load instead;
-  - **a logoff ends Warden with no line in its log** (below): decided 2026-12-29, both ways, and to
-    be built (`topics/owner-decisions.md`, "Warden day to day");
   - **the review's findings still open** (`topics/review-0.29.0.md`, "Findings, by cause", where
     each row says whether the session checked it), chosen next on 2026-12-28 ("Review's
-    findings"). **SW-9 and DE-7 are mended** (release 0.30.0, above; the wording and the
-    choices in `{python}` are the session's, not yet read by the owner). DE-6's four
+    findings"). **SW-9 and DE-7 are mended** (release 0.30.0, above). DE-6's four
     choices are decided (the review's head). To be weighed as use shows them, DE-4, DE-5, DE-9, DE-10,
     DE-11, LX-5, LX-8 to LX-14, SW-7, SW-10 (both step 7 of the factoring plan), WK-4 and WK-5;
   - whether the open session "PR titles and descriptions" belongs to a project that uses
@@ -360,9 +349,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
   log): J-10475 to J-10477, one unit each, held 3 of 12 lanes for 40 minutes while other jobs waited,
   until stopped by hand; the unit's runs on record take up to 41 s. **`status` and Lookout now say
   that a unit is far past its longest run** (`topics/monitor-api.md` section 9, item 11), since release
-  0.32.0. **Decided, and to be built:** a default wall limit of 2 hours from Warden's settings
-  (`topics/owner-decisions.md`, "Limits and waits"; `spec/job-file.md` section 5, `spec/limits.md`); the
-  projects are to be told, since it changes what a job that names none does.
+  0.32.0. **A default wall limit of 2 hours
+  is built, in no release yet** (`spec/job-file.md` section 5); the projects are to be told of it with the
+  release, since it changes what a job that names none does.
 - **System load:** it loads processors only, and the one fault it was tried on did not show under
   it (`topics/system-load.md` sections 5 to 7).
 - **A service's lanes:** not tried, more than one service with lanes in one job; not decided,

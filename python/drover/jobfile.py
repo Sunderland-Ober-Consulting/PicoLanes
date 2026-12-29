@@ -293,6 +293,7 @@ SINCE = {
     "sets": (3, "`sets`"),
     "tree mode": (6, "`mode` on a tree request"),
     "limits.wait": (7, "`limits.wait`"),
+    "limits.wall null": (33, "`null` for `limits.wall`"),
     "follows": (9, "`follows`"),
     "lanes": (10, "`lanes` and `busy`"),
     "uses": (10, "`uses`"),
@@ -629,6 +630,9 @@ def _header(r, params):
             _since(c, "header.limits.wait", r.version, "limits.wait")
         if k == "wait" and v is None:
             continue  # no wait limit: the job waits as long as it must
+        if k == "wall" and v is None:
+            _since(c, "header.limits.wall", r.version, "limits.wall null")
+            continue  # no limit, nor Warden's default one for a unit that names none
         if k not in ("cpu", "wall", "wait"):
             c.error("header.limits", "unknown limit `%s`" % k)
         elif isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0:

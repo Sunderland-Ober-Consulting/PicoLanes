@@ -166,6 +166,6 @@ back shows which processes caused it. The contract is `spec/monitor.md` section 
 - **Seen in the first trial:** a session's own script, started outside Warden, with 7.6 to 8.1
   processors for as long as it was watched, about 12 minutes.
 
-The session's choices, not yet read by the owner: the figures above (half the mark, 1 s, 2 s, 5 s,
+The session's choices, which the owner let stand (2026-12-29, "They all stand"): the figures above (half the mark, 1 s, 2 s, 5 s,
 10 s, 24 entries, 0.05); the snapshot at the top of the usual menu, and the whole column of the chart
 taken for a braked lane; `causes`, the members' names and Lookout's words.

@@ -27,8 +27,9 @@ Not to be used: `judge` and `cases` in the job file; `runs`, `fresh`,
 ## Known limits of what is built
 
 - `--width N` bounds a job and promises it nothing: on a busy machine it may have fewer than N lanes;
-- a holder that hangs with no wall limit keeps a job that waits for its lanes waiting until
-  someone looks at `status`;
+- a holder that hangs with no wall limit keeps a job that waits for its lanes waiting for 2 hours, when
+  it is ended (job-file.md section 5), or until someone looks at `status`, which says that it may
+  hang; under a Drover or a Warden from before the default limit, for as long as nobody looks;
 - the time before Warden's `waiting` message, a wait with no unit ready, the wait for
   `welcome` (but one for system load) and the wait for a Warden that is stopping (since release
   0.21.15) all count toward the default 30 minutes;

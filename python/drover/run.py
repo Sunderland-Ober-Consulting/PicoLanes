@@ -402,6 +402,9 @@ class Runner(BuildPolicy):
         self.cpu = CpuTime(job, self.procs, self.time.now, self.warnings.append)
         self.lost = False  # Warden was lost
         self.ports = {}  # a process's name: the ports its copies have (section 6g)
+        # The seconds a unit may run that names no wall limit, in a job that names none, as Warden's
+        # settings say (owner, 2026-12-29: "Yes, 2 hours"). None alone, and for no such limit.
+        self.default_wall = None
         self.clock = WaitClock(*wait_limit(job.limits), WAIT_SAY, SPARED)
         self.waited = False  # the job was ended at its wait limit
         self.since = since  # when the job's wait began, if that was before it ran (`Arrival`)
@@ -1883,6 +1886,12 @@ class Runner(BuildPolicy):
                 if not c.listed and now - c.t0 > LIST_WALL:
                     self._copy_died(c, silent="printed no list within %g s" % LIST_WALL)
 
+    def wall_of(self, u):
+        """The wall limit of a unit, its own or the default one, or None."""
+        if u.spec.wall is not None or "wall" in self.job.limits:
+            return u.spec.wall
+        return self.default_wall
+
     def _limits(self):
         now = self.time.now()
         job_wall = self.job.limits.get("wall")
@@ -1894,10 +1903,15 @@ class Runner(BuildPolicy):
         if over is not None:
             return over
         for u in flying:
-            wall = u.spec.wall
+            wall = self.wall_of(u)
             if wall is not None and u.unnamed is None and now - u.t0 > wall:
                 u.limit = "wall"
                 msg = "it reached its wall limit of %g s and was ended" % wall
+                if u.spec.wall is None:
+                    msg = (
+                        "it names no wall limit, reached the %g s that Warden's settings give "
+                        "such a unit, and was ended" % wall
+                    )
             elif self.cpu.over(u):
                 u.limit = "cpu"
                 msg = "it reached its CPU limit of %g s and was ended" % u.spec.cpu
@@ -1949,8 +1963,9 @@ class Runner(BuildPolicy):
             if due is not None:
                 soonest = min(soonest, due)
         for u in self.flight.values():
-            if u.spec.wall is not None and u.unnamed is None:
-                soonest = min(soonest, u.t0 + u.spec.wall)
+            wall = self.wall_of(u)
+            if wall is not None and u.unnamed is None:
+                soonest = min(soonest, u.t0 + wall)
         due = self.cpu.due(self.flight.values(), now)
         if due is not None:
             soonest = min(soonest, due)

@@ -155,9 +155,10 @@ say for a field is in job-file.md section 1.
 - **This Drover speaks 0.1 to 0.32.** A job file that says `"version": "0.1"` and a process
   that says `"v": "0.1"` run unchanged, but for the rows of [CHANGES.md](CHANGES.md) marked "Older
   files". A field newer than the version a job file says is refused.
-- **`drover.process` writes 0.32:** a program that uses it names 0.32 in its `listed` line, so
-  it needs a Drover that speaks 0.32, which is what a project gets by pinning the tag.
-  **`node/drover.mjs` writes 0.4:** no version since adds anything it has to say. Its `follow()` is of
+- **`drover.process` writes the lowest version that has what it sends** in its `listed` line: 0.4,
+  0.17 where a unit it lists has a `priority`, and 0.23 where one has a `backstop`. So a program that
+  uses it runs under an older Drover that can run it. (Up to release 0.32.0 it wrote its own
+  release's version.) **`node/drover.mjs` writes 0.4:** no version since adds anything it has to say. Its `follow()` is of
   0.9 and sends no version.
 - **Releases follow semantic versioning:** three numbers, `major.minor.patch`. One release
   covers the spec files and the modules in `python/` and `node/`.

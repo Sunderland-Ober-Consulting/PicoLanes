@@ -2298,8 +2298,9 @@ class Reload(WardenCase):
     def reload(self, budget):
         path = os.path.join(self.dir, "warden.json")
         with open(path, "w", encoding="utf-8") as f:
-            # No brake: a test's Warden is not held back by the machine's load.
-            json.dump({"budget": budget, "grace": self.grace, "brake": None}, f)
+            # No brake: a test's Warden is not held back by the machine's load. The rest as it
+            # was started, so that the budget is all that changes.
+            json.dump({"budget": budget, "grace": self.grace, "brake": None, "wall": None}, f)
         self.server.settings_path = path
         link = Link.connect(self.pipe)
         try:
@@ -2564,6 +2565,7 @@ class SettingsFile(unittest.TestCase):
                 "history": 30.0,
                 "ports": [7700, 7999],
                 "brake": braking.default(),
+                "wall": 7200.0,
             },
         )
         # At the budget and the overdraft, let go one below, over 2 s (owner, 2026-12-26).
@@ -2600,6 +2602,9 @@ class SettingsFile(unittest.TestCase):
             {"brake": {"at": 14, "below": 13, "after": 0}},
             {"brake": {"at": 14, "below": 13, "after": True}},
             {"brake": 14},
+            {"wall": 0},
+            {"wall": "7200"},
+            {"wall": True},
         ):
             self.put(**bad)
             with self.assertRaises(ValueError, msg=bad):
@@ -2617,6 +2622,9 @@ class SettingsFile(unittest.TestCase):
         self.assertEqual(read_settings(self.file)[0]["history"], 30.0)
         self.put(history=None)  # null: Warden keeps no history
         self.assertEqual(read_settings(self.file)[0]["history"], None)
+        self.assertEqual(read_settings(self.file)[0]["wall"], 7200.0)
+        self.put(wall=None)  # null: a unit that names no limit has none
+        self.assertEqual(read_settings(self.file)[0]["wall"], None)
         self.put(brake=None)  # null: no brake
         self.assertEqual(read_settings(self.file)[0]["brake"], None)
         self.put(brake={"at": 3, "below": 2.5, "after": 1})
@@ -5776,6 +5784,103 @@ class Causes(unittest.TestCase):
             (99, {}),
         ):
             self.assertEqual(owner(pid, kin, jobs, services, claude), want, pid)
+
+
+class DefaultWall(WardenCase):
+    """The wall limit of a unit that names none, in a job that names none (owner, 2026-12-29)."""
+
+    def test_a_reload_changes_it_and_says_so(self):
+        path = os.path.join(self.dir, "warden.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"budget": self.budget, "grace": self.grace, "brake": None, "wall": 60}, f)
+        self.server.settings_path = path
+        link = Link.connect(self.pipe)
+        self.addCleanup(link.close)
+        said = "a unit with no wall limit is ended after 60 s, was never, in jobs yet to begin"
+        self.assertEqual(link.ask({"t": "reload"})["changes"], [said])
+        self.assertEqual(self.server.wall, 60)
+
+    def test_it_ends_the_unit_and_a_job_s_own_word_wins(self):
+        self.server.wall = 1.0
+        code, rec, said = self.job("a", [self.stamp("slow", 60), self.stamp("quick", 0.1)])
+        self.assertEqual(code, 1, said)
+        got = {u["name"]: u for u in rec["units"]}
+        self.assertEqual((got["slow"]["result"], got["quick"]["result"]), ("error", "pass"))
+        self.assertIn("names no wall limit, reached the 1 s that Warden's", got["slow"]["msg"])
+        # A unit's own limit, and a job's, whatever it is, stand in its place.
+        for more, header in (({"defaults": {"wall": 30}}, {}), ({}, {"limits": {"wall": 30}})):
+            code, _, said = self.job("b", [self.stamp("s", 2.0, **more)], **header)
+            self.assertEqual(code, 0, said)
+        # `null` comes with version 0.33 of the text, which no Drover speaks before its release.
+        with mock.patch("drover.jobfile.refusal", lambda version, what: None):
+            code, _, said = self.job(
+                "c", [self.stamp("s", 2.0)], version="0.33", limits={"wall": None}
+            )
+        self.assertEqual(code, 0, said)
+
+
+class Goodbye(unittest.TestCase):
+    """Why a Warden ended, in its log (owner, 2026-12-29: "1+2"; `goodbye.py`)."""
+
+    BEGAN = "%s warden: release 0.33.0, running from C:\\w, process %d listening on p, budget 12"
+
+    def before(self, *lines, boot=None):
+        from warden.goodbye import before
+
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        path = os.path.join(d, "warden.log")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("".join(line + "\n" for line in lines))
+        return before(path, lambda: boot)
+
+    def test_windows_word_is_passed_on(self):
+        import ctypes
+
+        from warden.goodbye import END, LOGOFF, QUERY, Listener
+
+        said = []
+        listener = Listener(said.append)
+        self.assertTrue(listener.ready.wait(10))
+        self.assertTrue(listener.window)
+        send = ctypes.WinDLL("user32").SendMessageW
+        send.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t]
+        self.assertEqual(send(listener.window, QUERY, 0, 0), 1)
+        send(listener.window, END, 0, 0)  # another program refused it: nothing ends
+        self.assertEqual(said, [])
+        send(listener.window, END, 1, LOGOFF)
+        send(listener.window, END, 1, 0)
+        self.assertEqual(said, ["Windows logs the user off", "Windows shuts down or starts again"])
+        send(listener.window, 0x10, 0, 0)  # WM_CLOSE
+
+    def test_a_silent_end_is_noted_and_no_other(self):
+        t1, t2 = "2026-12-28 00:31:05", "2026-12-28 00:31:59"
+        began, line = self.BEGAN % (t1, 498), t2 + " warden: J-9430 (z80js:test) is over"
+        start = "2026-12-28 11:02:59 warden: start, 0.0 s: nobody listens"
+        got = self.before(began, line, start)
+        self.assertEqual(
+            got,
+            "warden: the Warden before this one, process 498, ended without a word; the last "
+            "line it wrote is of " + t2,
+        )
+        later = time.mktime(time.strptime("2026-12-28 09:00:00", "%Y-%m-%d %H:%M:%S"))
+        self.assertTrue(
+            self.before(began, line, boot=later).endswith("Windows has started again since")
+        )
+        self.assertEqual(self.before(began, line, boot=later - 86400), got)
+        for last in (
+            " warden: process 498 ends: Windows logs the user off, with 2 job(s) under it",
+            " warden: process 498 was ended by --abort, with 0 job(s) under it",
+            " warden: CRASHED in the loop: ValueError: x. Its traceback follows, in y",
+            " warden: asked to stop: 0 job(s) under it finish first, and no new job is taken",
+        ):
+            self.assertIsNone(self.before(began, line, t2 + last, start), last)
+        # Another's word is not its own, and what was said before it began does not count.
+        other = t2 + " warden: process 497 ends: it was asked to, or another has taken over"
+        self.assertIn("process 498", self.before(began, other))
+        self.assertIn("process 498", self.before(t1 + " warden: asked to stop: 0", began))
+        self.assertIsNone(self.before(start))
+        self.assertIsNone(self.before())
 
 
 class Stored(WardenCase):

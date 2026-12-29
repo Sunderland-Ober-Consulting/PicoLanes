@@ -56,8 +56,6 @@ PLACES = [
         "**This release is {R}, tagged `spec-{R}`. The version of the text is {S}.**",
     ),
     ("spec/README.md", "**This Drover speaks 0.1 to {S}.**"),
-    ("spec/README.md", "**`drover.process` writes {S}:** a program that uses it names {S} in"),
-    ("spec/README.md", "it needs a Drover that speaks {S},"),
     ("spec/CHANGES.md", "**The newest release is {R}, of version {S} of the text.**"),
     ("STATUS.md", "**The spec is at version {S}; the newest release is `spec-{R}`.**"),
     ("spec/job-file.md", "**Version {S}.**"),

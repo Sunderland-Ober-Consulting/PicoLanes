@@ -62,7 +62,7 @@ alone's locks, its temporary folder and logs, the CPU time measured, and `result
 the rows of `spec/CHANGES.md` marked "Older files". The line on the projects of this machine
 moving together is a rule since (the same day, "Yes, with notice"): an old version goes with a
 release's notice. `process.py` is to
-name the lowest version it needs ("Name the lowest", not built yet), and `host` gets words and no new
+name the lowest version it needs ("Name the lowest", built the same day), and `host` gets words and no new
 name ("Text only").
 
 Item 6, in release 0.29.3 (the owner: "Start item 6"). SW-6: the release check has a `linux`

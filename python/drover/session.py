@@ -341,6 +341,7 @@ class Session:
                 # from its own: [{"name", "differs": [fields], "env": what it started with}].
                 # Kept and not used yet (owner, 2026-12-04).
                 self.services_differ = m.get("services") or []
+                r.default_wall = m.get("wall")  # kept if another Warden takes over
                 # Warden 0.20.0 does not take `sated`; no Warden before 0.20 is provided for
                 # (owner, 2026-12-18).
                 self.sated_ok = bool(m.get("sated"))

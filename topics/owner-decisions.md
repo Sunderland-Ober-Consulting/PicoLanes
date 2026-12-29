@@ -613,7 +613,9 @@ accident, add one line "replaces the choice of DATE to ...".
   as a setting of `warden.json`; a job's own limit wins, and a job can say that it has none. Of some
   874,000 unit runs on record none that passed took over 2 hours, and two over one. Chosen over 1
   hour and over no default. A limit by a unit's own past was not put as an option: at ten times its longest recent
-  run and 10 minutes past it, dozens of runs that passed would have been ended. Not built yet.
+  run and 10 minutes past it, dozens of runs that passed would have been ended. Built the same day: `wall` in
+  `warden.json`; a `wall` in the job's `limits` stands in its place, and `null` there is no limit, version
+  0.33 of the text.
 - **The default wait limit leaves out a wait for lanes alone** (2026-12-04): "Let's go for
   option 1." A `limits.wait` the job file names still covers every wait.
 - **A silent Warden is waited out** (2026-11-29): "Yes, wait it out". Drover pings every 5 s,
@@ -760,7 +762,12 @@ accident, add one line "replaces the choice of DATE to ...".
   Warden starts and sees no log entry for shutdown, it goes with (1). In all cases, it records the
   logoff/shutdown (2)"): it logs a logoff or a shutdown of Windows as it is told of one; and one that starts
   and finds no line of the one before it for how that ended notes so, with its process, when it last wrote, and whether
-  Windows has started again since. Put as either; both chosen. Not built yet.
+  Windows has started again since. Put as either; both chosen. Built the same day (`python/warden/goodbye.py`).
+- **The session's choices since release 0.30 stand** (2026-12-29, "They all stand"): when Warden looks at the
+  processes and takes a snapshot, the menu's place and words, and any point of a braked column of the chart; the
+  rule and the words for a unit that may hang; `{python}`'s wording and limits; `--progress`'s name, variable, line and
+  object; the warning of a process that `limits.cpu` leaves out; and, inside, the WSL trace's times,
+  the row "A run under Warden" and the names of what became public in Drover's runner.
 
 ## Services
 
@@ -1062,7 +1069,7 @@ accident, add one line "replaces the choice of DATE to ...".
 - **Drover's Python module names the lowest version whose lines it writes** (the same day, 3 of 4: "Name the
   lowest"), and a higher one where a unit it lists uses a newer field, as `node/drover.mjs` names 0.4; it
   named its own release's. Chosen, against the session's recommendation, over keeping that, whose
-  refusal shows a project that mixes two checkouts. Not built yet.
+  refusal shows a project that mixes two checkouts. Built the same day (`process.py`, `written_for`).
 - **A process's `host` gets no new name** (the same day, 4 of 4: "Text only"): the text says that left out it is where
   Drover runs, and that `windows` is an older name for that. Chosen over `native` with `windows` as
   its alias; no job file of the projects names `windows`.

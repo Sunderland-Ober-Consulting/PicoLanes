@@ -40,6 +40,25 @@ def talk(units, run, names, **kw):
     ]
 
 
+class WrittenFor(unittest.TestCase):
+    def test_a_newer_attribute_says_its_version_and_nothing_else_does(self):
+        from drover.process import written_for
+
+        self.assertEqual(written_for([{"name": "a", "wall": 5, "after": ["b"]}]), "0.4")
+        timing, idle = {"name": "a", "priority": "timing"}, {"name": "b", "backstop": 2}
+        self.assertEqual(written_for([{"name": "c"}, timing]), "0.17")
+        self.assertEqual(written_for([timing, idle]), "0.23")
+        self.assertEqual(written_for([{"name": "a", "backstop": None}]), "0.4")
+
+    def test_its_table_is_the_text_s(self):
+        from drover.process import SINCE
+
+        with open(os.path.join(HERE, "..", "..", "spec", "droverish.md"), encoding="utf-8") as f:
+            part = f.read().split("## 3. What a unit says about itself")[1].split("\n## ")[0]
+        rows = re.findall(r"(?m)^\| `(\w+)` \|.*?Since version (0\.\d+)\.", part)
+        self.assertEqual(dict(rows), SINCE)
+
+
 class Clean(unittest.TestCase):
     def test_a_tree_with_read_only_files_is_removed(self):
         import stat
@@ -74,7 +93,9 @@ class Process(unittest.TestCase):
             got[0],
             {"units": [{"name": "a"}, {"name": "b", "wall": 5}, {"name": "c"}, {"name": "d"}]},
         )
-        self.assertEqual(got[1], {"listed": True, "v": "0.32"})
+        # The lowest version that has what it sends (owner, 2026-12-29): an older Drover that can
+        # run it does.
+        self.assertEqual(got[1], {"listed": True, "v": "0.4"})
         self.assertEqual([g["result"] for g in got[2:]], ["pass", "skip", "fail", "error"])
         self.assertEqual(got[3]["msg"], "later")
         self.assertIn("ValueError: bad", got[5]["msg"])
@@ -841,6 +862,7 @@ class JobFile(unittest.TestCase):
         self.assertOne(E(J(dict(PY, defaults={"needs": ["afd"]}))), "`afd` is not declared")
         self.assertOne(E(J(PY, resources=[{"name": "r", "scope": "galaxy"}])), "must be one of")
         self.assertOne(E(J(PY, limits={"cpu": 0})), "above 0")
+        self.assertOne(E(J(PY, limits={"wall": None})), "came with version 0.33")
         self.assertOne(E(dict(J(PY), version=1)), "as a string")
         self.assertOne(E(dict(J(PY), version="0.33")), "update Drover")
         job = J(PY)
@@ -927,7 +949,7 @@ class JobFile(unittest.TestCase):
         ):
             self.assertEqual(L("0.11", where), [], where)
             self.assertOne(L("0.10", where), "came with version 0.11")
-        self.assertOne(E(J(PY, version="0.7", limits={"wall": None})), "above 0")
+        self.assertOne(E(J(PY, version="0.7", limits={"cpu": None})), "above 0")
         for key in ("judge", "cases"):
             for plain in (True, False):
                 job = J({"name": "t", "run": [sys.executable], "plain": plain, key: ["x"]})

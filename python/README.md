@@ -246,7 +246,7 @@ bin\warden.cmd --installed        list the installed releases, and which one run
 
   ```json
   { "budget": 12, "grace": 30, "silence": 300, "temp": null,
-    "history": 30 }
+    "history": 30, "wall": 7200 }
   ```
 
   `budget` is the lanes to share, three quarters of the logical processors Warden may use if the
@@ -268,10 +268,15 @@ bin\warden.cmd --installed        list the installed releases, and which one run
   if the file does not say: at the budget and the overdraft, one above the budget at least, let
   go one below that; `null` for none. Only a Warden that reads its settings, the usual pipe's,
   has a brake, whether the file is there or not. It changes at once on a reload.
+  `wall` (after release 0.32.0) is the seconds after which a unit is ended that names no wall limit, in a
+  job whose `limits` name none: 7200 if the file does not say, `null` for no such limit. A job is
+  told as it begins, so a reload changes it for the jobs that begin after.
   `temp` changes at the next start, and so does whether there is a history. A file that cannot be used starts no Warden, and on a
   reload changes nothing; either way the reason is said.
 - **The log** is `warden.log` in the same folder: every line Warden says, with the date, and the
-  traceback of any exception. Look for `CRASHED` (Warden ended, exit code 1, and its jobs with
+  traceback of any exception. A Warden that ends says so and why, a logoff or a shutdown
+  of Windows too; where one could not, the next one's first lines say that it "ended without a word".
+  Look for `CRASHED` (Warden ended, exit code 1, and its jobs with
   it) and `FAULT` (one job's connection was ended and Warden went on). A log over 4 MB is set
   aside as `.old` at the next start.
 - **Inside a Claude session that folder is the app's own copy for whatever is written there.**
@@ -311,5 +316,5 @@ Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one o
 ## Versions
 
 `drover.VERSION` is this release, by semantic versioning (`0.32.0`). `drover.SPEC` is the version
-of the specification this package writes (`0.32`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself. A job file names its version
+of the specification this package writes (`0.32`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself, the lowest version that has what it sends. A job file names its version
 in `"version"`, as a string. The rules are in [../spec/README.md](../spec/README.md).

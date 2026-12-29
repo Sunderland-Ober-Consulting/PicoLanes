@@ -57,7 +57,7 @@ from lanebase.win import (
     open_process as _open_process,
 )
 
-from . import PROTOCOL, SPEC, VERSION, connections, install, messages, outside, pipe_name
+from . import PROTOCOL, SPEC, VERSION, connections, goodbye, install, messages, outside, pipe_name
 from . import brake as braking
 from . import past as history
 from . import rows as numbering
@@ -270,12 +270,20 @@ def serve_logged(server, log, die=os._exit):
         )
         die(1)
 
+    def windows(what):
+        ends("%s, with %d job(s) under it" % (what, len(server.jobs)))
+
+    def ends(why):
+        log.say(goodbye.ENDS % (os.getpid(), why))
+
     old = threading.excepthook
     threading.excepthook = in_thread
+    goodbye.Listener(windows)
     try:
         server.serve()
+        ends("it was asked to, or another has taken over")
     except KeyboardInterrupt:
-        log.say("warden: stopped; every job connected to it ends")
+        ends("it was stopped by Ctrl+C, and every job connected to it ends")
     except Exception:
         log.crash("the loop", sys.exc_info())
         return 1
@@ -455,6 +463,7 @@ def succeed(pipe):
         path = options["settings"]
         s = {k: options[k] for k in ("budget", "grace", "silence", "ports")}
         s["brake"] = options.get("brake")  # none from a Warden before the brake
+        s["wall"] = options.get("wall")  # nor this from one before the default limit
         days, notes = options["days"], []
         if path:
             s, notes = read_settings(path)
@@ -471,6 +480,7 @@ def succeed(pipe):
             ports=tuple(s["ports"]),
             brake=s["brake"],
             sample=options.get("sample", bool(path)),
+            wall=s["wall"],
         )
         server.settings_path, server.temp_setting = path, options["temp"]
         server.services.folder = options["services"]
@@ -556,6 +566,7 @@ class Server:
         brake=None,
         meter=None,
         sample=False,
+        wall=None,
     ):
         # Every decision over time reads this, and a test may give one it sets (`clock.py`).
         self.clock = clock or Clock()
@@ -571,6 +582,9 @@ class Server:
         self.ports = {}  # port: the id of the job that has it
         self.port_next = None  # where the next search for ports begins
         self.silence = silence  # None: a silent Drover is never ended
+        # The seconds a unit may run whose job names no wall limit (owner, 2026-12-29: "Yes, 2
+        # hours"): Drover is told in `welcome`, and ends it. None for no such limit.
+        self.wall = wall
         self.t_tick = None  # when the clock was last looked at
         # One root for each Warden, by its pipe: a test's Warden never empties the real one's.
         self.root = os.path.abspath(root) if root else default_root(self.pipe)
@@ -658,6 +672,7 @@ class Server:
             "log": self.log_path,
             "brake": self.brake.setting,
             "sample": self.sampler is not None,
+            "wall": self.wall,
         }
 
     def start(self, listening=False):
@@ -832,6 +847,12 @@ class Server:
                 % (_secs(s["silence"]), _secs(self.silence))
             )
             self.silence = None if s["silence"] is None else float(s["silence"])
+        if s["wall"] != self.wall:
+            changes.append(
+                "a unit with no wall limit is ended after %s, was %s, in jobs yet to begin"
+                % (_secs(s["wall"]), _secs(self.wall))
+            )
+            self.wall = s["wall"]
         if s["brake"] != self.brake.setting:
             changes.append(
                 "%s, was %s" % (braking.words(s["brake"]), braking.words(self.brake.setting))
@@ -1582,6 +1603,8 @@ class Server:
                 # Its units' expected times, for the order of its offers by
                 # chain length (the owner, 2026-12-13): since release 0.18.1.
                 "times": timing.of_job(self.times, job.key),
+                # For its units that name no wall limit. A Drover from before it ends none.
+                "wall": self.wall,
             },
         )
         self.say(
@@ -2368,6 +2391,7 @@ DEFAULTS = {
     "history": storing.DAYS,
     "ports": list(portage.DEFAULT),
     "brake": braking.default(),
+    "wall": 7200.0,
 }
 SILENCE_LEAST = 30.0  # the least `silence` the settings file may name: Drover pings every 5 s
 
@@ -2423,6 +2447,12 @@ def read_settings(path):
             raise ValueError("`temp` in %s is to be null or a folder's full path" % path)
         elif k == "brake" and braking.check(v):
             raise ValueError("`brake` in %s %s" % (path, braking.check(v)))
+        elif k == "wall" and not (
+            v is None or (isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0)
+        ):
+            raise ValueError(
+                "`wall` in %s is to be a number of seconds above 0, or null for no limit" % path
+            )
         elif k == "ports" and portage.span_of(v) is None:
             raise ValueError(
                 "`ports` in %s is to be [first, last], ports from 1024 to 65535" % path
@@ -2769,6 +2799,7 @@ def main(argv=None):
         # A Warden started with options, a test's or a trial's, has no brake: only the
         # settings file gives one.
         "brake": None,
+        "wall": None,  # nor a limit for the units that name none
     }
     if filed:
         path = os.path.abspath(a.settings or os.path.join(lanes_dir(), "warden.json"))
@@ -2799,14 +2830,16 @@ def main(argv=None):
         ports=tuple(s["ports"]),
         brake=s["brake"],
         sample=bool(path),
+        wall=s["wall"],
     )
     server.settings_path, server.temp_setting = path, s["temp"]
     if path:
         server.services.folder = os.path.join(os.path.dirname(path), "services")
-    log = Log(
-        a.log
-        or (os.path.join(os.path.dirname(path), "warden.log") if path else server.root + ".log")
+    where = a.log or (
+        os.path.join(os.path.dirname(path), "warden.log") if path else server.root + ".log"
     )
+    silent = goodbye.before(where)
+    log = Log(where)
     server.say = log.say
     server.log_path = log.path
     for note in notes:
@@ -2828,10 +2861,12 @@ def main(argv=None):
     except Exception:
         log.crash("its start", sys.exc_info())
         return 1
+    if silent:  # only now: with another Warden listening it is that one's log
+        log.say(silent)
     log.say(
         "warden: release %s, running from %s, process %d listening on %s, budget %d, "
-        "grace %g s, a silent Drover ended after %s; temporary directories under %s; settings "
-        "from %s; %s; %s; this log is %s"
+        "grace %g s, a silent Drover ended after %s, a unit with no wall limit after %s; "
+        "temporary directories under %s; settings from %s; %s; %s; this log is %s"
         % (
             VERSION,
             HERE,
@@ -2840,6 +2875,7 @@ def main(argv=None):
             server.d.s.budget,
             server.grace,
             _secs(server.silence),
+            _secs(server.wall),
             server.root,
             path or "its options",
             braking.words(server.brake.setting),
