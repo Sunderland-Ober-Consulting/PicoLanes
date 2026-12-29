@@ -71,7 +71,13 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - **Release 0.32.0** (the owner, 2026-12-29, "Release 0.32.0"): what kept the machine busy while the
   brake was on, by Warden's snapshots and a right click in Lookout; a unit far past its longest run
   said to be; the mend of a `retry` after a stop; the factoring plan's step 6. Version 0.32 of the
-  text, no field of the job file.
+  text, no field of the job file. Its check passed at the second try, the first stopped by
+  `ServiceLanes`' test of three jobs on one service on a full machine (mended, test-only); tagged on
+  `3e8b2ee` (tag object `67108107c9e8`) and installed. **The projects were told** on 2026-12-29:
+  stride-10, tbLauncher-10, PELoader-10, tbIDEAutomation-10, z80js-11 and tbdocs-11 (the owner:
+  "z80js-11 and tbdocs-11"). **Pushed by the owner** the same day, `main` at `3e8b2ee` and
+  the tag, read with `git ls-remote`, and the same six told of it. **The brake's snapshots begin once a Warden of 0.32.0 runs,** and
+  an open Lookout has the right click once it is started again.
 - **The LLVM cache service is at `lease-v6-t2-1` since 0.25.1:** two threads and two lanes (the owner,
   2026-12-23). Not tried on a real cache server, as `lease-v6-t4-4` was not; a project gets it when it
   moves its pin. **`broker-hold-4` and `lease-v6-t2-2` are in release 0.29.0:** they change only
@@ -101,7 +107,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   pin; until then, an install beside an idle older Warden can do it again.
 - **The machine's Warden runs 0.31.1** (process 90720, seen on 2026-12-29: a run found 0.31.0
   idle and the newest installed took its place, as `topics/which-warden.md` says; no
-  `--replace`). Installed beside it are 0.30.0 and 0.31.0, the last three kept
+  `--replace`). Installed beside it are 0.31.0 and 0.32.0, the last three kept; the
+  next run that finds it idle takes up 0.32.0
   (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It has the brake
   of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be replaced
   under running jobs by `bin\warden.cmd --replace`, each use the owner's word
@@ -163,8 +170,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   choice against the map (an older commit's lines are translated to the map's).
 - The review of 0.29.0's order is done (release 0.29.3), the minors after it (release 0.29.4)
   and WK-6 and DV-7 (release 0.29.5). **Pushed by the owner,** as read
-  on GitHub with `git ls-remote` on 2026-12-29: `main` at `10b4f3b`, and every tag up to
-  `spec-0.31.1`; `git log origin/main..` lists what is not pushed. Commits, tags and releases are the session's; a push, a
+  on GitHub with `git ls-remote` on 2026-12-29: `main` at `3e8b2ee`, and every tag up to
+  `spec-0.32.0`; `git log origin/main..` lists what is not pushed. Commits, tags and releases are the session's; a push, a
   restart and a swap the owner's (`WIP.md`). The machine's Warden is on 0.31.1, so a swap is
   made by code that has WK-6's mend (above, "Where things stand"). **A logoff ends Warden and leaves no line in its log:** the
   owner's of 2026-12-28 00:33 ended process 49848 after its last line at 00:31:59, no crash
@@ -232,7 +239,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   whole notice of 0.31.0, read on GitHub with `git ls-remote` first: stride-10,
   tbLauncher-10, PELoader-10 and tbIDEAutomation-10, and of the two open of each, z80js-10
   and tbdocs-11 (the owner: "z80js-10 and tbdocs-11"; z80js-11 had the notices before). tbSkiaSVGInterop and vc have been told of
-  neither 0.30.0, 0.31.0 nor 0.31.1: neither had a session open. A project session's name passes to
+  none of 0.30.0 to 0.32.0: neither had a session open. A project session's name passes to
   a new session as it is cleared, so a notice is written to stand on its own.
 - **Of earlier releases:** the projects were told of 0.29.5 on 2026-12-27, of the eight that
   pin PicoLanes, of z80js's two the higher number ("Eight, z80js-11"), and the owner told
@@ -245,7 +252,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   files names a shared service's version older than `broker-hold-4` and `lease-v6-t2-2`. **Every
   project's PicoLanes submodule now has GitHub's URL** (read in `.gitmodules` on 2026-12-27, eight
   folders), so a project gets a tag only once the owner has pushed it; every tag up to
-  `spec-0.31.1` is pushed. The pins were not read again since 2026-12-27.
+  `spec-0.32.0` is pushed. The pins were not read again since 2026-12-27.
 
 - **The brake is in release 0.24.3** (`topics/brake.md`):
   new grants held back while 14 of 16 processors have been busy for 2 s, until fewer than 13;
