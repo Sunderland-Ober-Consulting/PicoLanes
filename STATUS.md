@@ -66,7 +66,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   2026-12-29: stride-10, tbLauncher-10, PELoader-10, tbIDEAutomation-10 and tbdocs-11, and of
   z80js's two open z80js-10 (the owner: "z80js-10"). **Pushed by the owner** the same
   day, read with `git ls-remote`: `main` at `fe3e73e` and `spec-0.31.1`; the notices, sent
-  before it was seen, say that the tag is not on GitHub.
+  before it was seen, said that the tag was not on GitHub, and the same six were **told of the
+  push** after ("Yes, tell them").
 - **The LLVM cache service is at `lease-v6-t2-1` since 0.25.1:** two threads and two lanes (the owner,
   2026-12-23). Not tried on a real cache server, as `lease-v6-t4-4` was not; a project gets it when it
   moves its pin. **`broker-hold-4` and `lease-v6-t2-2` are in release 0.29.0:** they change only
