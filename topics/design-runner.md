@@ -15,7 +15,9 @@ in [../spec/README.md](../spec/README.md).
 (`drover/session.py`, the talk with Warden) or `Alone` (`drover/alone.py`), one interface;
 what they call of `Runner` is public, and its docstring lists it. The CPU time of units and of the
 job, and the limits on it, are in `drover/cputime.py`; what is done on which platform, of what a
-user is told, in `drover/supported.py`.
+user is told, in `drover/supported.py`. Whether a unit runs again, and what its tries come to,
+is in `drover/tries.py`; what the run says at its end, `result.json`, the closing lines and the
+exit code, in `drover/report.py`.
 
 | Section | As built |
 |---|---|

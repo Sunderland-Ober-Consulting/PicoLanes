@@ -114,6 +114,12 @@ and not every platform test; `test_docs.Platforms` holds "What works" to it, and
 `Job.told` of Warden's: what other modules call of `Runner` is public, listed in its
 docstring, and each attribute is declared; `test_drover_clock.Port` holds both.
 
+Item 7's step 6, after 0.31.1 and not yet in a release (the owner, 2026-12-29, "Yes, both"):
+whether a unit runs again and what its tries come to are functions in `drover/tries.py`, and
+what a run says at its end in `drover/report.py`, behaviour unchanged; `test_drover_clock.Ending`,
+written first, passes on the code before, but for its two tests of the functions themselves. The
+exit code of a job ended from outside, worked out in three places, is `report.ended_code`.
+
 The swap's edge cases, in release 0.29.5 (the owner: "Start WK-6 and DV-7"), traced by the
 session in the code first, both confirmed and each wider than found. WK-6 ("Yes, handle on
 W1"): W2 holds a handle on W1's process from `given`, and once it has taken the services, a link

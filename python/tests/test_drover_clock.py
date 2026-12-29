@@ -10,6 +10,7 @@ import os
 import re
 import sys
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -17,7 +18,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
 
 import lanebase  # noqa: E402
-from drover import SPEC  # noqa: E402
+from drover import SPEC, report, tries  # noqa: E402
 from drover import run as running  # noqa: E402
 from drover.start import Copy as RealCopy  # noqa: E402
 from drover_virtual import Plan, Script, Virtual  # noqa: E402
@@ -102,7 +103,7 @@ class Silence(Case):
             w.grant = False
 
         out = self.v.run(job, plans, script=script)
-        self.assertEqual(out.code, running.WAITED, out.said)
+        self.assertEqual(out.code, report.WAITED, out.said)
         waited = out.lines("WAITED")
         self.assertTrue(waited, out.said)
         self.assertGreaterEqual(waited[0][0], 130.0)
@@ -144,7 +145,7 @@ class Silence(Case):
     def test_a_lost_warden_ends_the_job_with_exit_code_3(self):
         job, plans = self.one(60.0)
         out = self.v.run(job, plans, script=lambda c, w: c.at(10.0, w.lose))
-        self.assertEqual(out.code, running.NO_WARDEN, out.said)
+        self.assertEqual(out.code, report.NO_WARDEN, out.said)
         self.assertTrue(out.lines("BROKEN: Warden was lost"), out.said)
         self.assertAlmostEqual(out.said[-1][0], 10.0, delta=0.1)
 
@@ -190,7 +191,7 @@ class WaitLimit(Case):
     def test_a_job_whose_units_only_wait_is_ended_at_the_default_wait_limit(self):
         job, plans, warden = self.held("dev", "t:a")
         out = self.v.run(job, plans, warden=warden)
-        self.assertEqual(out.code, running.WAITED, out.said)
+        self.assertEqual(out.code, report.WAITED, out.said)
         self.assertIn("it was waiting for dev, held by t:a", out.record["stopped"])
         self.assertIn("past its wait limit of %g s" % WAIT_LIMIT, out.record["stopped"])
         self.assertEqual(out.record["units"][0]["result"], None)
@@ -206,7 +207,7 @@ class WaitLimit(Case):
     def test_a_named_wait_limit_ends_the_job_at_its_own_time(self):
         job, plans, warden = self.held("dev", "t:a", version="0.7", limits={"wait": 2.0})
         out = self.v.run(job, plans, warden=warden)
-        self.assertEqual(out.code, running.WAITED, out.said)
+        self.assertEqual(out.code, report.WAITED, out.said)
         self.assertIn("past its wait limit of 2 s", out.record["stopped"])
         self.assertLess(out.lines("WAITED")[0][0], 3.01)
 
@@ -214,7 +215,7 @@ class WaitLimit(Case):
         # For a Warden that was stopping (`arrive.py`; the review of 0.21.2, DS-4).
         job, plans, warden = self.held("dev", "t:a", version="0.7", limits={"wait": 60.0})
         out = self.v.run(job, plans, warden=warden, since=-50.0)
-        self.assertEqual(out.code, running.WAITED, out.said)
+        self.assertEqual(out.code, report.WAITED, out.said)
         self.assertGreater(out.lines("WAITED")[0][0], 10.0)
         self.assertLess(out.lines("WAITED")[0][0], 11.01)
 
@@ -252,7 +253,7 @@ class WaitLimit(Case):
             with self.subTest(what):
                 job, plans, warden = self.held(what, None, version="0.7", limits={"wait": 100.0})
                 out = self.v.run(job, plans, warden=warden)
-                self.assertEqual(out.code, running.WAITED, out.said)
+                self.assertEqual(out.code, report.WAITED, out.said)
                 self.assertIn("past its wait limit of 100 s", out.record["stopped"])
 
     def test_a_job_with_no_wait_limit_waits_on(self):
@@ -287,7 +288,7 @@ class WaitLimit(Case):
             clock.at(2 * WAIT_LIMIT, lambda: w.say(t="waiting", **{"for": "dev", "holder": "t:a"}))
 
         out = self.v.run(job, plans, warden=warden, script=script, limit=4 * WAIT_LIMIT)
-        self.assertEqual(out.code, running.WAITED, out.said)
+        self.assertEqual(out.code, report.WAITED, out.said)
         t = out.lines("WAITED")[0][0]
         self.assertGreater(t, 3 * WAIT_LIMIT)
         self.assertLess(t, 3 * WAIT_LIMIT + 1.01)
@@ -296,7 +297,7 @@ class WaitLimit(Case):
     def test_a_job_that_waits_to_begin_is_ended_at_its_wait_limit(self):
         job, plans = self.one(1.0, version="0.7", limits={"wait": 100.0})
         out = self.v.run(job, plans, warden={"welcome_at": None, "waiting": ("tree", "t:a")})
-        self.assertEqual(out.code, running.WAITED, out.said)
+        self.assertEqual(out.code, report.WAITED, out.said)
         self.assertTrue(
             any(
                 "waited" in s and "to begin" in s and "past its wait limit of 100 s" in s
@@ -371,7 +372,7 @@ class Stop(Case):
         )
         plans = {"a": Plan(100.0), "b": Plan(1.0)}
         out = self.v.run(job, plans, script=lambda c, w: c.at(10.0, lambda: w.say(t="stop")))
-        self.assertEqual(out.code, running.STOPPED, out.said)
+        self.assertEqual(out.code, report.STOPPED, out.said)
         self.assertEqual([n for _, n in out.launcher.started], ["a"])
         self.assertAlmostEqual(out.said[-1][0], 100.0, delta=0.1)
         self.assertEqual(len(out.warden.sent("stopping")), 1, out.warden.got)
@@ -381,7 +382,7 @@ class Stop(Case):
         out = self.v.run(
             job, plans, script=lambda c, w: c.at(10.0, lambda: w.say(t="stop", now=True))
         )
-        self.assertEqual(out.code, running.STOPPED, out.said)
+        self.assertEqual(out.code, report.STOPPED, out.said)
         self.assertAlmostEqual(out.said[-1][0], 10.0, delta=0.1)
 
 
@@ -601,7 +602,7 @@ class ReadyIndex(Case):
                     processes, plans = self.scenario(random.Random(seed))
                     out = self.v.run(self.v.job(processes, version="0.13"), plans, warden=False)
                     # Units whose `after`s make a cycle wait until the wait limit.
-                    self.assertIn(out.code, (0, 1, 2, running.WAITED), out.said)
+                    self.assertIn(out.code, (0, 1, 2, report.WAITED), out.said)
 
 
 class Repeat(Case):
@@ -693,6 +694,108 @@ class Retry(Case):
                 "start 3",
             ],
         )
+
+
+class Ending(Case):
+    """What a run says at its end, and its exit code (spec/running.md section 2): written before
+    the report left `Runner` (the review of 0.29.0, the factoring plan's step 6)."""
+
+    def last(self, out, n):
+        """The last `n` lines said, without the result's path, whose place is held."""
+        said = [s for _, s in out.said]
+        return ["result:" if s.startswith("result: ") else s for s in said[-n:]]
+
+    def plain(self, name, **kw):
+        return dict({"name": name, "plain": True, "run": [sys.executable]}, **kw)
+
+    def test_the_exit_code_and_the_verdict(self):
+        stop = {"script": lambda c, w: c.at(5.0, lambda: w.say(t="stop"))}
+
+        def stop_and_lose(c, w):
+            c.at(5.0, lambda: w.say(t="stop"))
+            c.at(6.0, w.lose)
+
+        broken = "BROKEN: the job did not run as its file says"
+        cases = (
+            (0, "PASS", 0, {}),
+            (1, "FAIL", 1, {}),
+            (2, broken, 0, {"only": ["zz"]}),
+            (3, "BROKEN: Warden was lost, and the job with it", 0, {"script": stop_and_lose}),
+            (4, "WAITED: the job was ended at its wait limit", 0, {"warden": {"grant": False}}),
+            (5, "STOPPED: the job was stopped on request", 0, stop),
+            (5, "STOPPED: the job was stopped on request", 1, stop),
+        )
+        for code, verdict, exits, kw in cases:
+            with self.subTest(verdict=verdict, exits=exits):
+                job = self.v.job(["u"], version="0.7", limits={"wait": 60})
+                if "warden" in kw:
+                    kw["warden"]["waiting"] = ("r", "t:other")
+                out = self.v.run(job, {"u": Plan(10.0, code=exits)}, **kw)
+                self.assertEqual((out.code, self.last(out, 1)), (code, [verdict]), out.said)
+
+    def test_which_end_from_outside_counts(self):
+        # A lost Warden before the wait limit, and that before a stop, wherever it is asked.
+        lost, waited, stopped = report.NO_WARDEN, report.WAITED, report.STOPPED
+        self.assertEqual((lost, waited, stopped), (3, 4, 5))  # spec/running.md section 2
+        self.assertEqual(report.ended_code(True, True, 2), lost)
+        self.assertEqual(report.ended_code(False, True, 1), waited)
+        self.assertEqual(report.ended_code(False, False, 1), stopped)
+        self.assertIsNone(report.ended_code(False, False, 0))
+
+    def test_whether_a_unit_runs_again(self):
+        def again(result, n, retry=0, repeat=0, limit=None, ran=True, stopping=False):
+            u = SimpleNamespace(
+                tries=n, repeat=repeat, limit=limit, spec=SimpleNamespace(retry=retry)
+            )
+            return tries.again(u, result, ran, stopping)
+
+        self.assertFalse(again("fail", 1))
+        self.assertTrue(again("fail", 1, retry=1))
+        self.assertTrue(again("error", 2, retry=2))
+        self.assertFalse(again("fail", 2, retry=1))
+        self.assertFalse(again("pass", 1, retry=1))
+        self.assertFalse(again("error", 1, retry=1, limit="cpu"))  # one that reached a limit
+        self.assertTrue(again("pass", 1, repeat=2))
+        self.assertTrue(again("error", 1, repeat=2, limit="cpu"))
+        self.assertFalse(again("pass", 2, repeat=2))
+        self.assertFalse(again("fail", 1, repeat=2, ran=False))
+        self.assertFalse(again("fail", 1, repeat=2, stopping=True))
+
+    def test_what_was_not_run_is_said_by_its_reason(self):
+        after = [self.plain("n%d" % i, after=["bad"]) for i in range(5)]
+        job = self.v.job([self.plain("bad")] + after + [self.plain("out")])
+        out = self.v.run(job, {"bad": Plan(2.0, code=3)}, warden=False, exclude=["out"])
+        why = {u["name"]: u["why"] for u in out.record["units"]}["n0"]
+        self.assertEqual(
+            self.last(out, 4),
+            [
+                "not run: 5 (%s): n0, n1, n2, n3, ..." % why,
+                "7 units: 0 pass, 1 fail, 0 error, 0 skip, 5 not run; 2.0 s wall, width 3",
+                "result:",
+                "FAIL",
+            ],
+        )
+
+    def test_a_pass_on_a_later_try_is_named_flaky(self):
+        job = self.v.job([self.plain(n, defaults={"retry": 1}) for n in "ab"])
+        plans = {"a": Plan(1.0, code=[1, 0]), "b": Plan(1.0, code=1)}
+        out = self.v.run(job, plans, warden=False)
+        self.assertEqual([u["flaky"] for u in out.record["units"]], [True, False])
+        self.assertEqual(self.last(out, 4)[0], "flaky (passed on a later try): a", out.said)
+        self.assertEqual(out.lines("retry "), [])  # said with --verbose alone
+
+    def test_under_repeat_the_worst_try_is_the_result(self):
+        # The worst of the tries, the last of those alike, with that try's word and output.
+        results = {"w": ["fail", "error", "pass"], "s": ["pass", "skip", "pass"], "p": "pass"}
+        job = self.v.job([{"name": "t", "run": [sys.executable]}])
+        out = self.v.run(job, {"t": Script(["w", "s", "p"], results=results)}, repeat=3)
+        got = {u["name"]: (u["result"], u["flaky"], u["tries"]) for u in out.record["units"]}
+        self.assertEqual(
+            got,
+            {"t/w": ("error", True, 3), "t/s": ("skip", False, 3), "t/p": ("pass", False, 3)},
+        )
+        self.assertEqual(out.lines("repeat: ")[0][1], "repeat: t/w failed 2 of 3")
+        self.assertEqual(len(out.lines("repeat: ")), 1, out.said)
 
 
 class Progress(Case):

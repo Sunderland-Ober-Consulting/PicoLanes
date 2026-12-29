@@ -1803,7 +1803,12 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   "Yes, step 5"), renames alone. **Then the refusal of `"host": "wsl"` on Linux, and a release
   of steps 4 and 5 with it** (the same day, "WSL refusal, release"), before step 6. The session
   had said that Drover did not refuse it there, wrongly: it did, for a folder with no drive
-  letter, so only the message is mended.
+  letter, so only the message is mended. **Step 6, the report and the tries as functions** (the
+  same day, "Yes, both"), in the shape put: `drover/tries.py`, functions on a unit, and
+  `drover/report.py`, functions of one `Outcome`; that two copies died with a unit stays with
+  the copies. The set clock's runs of the old and the new code are compared exactly, in place
+  of the plan's comparison by eye. With it, in a commit of its own, the mend of a fault found
+  in it: a unit with `retry` left that fails after a stop was asked for is final, and said so.
 
 ## Not answered or held
 

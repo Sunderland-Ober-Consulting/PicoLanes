@@ -36,7 +36,7 @@ from lanebase import installed, pipe_name
 from lanebase import ports as portage
 from lanebase.win import JobObject
 
-from . import artefacts, chains, jobfile, refusal, supported
+from . import artefacts, chains, jobfile, refusal, report, supported, tries
 from .alone import Alone, Lock  # noqa: F401  (Lock: the tests take it from here)
 from .arrive import Arrival
 from .builds import QUIET, BuildPolicy, Builds, Follower, Jobserver
@@ -60,6 +60,7 @@ from .link import Link, older_warden, replaceable, start_warden
 from .match import matches, may_begin
 from .process import PREFIX, RESULTS
 from .ready import ReadyIndex
+from .report import STOPPED, WAITED
 from .services import STOP_WITHIN
 from .session import Session
 from .start import NO_GROUP, Launcher, weight
@@ -73,9 +74,6 @@ HELD_OPEN = 1.0  # seconds a process's standard output or error may stay open af
 #                      0.17.2, RU6 and RU9)
 ERR_WAIT = 1.0  # the most seconds a `done` waits for what was written to standard error
 #                      before it to be read (review of 0.17.2, RU9)
-NO_WARDEN = 3  # the exit code of a job that lost its Warden
-WAITED = 4  # the exit code of a job that was ended at its wait limit
-STOPPED = 5  # the exit code of a job that was stopped on request (`stop`)
 AGAIN = -1  # no exit code: Warden went before it took the job, and the run looks anew
 LOOKS = 5  # times at most that a run looks for a Warden
 NOT_STARTED = "the job was stopped"  # why a unit was not run, in a job stopped on request
@@ -94,7 +92,6 @@ SILENT_END = 300.0  # seconds of Warden's silence, its pipe whole, after which t
 CLOCK_GAP = 2.0  # a gap in Drover's own clock that restarts what it was timing
 DRAIN = 0.05  # seconds the loop reads what processes said before it looks at the limits again
 OUT_KEPT = 16000  # characters of a unit's output that are kept for its record
-RANK = {"pass": 0, "skip": 1, "fail": 2, "error": 3}  # under --repeat, the worst try is the result
 STUCK_AFTER = 1.0  # seconds nothing of the job has run or could start before it says `stuck`
 END_STEP = 15.0  # seconds each step of ending a job may take before Drover's watchdog ends
 # the process outright (design-server 8.2)
@@ -724,18 +721,9 @@ class Runner(BuildPolicy):
                     )
             u.copy = u.temp = u.unnamed = None
         u.result, u.msg, u.at, u.why = result, msg, at, why
-        if u.repeat:
-            if ran and result in RANK:
-                u.counts[result] += 1
-                if result in ("fail", "error") and not u.first_out:
-                    u.first_out = u.out[-4000:]
-                if u.worst is None or RANK[result] >= RANK[u.worst[0]]:
-                    u.worst = (result, msg, at, u.out)
-            # Every try counts as it comes, a failed one as a passed one; a stop on request
-            # starts no more of them.
-            again = ran and u.tries < u.repeat and not self.stops
-        else:
-            again = result in ("fail", "error") and u.limit is None and u.tries <= u.spec.retry
+        if u.repeat and ran:
+            tries.count(u, result, msg, at)
+        again = tries.again(u, result, ran, self.stops > 0)
         if ran and self.echo == "json":
             done = {
                 "t": "done",
@@ -761,13 +749,8 @@ class Runner(BuildPolicy):
             if self.verbose:
                 self.say("retry %s  (%s: %s)" % (u.key, result, msg or ""))
             return
-        if u.repeat and u.worst is not None:
-            # Its result is its worst try's, with that try's word and output; the why of an
-            # end that came before all its tries stays.
-            u.result, u.msg, u.at, u.out = u.worst
-            result, msg, at = u.result, u.msg, u.at
-            c = u.counts
-            u.flaky = c["pass"] > 0 and c["fail"] + c["error"] > 0
+        tries.settle(u)
+        result, msg, at = u.result, u.msg, u.at
         u.state = "done"
         if result in ("fail", "error"):
             where = "  at %s" % at if at else ""
@@ -783,19 +766,7 @@ class Runner(BuildPolicy):
     def drop(self, u, why):
         """`u` is final with no try of its own: it is not run, or not run again."""
         u.state, u.why = "done", why
-        self._short_of_tries(u)
-
-    @staticmethod
-    def _short_of_tries(u):
-        """Under --repeat, a unit that ends before its tries are done has its worst try's result
-        if one failed, and else none: one pass of N is no pass (the review of 0.29.0, DV-2).
-        Without --repeat, the result of its last try stands."""
-        if not u.repeat:
-            return
-        if u.worst is not None and u.worst[0] in ("fail", "error"):
-            u.result, u.msg, u.at, u.out = u.worst
-        else:
-            u.result = u.msg = u.at = None
+        tries.cut_short(u)
 
     def _over(self, u, how, result=None, copy=None):
         """What a unit held is free: at once, or, where its copy leaves, once that is over."""
@@ -2186,9 +2157,7 @@ class Runner(BuildPolicy):
         finally:
             self.way.wind_up()
             # From here a watchdog ends the process if a step stands still (design-server 8.2).
-            self.dog.code = (
-                NO_WARDEN if self.lost else WAITED if self.waited else STOPPED if self.stops else 2
-            )
+            self.dog.code = self._ended_code() or 2
             # A copy whose process says `leave` is asked to leave, all at once, and is waited
             # for until its time is up (job-file.md section 6h); what is left is ended below.
             leaving = [
@@ -2237,9 +2206,7 @@ class Runner(BuildPolicy):
     # ------------------------------------------------------------------ the end
 
     def _refuse(self, text):
-        code = self.dog.code = (
-            NO_WARDEN if self.lost else STOPPED if self.stops else WAITED if self.waited else 2
-        )
+        code = self.dog.code = self._ended_code() or 2
         self.way.refused()
         self.dog.watch("refusing the job", END_STEP)
         self.say("drover: %s" % text)
@@ -2303,138 +2270,47 @@ class Runner(BuildPolicy):
         these and not at every unit (RU12)."""
         return sorted(self.flight.values(), key=lambda u: (u.owner.plain, u.seq))
 
+    def _ended_code(self):
+        return report.ended_code(self.lost, self.waited, self.stops)
+
     def _report(self, stopped):
+        """Every unit is made final, result.json written and the closing lines said (report.py).
+        Returns the exit code."""
         if self.stops and not stopped:
             stopped = "stopped on request"  # what ran was let finish
         units = self._all_units()
         stopped = stopped or self.cpu.job_ended_over()
         for u in units:
             if u.state != "done":
-                self._short_of_tries(u)
+                tries.cut_short(u)
                 if u.why is None:
                     u.why = stopped or "the run ended first"
-        count = {r: sum(1 for u in units if u.state == "done" and u.result == r) for r in RESULTS}
-        not_run = [u for u in units if u.result is None and u.selected]
-        whole = [p for p in self.procs if p.state == "blocked" and not p.plain and p.selected]
         # A selection that fits nothing is a mistake, not a run that passed: a set whose unit
         # was renamed would be green for ever.
         errors, warnings = self._unmatched()
         self.errors.extend(errors)
         self.warnings.extend(warnings)
-        if not sum(count.values()) and not (
-            not_run or whole or self.errors or stopped or self.lost or self.waited
-        ):
+        out = report.Outcome(
+            job=self.job,
+            width=self.width,
+            repeat=self.repeat,
+            units=units,
+            procs=self.procs,
+            errors=self.errors,
+            warnings=self.warnings,
+            wall=self.time.now() - self.t_start,
+            cpu=self.cpu.all,
+            stopped=stopped,
+            ended=self._ended_code(),
+        )
+        if out.empty:
             self.errors.append("no unit was run")
-        wall = self.time.now() - self.t_start
-        record = {
-            "project": self.job.project,
-            "job": self.job.job,
-            "params": self.job.params,
-            "width": self.width,
-            "wall": round(wall, 3),
-            "cpu": None if self.cpu.all is None else round(self.cpu.all, 3),
-            "stopped": stopped,
-            "counts": count,
-            "errors": self.errors,
-            "warnings": self.warnings,
-            "not_started": [{"process": p.name, "why": p.why} for p in whole],
-            "units": [
-                {
-                    "name": u.key,
-                    "result": u.result,
-                    "why": u.why,
-                    "wall": round(u.total_wall, 3),
-                    "tries": u.tries,
-                    # Under --repeat: its tries both passed and failed. Else: it passed on a
-                    # later try.
-                    "flaky": u.flaky and (bool(u.repeat) or u.result == "pass"),
-                    "repeat": u.counts,
-                    "cpu": u.cpu,
-                    "msg": u.msg,
-                    "at": u.at,
-                    "cases": u.cases,
-                    "left": u.left,
-                    "artefacts": u.artefacts,
-                    "follows": None,
-                    "build": None,
-                    **(u.js.record() if u.js else {}),
-                    "out": u.out[-4000:] if u.result in ("fail", "error") else "",
-                    "first_out": u.first_out,
-                }
-                for u in units
-            ],
-        }
         path = os.path.join(self.logdir, "result.json")
         with open(path, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(record, f, indent=1)
-        for w in self.warnings:
-            self.say("warning: %s" % w)
-        for e in self.errors:
-            self.say("error: %s" % e)
-        reasons = {}
-        for u in not_run:
-            reasons.setdefault(u.why, []).append(u.key)
-        for why, keys in reasons.items():
-            self.say(
-                "not run: %d (%s): %s%s"
-                % (len(keys), why, ", ".join(keys[:4]), ", ..." if len(keys) > 4 else "")
-            )
-        for p in whole:
-            self.say("not started: process %s (%s)" % (p.name, p.why))
-        flaky = [u.key for u in units if u.flaky and u.result == "pass" and not u.repeat]
-        if flaky:
-            self.say("flaky (passed on a later try): %s" % ", ".join(flaky))
-        if self.repeat:
-            failed = [u for u in units if u.counts and u.counts["fail"] + u.counts["error"]]
-            for u in failed:
-                self.say(
-                    "repeat: %s failed %d of %d"
-                    % (u.key, u.counts["fail"] + u.counts["error"], u.repeat)
-                )
-
-            def tries(u):
-                return sum(n for k, n in u.counts.items() if k != "of")
-
-            short = [u for u in units if u.counts and tries(u) < u.repeat]
-            for u in short:
-                self.say("repeat: %s ran %d of %d" % (u.key, tries(u), u.repeat))
-            if not failed and not short:
-                self.say("repeat: %d tries each, no failures" % self.repeat)
-        self.say(
-            "%d units: %d pass, %d fail, %d error, %d skip, %d not run; %.1f s wall, width %d"
-            % (
-                len(units),
-                count["pass"],
-                count["fail"],
-                count["error"],
-                count["skip"],
-                len(not_run),
-                wall,
-                self.width,
-            )
-        )
-        self.say("result: %s" % path)
-        if stopped:
-            self.say("drover: %s" % stopped)
-        if self.lost:
-            self.say("BROKEN: Warden was lost, and the job with it")
-            return NO_WARDEN
-        if self.waited:
-            self.say("WAITED: the job was ended at its wait limit")
-            return WAITED
-        if self.stops:
-            # Whatever the units that ran did: a job stopped on request did not run as its file
-            # says, and is never a pass (the owner, 2026-12-13: "Exit code 5, its own").
-            self.say("STOPPED: the job was stopped on request")
-            return STOPPED
-        if self.errors or stopped:
-            code = 2
-        elif count["fail"] or count["error"] or not_run or whole:
-            code = 1
-        else:
-            code = 0
-        self.say({0: "PASS", 1: "FAIL", 2: "BROKEN: the job did not run as its file says"}[code])
-        return code
+            json.dump(report.record(out), f, indent=1)
+        for line in report.summary(out, path):
+            self.say(line)
+        return report.exit_code(out)
 
 
 def _seconds(v):

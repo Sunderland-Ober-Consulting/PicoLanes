@@ -126,12 +126,11 @@ are now; what was done is in `git log`, and the owner's decisions are in
   - Step 5: what other modules call of `Runner` is public (`fe21715`).
   - The one change a user sees: a warning where `limits.cpu` does not count a process that has
     no meter (`9852e72`).
-  - **Next: step 6,** the report and the tries as functions (`drover/report.py`: `record`,
-    `summary`, `exit_code`; `drover/tries.py`: again or final, the worst try), its shape to be
-    put to the owner first, as step 4's was: the plan's one line did not fit the code there.
-    The plan has a dozen jobs' `result.json` compared by eye before and after; set-clock tests
-    written first stood for that in step 4. Then step 7 (Warden's messages, SW-7 and SW-10;
-    a restart to take it up) and 8 (its SW-6 and SW-9 are done, in 0.29.3 and 0.30.0).
+  - **Step 6 is built and committed, not released** (the owner, 2026-12-29, "Yes, both"): the
+    report in `drover/report.py`, the tries in `drover/tries.py`, behaviour unchanged: 352 jobs
+    on the set clock said and recorded the same on the code before and after, byte for byte.
+  - **Next: step 7** (Warden's messages, SW-7 and SW-10; the reviewer: it waits for a change to
+    those messages; a restart to take it up), and 8 (its SW-6 and SW-9 are done, in 0.29.3 and 0.30.0).
   - **The session's choices not yet read by the owner:** that the warning is said of any
     process with no meter; the new row "A run under Warden" in "What works";
     `has_lanes`, `more_copies`, `select` and `tell_width`, whose names are more than the old
