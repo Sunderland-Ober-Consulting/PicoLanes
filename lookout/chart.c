@@ -549,7 +549,7 @@ static void lay_row(picture *p, const plot_wants *w, const box *at, int y, int h
     picture_text(p, CELL(UNITS), t->ink, FONT_TEXT, ALIGN_RIGHT, text);
     span_text(text, sizeof text, state_clock(w->state, job, "for", w->now, 0));
     picture_text(p, CELL(TIME), t->ink, FONT_TEXT, ALIGN_RIGHT, text);
-    job_ends(text, sizeof text, job, w->now);
+    job_ends(text, sizeof text, w->state, job, w->now);
     picture_text(p, CELL(ENDS), t->ink, FONT_TEXT, ALIGN_RIGHT, text);
     job_waits(waits, sizeof waits, job);
     if (at[WAITS].w > 0)

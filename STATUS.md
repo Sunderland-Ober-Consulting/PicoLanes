@@ -350,10 +350,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
   units use CPU. It needs Warden to know a holder's CPU use, which only Drover measures.
 - **A hung unit with no wall limit** (tbdocs-13's report, 2026-12-29, checked in the history and the
   log): J-10475 to J-10477, one unit each, held 3 of 12 lanes for 40 minutes while other jobs waited,
-  until stopped by hand; the unit's runs on record take up to 41 s. Not built, and the owner's to
-  choose: default limits from Warden's settings (`spec/job-file.md` section 5, `spec/limits.md`); or
-  `status` and Lookout saying that a unit is far past its longest run, where they say "about now".
-  Little CPU used would be a second sign, but only Drover knows it while a unit runs.
+  until stopped by hand; the unit's runs on record take up to 41 s. **`status` and Lookout now say
+  that a unit is far past its longest run** (`topics/monitor-api.md` section 9, item 11), in no release
+  yet. Open: default limits from Warden's settings (`spec/job-file.md` section 5,
+  `spec/limits.md`).
 - **System load:** it loads processors only, and the one fault it was tried on did not show under
   it (`topics/system-load.md` sections 5 to 7).
 - **A service's lanes:** not tried, more than one service with lanes in one job; not decided,

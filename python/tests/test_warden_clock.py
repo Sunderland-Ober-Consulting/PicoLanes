@@ -1044,6 +1044,49 @@ class Expected(Case):
         self.w.say_to(c, t="done", k=4, result="pass", wall=0.6)
         self.w.say_to(c, t="bye")
 
+    def test_a_unit_far_past_its_longest_run_is_said_to_be(self):
+        # The owner, 2026-12-29: three units that hung held their lanes for 40 minutes, and the
+        # status said "expected to end about now".
+        from drover.link import status_text
+
+        self.run_x(lambda state, t0: None)
+        c, _ = self.w.job("x", processes=self.PROCS)
+        for n in "abc":
+            self.w.say_to(c, t="units", process=n, units=[{"unit": n}])
+        self.w.say_to(c, t="units", process="late", units=[])
+        self.w.say_to(c, t="offer", units=[{"k": 1, "unit": "a"}])
+        self.w.run(55)
+        text = "\n".join(status_text(self.state()))
+        self.assertIn("      expected to end about now", text)
+        self.assertNotIn("may hang", text)
+        self.w.run(7)  # 60 s past the longest run, which is 0.6 s
+        text = "\n".join(status_text(self.state()))
+        self.assertIn(
+            "      running a  (lane 1)\n"
+            "        for 62 s, and its longest run on record took 0.6 s: it may hang",
+            text,
+        )
+        self.assertIn("expected to end at no known time: a unit is far past", text)
+        self.assertNotIn("about now", text)
+
+    def test_overdue_is_three_times_the_longest_run_and_a_minute_past_it(self):
+        from drover.link import overdue
+
+        def job(ran, times):
+            return {
+                "grants": [{"unit": "u", "for": ran}, {"token": "u"}],
+                "units": {"times": times},
+            }
+
+        self.assertEqual(overdue(job(299, {"u": [90, 100]})), {})
+        self.assertEqual(overdue(job(300, {"u": [90, 100]})), {"u": (300, 100)})
+        self.assertEqual(overdue(job(69, {"u": [9, 10]})), {})
+        self.assertEqual(overdue(job(70, {"u": [9, 10]})), {"u": (70, 10)})
+        # With no passing run on record nothing is known, and an older Warden says no times.
+        self.assertEqual(overdue(job(9999, {"u": [10, None]})), {})
+        self.assertEqual(overdue(job(9999, {})), {})
+        self.assertEqual(overdue({"grants": [{"unit": "u", "for": 9999}], "units": None}), {})
+
     def test_a_second_run_has_the_times_of_the_first(self):
         from drover.link import status_text
 

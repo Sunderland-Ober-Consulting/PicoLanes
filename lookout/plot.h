@@ -92,8 +92,8 @@ bool plot_before_now(const plot_wants *w);
 bool plot_level(const plot_wants *w, double *at, double *lanes);
 /* The most it was there, and in `last` the last that is known; -1 for none. */
 double plot_budget(const plot_wants *w, double *last);
-/* `about 4 min`, `about now`, or `?`. */
-void job_ends(char *to, size_t room, const json *job, double now);
+/* `about 4 min`, `about now`, `overdue` when a unit has run far past its longest run, or `?`. */
+void job_ends(char *to, size_t room, const json *state, const json *job, double now);
 /* `desk, held by toy:build`; empty when it waits for nothing. */
 void job_waits(char *to, size_t room, const json *job);
 int plot_least(int a, int b);

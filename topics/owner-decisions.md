@@ -1548,6 +1548,10 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   approved"): under High Contrast the button under the mouse has the theme's highlight, close too,
   where it is red otherwise; a job number above a million has its number's own colour, and none is
   kept; a message with a number too large for a double is refused whole.
+- **A unit that has run far past its longest run is said to be, before release 0.32.0** (2026-12-29,
+  "Add the warning first"), after three hung units of a project held 3 lanes for 40 minutes: `status` and
+  Lookout say it, and nothing is ended. Chosen over releasing without it; default time limits
+  from Warden's settings are left open.
 - **Lookout's waits stay as they are** (2026-12-21, "No, it's fine"): a job that waits for a
   hold another job has, and processes not yet listed because of their `after`, are not shown
   more plainly. Asked after a large job's waiting count was found to climb slowly for those two

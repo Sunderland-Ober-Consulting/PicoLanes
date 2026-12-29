@@ -199,14 +199,14 @@ void plot_axis(picture *p, const plot_wants *w, box plot)
 
 /* ------------------------------------------------------------------ words */
 
-void job_ends(char *to, size_t room, const json *job, double now)
+void job_ends(char *to, size_t room, const json *state, const json *job, double now)
 {
     const json *at = json_get(json_get(job, "expected"), "at");
     char left[32];
     if (!json_is(at, JSON_NUMBER)) {
         snprintf(to, room, "?");
     } else if (at->number - now < 1) {
-        snprintf(to, room, "about now");
+        snprintf(to, room, state_any_overdue(state, job, now) ? "overdue" : "about now");
     } else {
         span_text(left, sizeof left, at->number - now);
         snprintf(to, room, "about %s", left);

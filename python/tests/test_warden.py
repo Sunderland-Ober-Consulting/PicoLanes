@@ -5829,14 +5829,16 @@ class Stored(WardenCase):
     def test_the_brake_s_snapshots_are_kept_on_disk(self):
         # The owner, 2026-12-29: a lane held back a while ago says what kept the machine busy too.
         self.again()
-        t0, mine = time.time(), {"busy": 15.0, "processes": [{"name": "\u00e9.exe", "busy": 9.0}]}
+        # By Warden's own clock, cut to the millisecond: a finer time may be after its "now".
+        at = self.server.clock.at
+        t0, mine = at(), {"busy": 15.0, "processes": [{"name": "\u00e9.exe", "busy": 9.0}]}
         self.server.past.cause(dict(mine, at=t0))
         self.assertTrue(self.until(lambda: self.rows("select at from cause") == [(t0,)]), self.log)
         for earlier in (False, True):  # once, though it is in memory and in the file
             got = self.ask("causes", start=t0 - 1, earlier=earlier)
             self.assertEqual(got["causes"], [dict(mine, at=t0)])
         self.again()
-        t1 = time.time()
+        t1 = at()
         self.server.past.cause(dict(mine, at=t1))
         self.assertEqual(len(self.ask("causes", start=t0 - 1)["causes"]), 1)
         got = self.ask("causes", start=t0 - 1, earlier=True)["causes"]

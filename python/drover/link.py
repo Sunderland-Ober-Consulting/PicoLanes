@@ -243,6 +243,23 @@ def _about(secs):
     return "%.1f h" % (secs / 3600.0)
 
 
+OVERDUE = 3.0  # times its longest run on record, and
+OVERDUE_BY = 60.0  # seconds past it at least: a unit that has run so long may hang
+
+
+def overdue(job):
+    """{unit: (the seconds it has run, its longest run on record)} of the job's units that have run
+    far past that (the owner, 2026-12-29). One with no passing run on record is never among them.
+    Lookout goes by the same rule (`state_overdue` in `lookout/state.c`)."""
+    times, out = (job.get("units") or {}).get("times") or {}, {}
+    for g in job.get("grants") or []:
+        longest = (times.get(g.get("unit")) or [None, None])[1]
+        ran = g.get("for") or 0.0
+        if longest is not None and ran >= max(OVERDUE * longest, longest + OVERDUE_BY):
+            out[g["unit"]] = (ran, longest)
+    return out
+
+
 def status_text(state):
     """The state Warden reports, as lines of text."""
     out = [
@@ -407,7 +424,8 @@ def status_text(state):
             )
             if rows:
                 out.append("      build %s's tokens are on %s" % (name, _lanes(rows)))
-        for name in j["running"][:6]:
+        late = overdue(j)
+        for name in sorted(j["running"], key=lambda n: n not in late)[:6]:
             rows, n = lanes.get(name) or [], idle.get(name, 0)
             words = [_lanes(r) for r in (rows[: len(rows) - n], rows[len(rows) - n :]) if r]
             out.append(
@@ -418,6 +436,11 @@ def status_text(state):
                     ", at priority timing" if name in timing else "",
                 )
             )
+            if name in late:
+                out.append(
+                    "        for %s, and its longest run on record took %s: it may hang"
+                    % tuple(_about(secs) for secs in late[name])
+                )
         if len(j["running"]) > 6:
             out.append("      ... and %d more" % (len(j["running"]) - 6))
         u = j.get("units")
@@ -465,7 +488,9 @@ def status_text(state):
                     out.append(
                         "      expected to end %s%s"
                         % (
-                            "about now"
+                            "at no known time: a unit is far past its longest run"
+                            if away < 1 and late
+                            else "about now"
                             if away < 1
                             else "in about %.0f s" % away
                             if away < 10

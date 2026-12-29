@@ -65,3 +65,11 @@ when,platform,commit,dirty,kind,words,tests,ran,passed,failed,skipped,wall,verdi
 2026-12-29 14:36:30,windows,0185cdee7228,yes,whole,,874,874,839,1,34,1022,FAIL,test_warden.Past.test_a_request_that_is_not_understood_is_refused_with_its_key,test_warden.Past.test_a_request_that_is_not_understood_is_refused_with_its_key,fe3e73e90deb,639,test_warden.Past.test_a_request_that_is_not_understood_is_refused_with_its_key,test_warden.Past.test_a_request_that_is_not_understood_is_refused_with_its_key
 2026-12-29 15:10:28,windows,0185cdee7228,yes,whole,,874,874,840,0,34,972,PASS,,,,,,
 2026-12-29 15:51:51,windows,116159c12f7c,yes,part,--only tests/test_docs.* --only tests/test_release.*,874,32,32,0,0,18,PASS,,,,,,
+2026-12-29 16:12:49,windows,3643612f63b5,yes,part,--only tests/test_warden_clock.Expected.* --only tests/test_style.* --only tests/test_docs.*,876,19,19,0,0,13,PASS,,,,,,
+2026-12-29 16:42:34,windows,3643612f63b5,yes,whole,,876,876,841,1,34,1709,FAIL,test_warden.Stored.test_the_brake_s_snapshots_are_kept_on_disk,,,,,
+2026-12-29 16:43:00,windows,3643612f63b5,yes,part,--only tests/test_warden.Stored.test_the_brake_s_snapshots_are_kept_on_disk --only tests/test_style.* --only tests/test_docs.*,876,17,17,0,0,3,PASS,,,,,,
+2026-12-29 16:43:04,windows,3643612f63b5,yes,part,--only tests/test_warden.Stored.test_the_brake_s_snapshots_are_kept_on_disk --only tests/test_style.* --only tests/test_docs.*,876,17,17,0,0,3,PASS,,,,,,
+2026-12-29 16:43:07,windows,3643612f63b5,yes,part,--only tests/test_warden.Stored.test_the_brake_s_snapshots_are_kept_on_disk --only tests/test_style.* --only tests/test_docs.*,876,17,17,0,0,3,PASS,,,,,,
+2026-12-29 16:43:11,windows,3643612f63b5,yes,part,--only tests/test_warden.Stored.test_the_brake_s_snapshots_are_kept_on_disk --only tests/test_style.* --only tests/test_docs.*,876,17,17,0,0,3,PASS,,,,,,
+2026-12-29 16:43:15,windows,3643612f63b5,yes,part,--only tests/test_warden.Stored.test_the_brake_s_snapshots_are_kept_on_disk --only tests/test_style.* --only tests/test_docs.*,876,17,17,0,0,3,PASS,,,,,,
+2026-12-29 16:43:18,windows,3643612f63b5,yes,part,--only tests/test_warden.Stored.test_the_brake_s_snapshots_are_kept_on_disk --only tests/test_style.* --only tests/test_docs.*,876,17,17,0,0,3,PASS,,,,,,

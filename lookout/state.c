@@ -1,5 +1,7 @@
 #include "state.h"
 
+#include "picture.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -294,6 +296,29 @@ static void say(char *to, size_t room, size_t *n, const char *text)
     }
 }
 
+bool state_overdue(const json *state, const json *job, const json *grant, double now, double *ran, double *longest)
+{
+    const char *unit = json_get_string(grant, "unit");
+    const json *times = json_get(json_get(json_get(job, "units"), "times"), unit ? unit : "");
+    if (!unit || json_count(times) < 2 || !json_is(times->item[1], JSON_NUMBER))
+        return false;               /* it never passed on record: nothing is known */
+    double most = times->item[1]->number, so_far = state_clock(state, grant, "for", now, 0);
+    if (ran)
+        *ran = so_far;
+    if (longest)
+        *longest = most;
+    return so_far >= 3 * most && so_far >= most + 60;
+}
+
+bool state_any_overdue(const json *state, const json *job, double now)
+{
+    const json *grants = json_get(job, "grants");
+    for (size_t i = 0; i < json_count(grants); i++)
+        if (state_overdue(state, job, grants->item[i], now, NULL, NULL))
+            return true;
+    return false;
+}
+
 bool state_trouble(const json *state, const json *job, double now, char *to, size_t room)
 {
     size_t n = 0;
@@ -314,6 +339,23 @@ bool state_trouble(const json *state, const json *job, double now, char *to, siz
     }
     if (json_get_true(job, "stuck"))
         say(to, room, &n, "its Drover says nothing of it can go on but by a grant");
+    const json *grants = json_get(job, "grants");
+    int late = 0;
+    for (size_t i = 0; i < json_count(grants); i++) {
+        double ran, longest;
+        char so_far[32], most[32], line[192];
+        if (!state_overdue(state, job, grants->item[i], now, &ran, &longest) || ++late > 1)
+            continue;               /* the first is named, and the others are counted */
+        span_text(so_far, sizeof so_far, ran);
+        span_text(most, sizeof most, longest);
+        snprintf(line, sizeof line, "%.80s may hang: %s, and its longest run took %s",
+                 json_get_string(grants->item[i], "unit"), so_far, most);
+        say(to, room, &n, line);
+    }
+    if (late > 1) {
+        snprintf(text, sizeof text, "and so may %d more", late - 1);
+        say(to, room, &n, text);
+    }
     double ends = state_clock(state, job, "ends_in", now, -1);
     if (ends >= 0) {
         snprintf(text, sizeof text, "Warden ends its process in %.0f s", ends);

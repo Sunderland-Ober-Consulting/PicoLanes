@@ -32,6 +32,12 @@ int state_idle(const json *job);
    (spec/monitor.md sections 4a and 8), lane n as the bit n - 1; a lane above 64 is left out.
    The one place that knows it (the review of 0.17.2, LO-6). */
 unsigned long long state_backstop(const json *entry);
+/* Whether a grant of a job is a unit that has run far past its longest run on record, and so may
+   hang (the owner, 2026-12-29): three times that, and a minute past it at least. `drover status` goes
+   by the same rule (`overdue` in python/drover/link.py). `ran` and `longest`, in seconds, may be NULL. */
+bool state_overdue(const json *state, const json *job, const json *grant, double now, double *ran, double *longest);
+/* Whether any unit of the job is. */
+bool state_any_overdue(const json *state, const json *job, double now);
 /* What a job's list expects a unit to take, in seconds (spec/monitor.md section 4d), from the
    job's `units`; -1 if that is not known. */
 double state_expected(const json *units, const char *unit);

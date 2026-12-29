@@ -254,11 +254,13 @@ static void lay_queue(picture *p, const plot_wants *w, box at)
         shape *s = say(&l, in, l.ink, FONT_TEXT, text);
         char waits[128];
         job_waits(waits, sizeof waits, job);
-        snprintf(s->tip, sizeof s->tip, "%s%s%s", text, waits[0] ? "\nwaits for " : "", waits);
-        job_ends(ends, sizeof ends, job, w->now);
+        char trouble[256];
+        bool wrong = state_trouble(w->state, job, w->now, trouble, sizeof trouble);
+        snprintf(s->tip, sizeof s->tip, "%.60s%s%.90s%s%.150s", text, waits[0] ? "\nwaits for " : "", waits, wrong ? "\n" : "", trouble);
+        job_ends(ends, sizeof ends, w->state, job, w->now);
         bool known = strcmp(ends, "?") != 0;
         snprintf(text, sizeof text, "%d waiting, %.0f done%s%s", state_waiting(job), json_get_number(job, "done", 0),
-                 !known ? "" : strcmp(ends, "about now") == 0 ? ", ends " : ", ends in ", known ? ends : "");
+                 !known ? "" : strcmp(ends, "overdue") == 0 ? ", " : strcmp(ends, "about now") == 0 ? ", ends " : ", ends in ", known ? ends : "");
         say(&l, in, l.soft, FONT_SMALL, text);
         for (int n = 0; n < names[i]; n++)
             say_unit(&l, in, units, (size_t)n);

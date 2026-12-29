@@ -867,6 +867,42 @@ static void test_the_brake_in_the_larger_views(void)
     picture_free(&p);
 }
 
+/* A unit that has run far past its longest run on record (the owner, 2026-12-29): three hung for 40
+   minutes, and the job was said to end about now. */
+static void test_a_unit_that_may_hang(void)
+{
+    session s;
+    picture p = { 0 };
+    stretch time = { .span = 60 };
+    char text[256];
+    session_begin(&s, catch_sent, NULL);
+    session_opened(&s, 1000);
+    CHECK(hear(&s, "{\"t\": \"state\", \"seq\": 1, \"at\": 1000, \"spec\": \"0.24\", \"budget\": 4, \"used\": 3, \"jobs\": ["
+                   "{\"id\": \"J-1\", \"name\": \"t:a\", \"lanes\": 3, \"grants\": ["
+                   "{\"k\": 1, \"unit\": \"u\", \"rows\": [1], \"for\": 60}, {\"k\": 2, \"unit\": \"new\", \"rows\": [2], \"for\": 9000},"
+                   " {\"k\": 3, \"unit\": \"v\", \"rows\": [3], \"for\": 100}],"
+                   " \"units\": {\"offered\": [], \"held\": [], \"times\": {\"u\": [9, 10], \"new\": [5, null], \"v\": [90, 100]}},"
+                   " \"expected\": {\"at\": 1000, \"left\": 0, \"unknown\": 0}}]}", 1000));
+    const json *job = json_get_array(s.state, "jobs")->item[0];
+    CHECK(!state_trouble(s.state, job, 1009, text, sizeof text));       /* 69 s: not a minute past it */
+    job_ends(text, sizeof text, s.state, job, 1009);
+    CHECK(strcmp(text, "about now") == 0);
+    CHECK(state_trouble(s.state, job, 1010, text, sizeof text));
+    CHECK(strcmp(text, "u may hang: 70 s, and its longest run took 10 s") == 0);
+    job_ends(text, sizeof text, s.state, job, 1010);
+    CHECK(strcmp(text, "overdue") == 0);
+    CHECK(state_trouble(s.state, job, 1200, text, sizeof text) && strstr(text, "\nand so may 1 more"));
+    session_want(&s, 900);
+    plot_wants w = { s.state, &s.past, false, &time, 1010, 900, 460, 96, &THEME_LIGHT, count_letters, NULL, &s.colours };
+    chart_layout(&p, &w);
+    CHECK(text_shape(&p, "! J-1  t:a") != NULL && text_shape(&p, "overdue") != NULL);
+    lanes_layout(&p, &w);
+    CHECK(text_shape(&p, "0 waiting, 0 done, overdue") != NULL);
+    past_free(&s.past);
+    session_lost(&s);
+    picture_free(&p);
+}
+
 /* What kept the machine busy (the owner, 2026-12-29): asked about a moment, the nearest snapshot
    of the answer in lines; and why there is none. */
 static void test_what_kept_the_machine_busy(void)
@@ -1623,6 +1659,7 @@ int main(int count, char **word)
     test_a_backstop();
     test_the_brake_in_the_larger_views();
     test_what_kept_the_machine_busy();
+    test_a_unit_that_may_hang();
     test_a_strip_cell_shows_two_digits();
     test_the_brake_dots_the_free_lanes();
     test_a_state_in_the_middle();
