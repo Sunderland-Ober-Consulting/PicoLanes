@@ -609,6 +609,11 @@ accident, add one line "replaces the choice of DATE to ...".
   cover it") and a run alone ("Yes, alone too"); a line about a minute into a wait says what
   the job waits for ("Yes, add it"). `"wait": null` means no limit; the default stays 30
   minutes ("With null").
+- **A unit that names no wall limit is ended after 2 hours** (2026-12-29, "Yes, 2 hours"), under Warden,
+  as a setting of `warden.json`; a job's own limit wins, and a job can say that it has none. Of some
+  874,000 unit runs on record none that passed took over 2 hours, and two over one. Chosen over 1
+  hour and over no default. A limit by a unit's own past was not put as an option: at ten times its longest recent
+  run and 10 minutes past it, dozens of runs that passed would have been ended. Not built yet.
 - **The default wait limit leaves out a wait for lanes alone** (2026-12-04): "Let's go for
   option 1." A `limits.wait` the job file names still covers every wait.
 - **A silent Warden is waited out** (2026-11-29): "Yes, wait it out". Drover pings every 5 s,

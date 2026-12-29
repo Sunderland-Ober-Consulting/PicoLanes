@@ -359,8 +359,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
   log): J-10475 to J-10477, one unit each, held 3 of 12 lanes for 40 minutes while other jobs waited,
   until stopped by hand; the unit's runs on record take up to 41 s. **`status` and Lookout now say
   that a unit is far past its longest run** (`topics/monitor-api.md` section 9, item 11), since release
-  0.32.0. Open: default limits from Warden's settings (`spec/job-file.md` section 5,
-  `spec/limits.md`).
+  0.32.0. **Decided, and to be built:** a default wall limit of 2 hours from Warden's settings
+  (`topics/owner-decisions.md`, "Limits and waits"; `spec/job-file.md` section 5, `spec/limits.md`); the
+  projects are to be told, since it changes what a job that names none does.
 - **System load:** it loads processors only, and the one fault it was tried on did not show under
   it (`topics/system-load.md` sections 5 to 7).
 - **A service's lanes:** not tried, more than one service with lanes in one job; not decided,
