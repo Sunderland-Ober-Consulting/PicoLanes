@@ -169,3 +169,31 @@ back shows which processes caused it. The contract is `spec/monitor.md` section 
 The session's choices, which the owner let stand (2026-12-29, "They all stand"): the figures above (half the mark, 1 s, 2 s, 5 s,
 10 s, 24 entries, 0.05); the snapshot at the top of the usual menu, and the whole column of the chart
 taken for a braked lane; `causes`, the members' names and Lookout's words.
+
+## 10. The snapshots of one evening, added up (2026-12-29)
+
+At the owner's word. All the snapshots there were: 1,437 of 20:10 to 23:57 on
+2026-12-29; each counted for as long as the brake stayed on, up to 30 s. **One evening, and only
+while the brake was on** (2.5 h of the 3.8), so not a usual day. The scripts were the session's, not kept.
+In processors, of the 14.6 busy:
+
+| What | Processors | Share |
+|---|---|---|
+| Jobs' processes, Drover's with them | 7.2 | 49% |
+| Other programs | 3.0 | 20% |
+| Unseen: began and ended between two readings | 2.5 | 17% |
+| WSL (`vmmem`) | 0.9 | 6% |
+| Claude sessions' own commands, outside Warden | 0.5 | 4% |
+| Too small to be in a snapshot by name | 0.5 | 3% |
+
+- **The other programs are many small ones.** The largest: SmartGit 0.7 on the average (0.5 or more in
+  40% of the snapshots, up to 7.7), the System process 0.5, `claude.exe` 0.4, Warden itself
+  (`pythonw.exe`) 0.3, `WmiPrvSE.exe` 0.2, Chrome 0.2, `dwm.exe` 0.2.
+- **WSL comes in bursts,** up to 7.8, median 0.7.
+- **The sessions' commands were 1 processor to 22:00 and 0.1 after.** The script with 8 processors that
+  section 9 names was not the rule.
+- **The antivirus is in no snapshot,** and used no CPU time over 20 s watched. Its 48 h (section 8) are of other times.
+- **The unseen is hardly interrupts:** 0.26 processor over 20 s. So it is mostly short processes, and whose they
+  are is not known. It was much the same whichever job ran.
+- **Over the whole 3.8 h,** the brake on or off, the units' measured CPU time was 7.2 processors of 13.9: half,
+  where section 8 has 45% for the week.

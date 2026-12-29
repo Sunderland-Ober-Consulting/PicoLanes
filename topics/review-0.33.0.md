@@ -1,0 +1,45 @@
+# Critical review of what changed, at e09f020 (after release 0.33.0)
+
+**2026-12-30.** Three reviewers, all on Opus, read the changes independently: Lookout since 0.21.2 (LK), Warden
+with `lanebase` since 0.29.0 (WK), and Drover with the tests' own tools since 0.29.0 (DV). A small review, as the owner
+asked ("Let's run the smaller review"): of the changes alone, with no lens for factoring. Nothing was edited or run against
+Warden, a project or WSL; the probes are pure scripts. The brief, the reports and the probes are in
+[review-0.33.0/](review-0.33.0/), and line numbers are those of `e09f020`. The ids are this review's: earlier ones
+have a WK-1 of their own.
+
+**Verdict:** nothing critical: no wrong grant, lost job, deadlock, crash, or run that passes wrongly by the usual
+command. One finding is `major` by the reviewer, WK-1, and it touches a line of the log, not a job. The split of
+`run.py` lost no behaviour that the reviewer found.
+
+The grouping and the order are the session's proposal. **Nothing is mended yet.**
+
+"Checked" is what the session did itself: `code`, it read the code cited; `probe`, it ran the reviewer's probe again;
+`seen`, there is more. A dash: the reviewer's word alone.
+
+| Order | Finding | What goes wrong | Checked |
+|---|---|---|---|
+| 1 | LK-1 | A swap gives the running jobs new colours in an open Lookout: both sides of the swap agree, but not with what was there before it | code |
+| 1 | LK-2 | The lanes the brake held back are solid grey in the chart, not dotted, wherever the height changes from column to column | code; seen in the owner's picture of 2026-12-29 |
+| 1 | LK-3 | The tip can start the past again in the strip, which then keeps records it never shows | code in part |
+| 2 | WK-1 | A Warden that ends without a word after some days is not reported: its first line is past the 1 MiB that is read | code; one Warden wrote 345 KB in 19 h, so two to three days |
+| 2 | WK-2 | `asked to stop`, or a fault of the other Warden in a swap, counts as the Warden's end though it goes on | code |
+| 2 | WK-3 | An installer's request to close is logged as a shutdown, and `WM_CLOSE` ends the listening | code; that one reaches the window is not known |
+| 3 | WK-4 | After a reload that takes the brake away while it is on, a `status` within 50 ms loses its connection | code |
+| 3 | WK-5 | `causes` without `earlier` lacks an earlier Warden's snapshots, and `since` says otherwise; Lookout is not touched | - |
+| 4 | DV-1 | Under `--repeat`, a unit running as a stop comes is `pass` after fewer tries than asked | code, probe |
+| 4 | DV-6 | A unit that failed a try and is then cut short is in no count, and its failure is not said; the exit code is right | - |
+| 4 | DV-5 | A job whose last units end during a swap leaves them out of the history | - |
+| 5 | DV-4 | A second whole run on a commit counts the tree as changed, for `runs.csv` alone, and keeps no map | code, probe |
+| 5 | DV-2 | `--changed` picks no test where a comment gives way to code | probe |
+| 5 | DV-3, DV-7 | `--changed` does not say that a changed line has no test, nor that a test it chose never ran | - |
+| later | LK-4, LK-5 | The load line can lose 10 s as a view is made longer; zoomed in, it breaks at each sample | code |
+| later | LK-6 | The dots are painted one by one, while the machine is busiest | - (suspected) |
+| later | WK-6, WK-7, DV-8 | Linux and WSL: a quota under cgroup v1, a reading of `/proc` that fails, a mask with WSL | - (in part suspected) |
+
+**For the owner to decide:**
+
+- **LK-5** stretches a sample over a little more than the 10 s that `spec/monitor.md` 8a names.
+- **WK-8** argues against a choice under "Usable everywhere" (2026-12-26): with Warden under a mask, the brake's default goes by its
+  own processors and the meter by the machine's, so outside work alone can hold back every start. This machine has no such mask.
+- **WK-9:** the snapshots may outgrow the rest of the history. Measured by the session: 3.1 MB in the first 3.9 h, 2.5 h of them
+  with the brake on; at the 25 h a week of `brake.md` section 8 that is about 130 MB in 30 days. The whole file has 161 MB now.

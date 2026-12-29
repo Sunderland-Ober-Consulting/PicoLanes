@@ -50,6 +50,8 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## In hand
 
+- **The review of what changed, after 0.33.0** (2026-12-30, `topics/review-0.33.0.md`): 23 findings, none critical, none mended.
+  Its table has the order the session proposes; the owner has not chosen yet.
 - **The session's choices not yet read by the owner,** all of release 0.33.0: that a `wall` in a job's `limits`, whatever
   it is, turns the default limit off for its units; that a job keeps the default it was told as it began, through a swap and a
   reload; that a Warden started with options, a trial's, has none; the words a unit so ended has; and
@@ -61,10 +63,10 @@ owner's decisions in `topics/owner-decisions.md`.
   Three of z80js's four named none on 2026-12-29, the shell that started them having exited; since 0.33.0 Drover
   says its session (`topics/brake.md` section 9).
 - **The load that is not the units' is over half of the machine's** (measured 2026-12-29, `topics/brake.md` section 8), and
-  what it is was not known. Warden's snapshots tell since release 0.32.0, by a right click on a
+  what it is was not known. **One evening's snapshots are added up** (2026-12-29,
+  `topics/brake.md` section 10); some days of them would say more. Warden's snapshots tell since release 0.32.0, by a right click on a
   braked lane in Lookout, or `drover.monitor.history(None, "causes", start=..., earlier=True)`. Seen so far: a session's own
-  script outside Warden with 8 processors for some 12 minutes, WSL (`vmmem`) with 1 to 3, and processes too short to be seen with 0.3 to 3.7. Nobody
-  has added up some days of them yet; the owner has not asked for it.
+  script outside Warden with 8 processors for some 12 minutes, WSL (`vmmem`) with 1 to 3, and processes too short to be seen with 0.3 to 3.7.
 - **Of the review of 0.29.0,** to be weighed as use shows them: DE-4, DE-5, DE-9, DE-10, DE-11, LX-5, LX-8 to
   LX-14, WK-4 and WK-5 (`topics/review-0.29.0.md`, "Findings, by cause", where each row says whether the session
   checked it); and SW-7 and SW-10, step 7 of the factoring plan (`topics/review-0.29.0/factoring.md` section 4), which waits
