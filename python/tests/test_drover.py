@@ -3416,14 +3416,17 @@ class Run(unittest.TestCase):
         ):
             return self.run_job(procs, **kw)
 
-    # Writes the CPU seconds a copy is to have used by now, whole: the reader may look.
+    # Writes the CPU seconds a copy is to have used by now, whole: the reader may look. Each
+    # thread by a file of its own: two units of a copy with slots say so at once, and Windows
+    # refused one of them the file that the other was putting in place.
     USES = (
-        "import os,sys,time\n"
+        "import os,sys,threading,time\n"
         "def uses(s):\n"
         "    p = os.environ['TEST_CPU']\n"
-        "    with open(p + '.new', 'w') as f: f.write(str(int(s * 1e6)))\n"
+        "    new = '%s.%d' % (p, threading.get_ident())\n"
+        "    with open(new, 'w') as f: f.write(str(int(s * 1e6)))\n"
         "    for _ in range(100):\n"
-        "        try: return os.replace(p + '.new', p)\n"
+        "        try: return os.replace(new, p)\n"
         "        except OSError: time.sleep(0.01)\n"
     )
 

@@ -202,6 +202,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
     its cause not settled: it now asserts first that `a` was told seven, so that the next
     failure keeps its lanes trace. To watch: whether it fails again, and what its trace shows.
     Of 105 whole runs on clean trees before, 13 had a failure.
+- **To watch: a start of the `python` alias that Windows refused** (`WinError 5`), once, in the first release check
+  of 0.33.0 on a full machine (2026-12-29): `test_drover.Run.test_what_the_alias_starts_inside_a_unit_is_put_back_in_its_job`,
+  whose unit starts the install manager's alias itself. The first in `runs.csv`; it passed when run again, and why it was refused is not known.
 - **The tests are to pass under load** (the owner, 2026-12-28, `topics/owner-decisions.md`).
   **The WSL tests are traced, not yet mended** ("Trace WSL first"): in the third check of
   0.30.0 the five of `test_drover.Groups` and `Run.test_processes_inside_wsl` stalled twice,
