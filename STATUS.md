@@ -50,8 +50,9 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## In hand
 
-- **The review of what changed, after 0.33.0** (2026-12-30, `topics/review-0.33.0.md`): 23 findings, none critical, none mended.
-  Its table has the order the session proposes; the owner has not chosen yet.
+- **The review of what changed, after 0.33.0** (2026-12-30, `topics/review-0.33.0.md`): 23 findings, none critical.
+  The three of Lookout that come first, LK-1 to LK-3, are mended. Its table has the order the session proposes for the
+  rest; the owner has not chosen what is next.
 - **The session's choices not yet read by the owner,** all of release 0.33.0: that a `wall` in a job's `limits`, whatever
   it is, turns the default limit off for its units; that a job keeps the default it was told as it began, through a swap and a
   reload; that a Warden started with options, a trial's, has none; the words a unit so ended has; and

@@ -10,8 +10,9 @@
 #include <stddef.h>
 
 /* A cross is a frame with its two diagonals; a hatch is slanted lines with the ground between;
-   dots are a frame with a grid of dots inside, which line up across neighbouring shapes. */
-typedef enum { SHAPE_FILL, SHAPE_FRAME, SHAPE_CROSS, SHAPE_HATCH, SHAPE_DOTS, SHAPE_TEXT } shape_kind;
+   dots are a frame with a grid of dots inside, which line up across neighbouring shapes. A grid is
+   the dots alone, for a shape of many narrow pieces, whose frames would fill it. */
+typedef enum { SHAPE_FILL, SHAPE_FRAME, SHAPE_CROSS, SHAPE_HATCH, SHAPE_DOTS, SHAPE_GRID, SHAPE_TEXT } shape_kind;
 typedef enum { FONT_TEXT, FONT_STRONG, FONT_SMALL, FONTS } font_name;
 typedef enum { ALIGN_LEFT, ALIGN_RIGHT, ALIGN_CENTRE } text_align;
 typedef struct { int x, y, w, h; } box;
@@ -51,6 +52,7 @@ shape *picture_frame(picture *p, box at, unsigned colour);
 shape *picture_cross(picture *p, box at, unsigned colour);
 shape *picture_hatch(picture *p, box at, unsigned colour);
 shape *picture_dots(picture *p, box at, unsigned colour);
+shape *picture_grid(picture *p, box at, unsigned colour);
 shape *picture_text(picture *p, box at, unsigned colour, font_name font, text_align align, const char *text);
 /* The last shape at the point that has a tip, or NULL. */
 const shape *picture_tip_at(const picture *p, int x, int y);
@@ -60,8 +62,9 @@ typedef struct {
     signed char *given;         /* a place in the series, or -1 */
     char **name;                /* and the job's name, or NULL */
     int room;
-    /* the same for jobs of earlier Wardens */
-    struct earlier { int warden, number, place; char *name; } *earlier;
+    /* the same for jobs of earlier Wardens, and with KEPT for `warden` what was given before the
+       connection was lost; `awaited` if it ran then, and so may come back */
+    struct earlier { int warden, number, place; char *name; bool awaited; } *earlier;
     int earliers, earlier_room;
     int ended[SERIES];          /* how many jobs that had ended were given each colour */
 } colours;
@@ -70,7 +73,8 @@ typedef struct {
 int job_number(const char *id);
 /* Give each job of the state that has no colour yet one that no other job there has: its
    number's own, or the next that is free. With more jobs than colours, one that the fewest
-   have. A job keeps its colour for good, also when it has ended. Returns whether it learnt of a
+   have. A job that had one before the connection was lost has it again, if no other job there
+   has it now. A job keeps its colour for good, also when it has ended. Returns whether it learnt of a
    job, so that `colours_earlier` may answer otherwise than before. */
 bool colours_settle(colours *c, const json *state);
 /* The same for a job that has ended before the window was open, once it is known. These cycle
@@ -80,6 +84,10 @@ void colours_give(colours *c, const json *state, const char *id, const char *nam
    this Warden has a job of the same number and name. That is the same job, which ran on across a
    swap, and has the colour `job_colour` says. */
 int colours_earlier(colours *c, const json *state, int warden, const char *id, const char *name);
+/* The connection is lost, and the next Warden may number its jobs anew: what was given is known by
+   number and name together from now on. `state` is the last one, or NULL if it was lost before: a new
+   job leaves the colours of those that ran in it to them, while there are others. */
+void colours_lost(colours *c, const json *state);
 void colours_clear(colours *c);
 /* A job's colour in the theme; its number's own if it was given none. In the past colours come
    again, so a job's number is always beside its colour. `c` may be NULL. */

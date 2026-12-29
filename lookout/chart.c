@@ -103,8 +103,8 @@ static box lay_band(picture *p, box plot, const double *mean, int *below, double
         box r = { plot.x + first, plot.y + plot.h - hi, c - first, hi - lo - apart };
         if (kind == SHAPE_HATCH)
             picture_hatch(p, r, colour);
-        else if (kind == SHAPE_DOTS)
-            picture_dots(p, r, colour);
+        else if (kind == SHAPE_GRID)
+            picture_grid(p, r, colour);
         else
             picture_fill(p, r, colour);
         if (r.h >= small && r.w > widest.w)
@@ -190,7 +190,7 @@ static void lay_stack(picture *p, const plot_wants *w, box plot)
             picture_text(p, widest, ink_on(colour), FONT_SMALL, ALIGN_CENTRE, label);
     }
     /* What the brake held back: the free lanes, dotted on top of what was in use. */
-    lay_band(p, plot, back, below, sum, a_lane, line, small, t->soft, SHAPE_DOTS);
+    lay_band(p, plot, back, below, sum, a_lane, line, small, t->soft, SHAPE_GRID);
     free(sum);
     free(below);
     free(s.mean);
@@ -355,7 +355,7 @@ static void lay_day(picture *p, const plot_wants *w, box plot, const part_of_day
         if (widest.w >= w->measure(w->with, FONT_SMALL, name) + 2 * line)
             picture_text(p, widest, ink_on(colour), FONT_SMALL, ALIGN_CENTRE, name);
     }
-    lay_band(p, plot, back, below, sum, a_lane, 0, small, t->soft, SHAPE_DOTS);
+    lay_band(p, plot, back, below, sum, a_lane, 0, small, t->soft, SHAPE_GRID);
     free(below);
     free(sum);
     free(mean);

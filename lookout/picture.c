@@ -66,6 +66,11 @@ shape *picture_dots(picture *p, box at, unsigned colour)
     return add(p, SHAPE_DOTS, at, colour);
 }
 
+shape *picture_grid(picture *p, box at, unsigned colour)
+{
+    return add(p, SHAPE_GRID, at, colour);
+}
+
 shape *picture_text(picture *p, box at, unsigned colour, font_name font, text_align align, const char *text)
 {
     shape *s = add(p, SHAPE_TEXT, at, colour);
@@ -165,19 +170,65 @@ static bool keep_name(colours *c, int n, const char *name)
     return true;
 }
 
+#define KEPT (-1)               /* for a Warden's number, where none is known any more */
+
+/* What the job of this number and name had, under an earlier Warden or before the connection was
+   lost; or NULL. */
+static struct earlier *had(const colours *c, int n, const char *name)
+{
+    for (int i = c->earliers; i-- > 0;)
+        if (c->earlier[i].number == n && same_name(c->earlier[i].name, name))
+            return &c->earlier[i];
+    return NULL;
+}
+
+static void add_earlier(colours *c, int warden, int n, int place, const char *name)
+{
+    if (c->earliers == c->earlier_room) {
+        c->earlier_room = c->earlier_room ? c->earlier_room * 2 : 32;
+        c->earlier = json_room(c->earlier, (size_t)c->earlier_room * sizeof *c->earlier);
+    }
+    c->earlier[c->earliers++] = (struct earlier){ warden, n, place, name ? json_copy_text(name) : NULL, false };
+}
+
+/* The colour for a new job that runs: one that the fewest who run have, and of those one that the
+   fewest have who ran as the connection was lost and are not back. */
+static int choose_new(const colours *c, const int *have, int n)
+{
+    int both[SERIES];
+    for (int i = 0; i < SERIES; i++)
+        both[i] = have[i] * (c->earliers + 1);
+    for (int i = 0; i < c->earliers; i++)
+        if (c->earlier[i].awaited && given(c, c->earlier[i].number) < 0)
+            both[c->earlier[i].place]++;
+    return choose(both, n);
+}
+
 bool colours_settle(colours *c, const json *state)
 {
     const json *jobs = json_get(state, "jobs");
     int have[SERIES];
     bool news = false;
     count_colours(have, c, state);
+    /* Those that had a colour first, so that no other job takes it. */
+    for (size_t i = 0; c->earliers && i < json_count(jobs); i++) {
+        int n = job_number(json_get_string(jobs->item[i], "id"));
+        const struct earlier *e;
+        if (n < 1 || n > MOST_GIVEN || given(c, n) >= 0)
+            continue;
+        e = had(c, n, json_get_string(jobs->item[i], "name"));
+        if (e && !have[e->place]) {
+            keep(c, n, e->place);
+            have[e->place]++;
+        }
+    }
     for (size_t i = 0; i < json_count(jobs); i++) {
         int n = job_number(json_get_string(jobs->item[i], "id"));
         if (n < 1)
             continue;
         if (given(c, n) < 0) {
             /* One beyond any that Warden gives is not kept, and has its number's own. */
-            int at = n > MOST_GIVEN ? (n - 1) % SERIES : choose(have, n);
+            int at = n > MOST_GIVEN ? (n - 1) % SERIES : choose_new(c, have, n);
             if (n <= MOST_GIVEN)
                 keep(c, n, at);
             have[at]++;
@@ -190,30 +241,74 @@ bool colours_settle(colours *c, const json *state)
 void colours_give(colours *c, const json *state, const char *id, const char *name)
 {
     int n = job_number(id);
-    if (n >= 1 && n <= MOST_GIVEN && given(c, n) < 0)
-        keep(c, n, choose_ended(c, state, n));
+    if (n >= 1 && n <= MOST_GIVEN && given(c, n) < 0) {
+        const struct earlier *e = had(c, n, name);
+        keep(c, n, e ? e->place : choose_ended(c, state, n));
+    }
     keep_name(c, n, name);
 }
 
 int colours_earlier(colours *c, const json *state, int warden, const char *id, const char *name)
 {
-    int n = job_number(id), at = -1;
+    int n = job_number(id);
     if (n < 1 || (given(c, n) >= 0 && same_name(c->name[n], name)))
         return -1;
     for (int i = 0; i < c->earliers; i++) {
         const struct earlier *e = &c->earlier[i];
         if (e->number == n && e->warden == warden)
             return e->place;
-        if (e->number == n && same_name(e->name, name))
-            at = e->place;          /* it ran on from one earlier Warden to the next */
     }
-    if (c->earliers == c->earlier_room) {
-        c->earlier_room = c->earlier_room ? c->earlier_room * 2 : 32;
-        c->earlier = json_room(c->earlier, (size_t)c->earlier_room * sizeof *c->earlier);
+    struct earlier *e = had(c, n, name);
+    if (e && e->warden == KEPT) {
+        e->warden = warden;
+        return e->place;
     }
-    struct earlier e = { warden, n, at >= 0 ? at : choose_ended(c, state, n), name ? json_copy_text(name) : NULL };
-    c->earlier[c->earliers++] = e;
-    return e.place;
+    /* With one of that name, it ran on from one earlier Warden to the next. */
+    int at = e ? e->place : choose_ended(c, state, n);
+    add_earlier(c, warden, n, at, name);
+    return at;
+}
+
+void colours_lost(colours *c, const json *state)
+{
+    /* One entry for each number and name, and none with no name, which nothing could find. */
+    int left = 0;
+    for (int i = 0; i < c->earliers; i++) {
+        struct earlier e = c->earlier[i];
+        bool again = !same_name(e.name, e.name);
+        for (int k = 0; !again && k < left; k++)
+            again = c->earlier[k].number == e.number && same_name(c->earlier[k].name, e.name);
+        if (again) {
+            free(e.name);
+            continue;
+        }
+        e.warden = KEPT;
+        c->earlier[left++] = e;
+    }
+    c->earliers = left;
+    for (int n = 0; n < c->room; n++) {
+        if (!c->name[n])
+            continue;
+        struct earlier *e = had(c, n, c->name[n]);
+        if (e)
+            e->place = c->given[n];
+        else if (same_name(c->name[n], c->name[n]))
+            add_earlier(c, KEPT, n, c->given[n], c->name[n]);
+        free(c->name[n]);
+    }
+    const json *jobs = json_get(state, "jobs");
+    for (int i = 0; state && i < c->earliers; i++)
+        c->earlier[i].awaited = false;
+    for (size_t i = 0; i < json_count(jobs); i++) {
+        struct earlier *e = had(c, job_number(json_get_string(jobs->item[i], "id")), json_get_string(jobs->item[i], "name"));
+        if (e)
+            e->awaited = true;
+    }
+    free(c->given);
+    free(c->name);
+    c->given = NULL;
+    c->name = NULL;
+    c->room = 0;
 }
 
 void colours_clear(colours *c)

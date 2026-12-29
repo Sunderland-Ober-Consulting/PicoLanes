@@ -375,18 +375,23 @@ static void paint_hatch(HDC dc, RECT r, COLORREF colour)
     DeleteObject(pen);
 }
 
-/* A frame, and a dot of the line's width at each point of a grid inside it. The grid is the
-   window's, not the shape's, so that the dots of neighbouring lanes line up. */
-static void paint_dots(HDC dc, RECT r, COLORREF colour)
+/* A dot of the line's width at each point of a grid, inside a frame if there is one. The grid is the
+   window's, not the shape's, so that the dots of neighbouring shapes line up. A dot is cut off at
+   the shape's edge, and the next shape has the rest of it. */
+static void paint_dots(HDC dc, RECT r, COLORREF colour, bool framed)
 {
     int step = max(3, MulDiv(4, our.dpi, 96)), size = line_width();
     SetDCBrushColor(dc, colour);
     HBRUSH brush = GetStockObject(DC_BRUSH);
-    FrameRect(dc, &r, brush);
-    for (int y = (r.top + size + step - 1) / step * step; y + size <= r.bottom - size; y += step)
-        for (int x = (r.left + size + step - 1) / step * step; x + size <= r.right - size; x += step) {
-            RECT dot = { x, y, x + size, y + size };
-            FillRect(dc, &dot, brush);
+    if (framed) {
+        FrameRect(dc, &r, brush);
+        InflateRect(&r, -size, -size);
+    }
+    for (int y = r.top / step * step; y < r.bottom; y += step)
+        for (int x = r.left / step * step; x < r.right; x += step) {
+            RECT dot = { x, y, x + size, y + size }, seen;
+            if (IntersectRect(&seen, &dot, &r))
+                FillRect(dc, &seen, brush);
         }
 }
 
@@ -413,8 +418,8 @@ static void paint_shape(HDC dc, const shape *s)
         paint_hatch(dc, r, gdi_colour(s->colour));
         return;
     }
-    if (s->kind == SHAPE_DOTS) {
-        paint_dots(dc, r, gdi_colour(s->colour));
+    if (s->kind == SHAPE_DOTS || s->kind == SHAPE_GRID) {
+        paint_dots(dc, r, gdi_colour(s->colour), s->kind == SHAPE_DOTS);
         return;
     }
     FrameRect(dc, &r, GetStockObject(DC_BRUSH));
@@ -797,6 +802,7 @@ static void show_view(view_name view)
         return;
     keep_place();
     our.view = view;
+    our.plot = (box){ 0 };      /* the old view's: the tip would ask for the past by it */
     if (view == VIEW_STRIP)
         session_want_none(&our.session);
     our.time = (stretch){ .span = our.time.span };

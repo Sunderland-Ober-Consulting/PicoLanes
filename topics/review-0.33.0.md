@@ -11,7 +11,14 @@ have a WK-1 of their own.
 command. One finding is `major` by the reviewer, WK-1, and it touches a line of the log, not a job. The split of
 `run.py` lost no behaviour that the reviewer found.
 
-The grouping and the order are the session's proposal. **Nothing is mended yet.**
+The grouping and the order are the session's proposal. **Mended** (the owner, 2026-12-30: "Fix Lookout first"),
+each with a test that fails on the code before, but LK-3, which is in `window.c` and has none:
+
+- **LK-1:** the colours are kept through a lost connection, by number and name
+  (`test_the_colours_through_a_swap`).
+- **LK-2:** the chart draws the dots with no frame (`SHAPE_GRID`; `test_the_brake_in_the_larger_views`). A moment held back
+  that is narrower than the dots' spacing now shows few dots or none.
+- **LK-3:** a change of view forgets where the old plot was.
 
 "Checked" is what the session did itself: `code`, it read the code cited; `probe`, it ran the reviewer's probe again;
 `seen`, there is more. A dash: the reviewer's word alone.

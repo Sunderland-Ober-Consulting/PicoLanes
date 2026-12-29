@@ -49,11 +49,11 @@ void session_opened(session *s, double now)
 
 void session_lost(session *s)
 {
+    colours_lost(&s->colours, s->state);        /* another Warden may number its jobs anew */
     json_free(s->state);
     s->state = NULL;
     s->live = s->waiting = s->open = s->unread = false;
     trace_clear(&s->used);
-    colours_clear(&s->colours);         /* another Warden numbers its jobs anew */
     past_clear(&s->past);
     past_clear(&s->back);
     past_clear(&s->coming);

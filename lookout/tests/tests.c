@@ -835,7 +835,8 @@ static void test_the_brake_in_the_larger_views(void)
     plot = chart_layout(&p, &w);
     CHECK(chart_braked(&w, plot, plot.x + plot.w * (1005 - 960) / 60, &about));
     CHECK(!chart_braked(&w, plot, plot.x + plot.w * (1015 - 960) / 60, &about));
-    CHECK(count_kind(&p, SHAPE_DOTS, soft) >= 1);
+    /* With no frames: a piece may be as narrow as a column, and be all frame. */
+    CHECK(count_kind(&p, SHAPE_GRID, soft) >= 1 && count_kind(&p, SHAPE_DOTS, soft) == 0);
     CHECK(count_kind(&p, SHAPE_FILL, soft) >= 2);              /* the load's line, at 15 and at 12 */
     x = plot.x + plot.w * (1005 - 960) / 60;
     chart_tip(tip, sizeof tip, &w, plot, x, plot.y + 5);
@@ -1636,6 +1637,57 @@ static void test_a_job_across_a_swap(void)
     past_free(&s.past);
 }
 
+/* The jobs keep their colours as Warden is swapped with the window open, in whatever order they
+   come back (the review of 0.33.0, LK-1). */
+static void test_the_colours_through_a_swap(void)
+{
+    session s;
+    char m[1024];
+    const theme *t = &THEME_LIGHT;
+    session_begin(&s, catch_sent, NULL);
+    session_opened(&s, 1000);
+    CHECK(hear(&s, "{\"t\": \"state\", \"seq\": 1, \"at\": 1000, \"spec\": \"0.15\", \"jobs\": ["
+                   "{\"id\": \"J-1\", \"name\": \"t:a\"}, {\"id\": \"J-9\", \"name\": \"t:b\"},"
+                   " {\"id\": \"J-17\", \"name\": \"t:c\"}, {\"id\": \"J-25\", \"name\": \"t:d\"}]}", 1000));
+    unsigned a = job_colour(t, &s.colours, "J-1"), b = job_colour(t, &s.colours, "J-9");
+    unsigned c = job_colour(t, &s.colours, "J-17"), d = job_colour(t, &s.colours, "J-25");
+    CHECK(a == t->series[0] && b == t->series[1] && c == t->series[2] && d == t->series[3]);
+
+    /* Twice, as a connection that is tried again is lost again. J-9 comes back first, beside a new
+       job whose own colour is J-9's. */
+    session_lost(&s);
+    session_lost(&s);
+    session_opened(&s, 1010);
+    CHECK(hear(&s, "{\"t\": \"state\", \"seq\": 1, \"at\": 1010, \"spec\": \"0.15\", \"jobs\": ["
+                   "{\"id\": \"J-26\", \"name\": \"t:new\"}, {\"id\": \"J-9\", \"name\": \"t:b\"}]}", 1010));
+    CHECK(job_colour(t, &s.colours, "J-9") == b && job_colour(t, &s.colours, "J-26") != b);
+    /* The past is read before J-17 is back: it has its colour there too, as J-25, which ended. */
+    session_want(&s, 600);
+    snprintf(m, sizeof m, "{\"t\": \"history\", \"key\": \"units%d\", \"since\": 1, \"units\": ["
+             "{\"job\": \"J-17\", \"name\": \"t:c\", \"warden\": 7, \"k\": 1, \"unit\": \"u\", \"rows\": [1], \"from\": 700, \"to\": 710},"
+             "{\"job\": \"J-25\", \"name\": \"t:d\", \"warden\": 7, \"k\": 1, \"unit\": \"u\", \"rows\": [1], \"from\": 700, \"to\": 710}]}",
+             s.past.asked);
+    CHECK(hear(&s, m, 1011));
+    CHECK(earlier_colour(&s, 7, "J-17") == c && earlier_colour(&s, 7, "J-25") == d);
+    CHECK(hear(&s, "{\"t\": \"events\", \"seq\": 2, \"events\": [{\"e\": \"job\", \"job\": \"J-17\","
+                   " \"id\": \"J-17\", \"name\": \"t:c\"}]}", 1012));
+    CHECK(job_colour(t, &s.colours, "J-17") == c && earlier_colour(&s, 7, "J-17") == c);
+
+    /* A Warden that begins at J-1 again: another job there has no claim to J-9's colour, and one
+       whose colour a running job has by now has another, so that no two share one. */
+    session_lost(&s);
+    session_opened(&s, 1020);
+    CHECK(hear(&s, "{\"t\": \"state\", \"seq\": 1, \"at\": 1020, \"spec\": \"0.15\", \"jobs\": ["
+                   "{\"id\": \"J-9\", \"name\": \"t:other\"}]}", 1020));
+    CHECK(job_colour(t, &s.colours, "J-9") == a);
+    CHECK(hear(&s, "{\"t\": \"events\", \"seq\": 2, \"events\": [{\"e\": \"job\", \"job\": \"J-1\","
+                   " \"id\": \"J-1\", \"name\": \"t:a\"}]}", 1021));
+    CHECK(job_colour(t, &s.colours, "J-1") != a);
+    session_lost(&s);
+    past_free(&s.past);
+    colours_clear(&s.colours);
+}
+
 /* A job's number beyond any that Warden gives costs no memory (the review of 0.21.2, LK-7). */
 static void test_a_job_number_out_of_all_bounds(void)
 {
@@ -1752,6 +1804,7 @@ int main(int count, char **word)
     test_the_colours();
     test_the_colours_of_the_past();
     test_a_job_across_a_swap();
+    test_the_colours_through_a_swap();
     test_a_job_number_out_of_all_bounds();
     test_the_titlebar();
     test_the_backstop_and_the_expected_time();

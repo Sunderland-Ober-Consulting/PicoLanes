@@ -354,7 +354,9 @@ section 8).
   colour of its own, which it keeps while the window is connected. **One that ran on across a swap
   has one colour on both sides** (the owner, 2026-12-29): it is known by having the same number and
   name (`colours_earlier`). So may two unrelated jobs, if a new Warden numbers from J-1 again and
-  both agree; they then share a colour.
+  both agree; they then share a colour. **A window that is open keeps the colours through the swap**
+  (`colours_lost`; the review of 0.33.0, LK-1): a job that comes back has its own again unless a job
+  that runs has it, and a new job leaves the colours of those not back yet to them.
 - **A whole new state from the same Warden does not cost what is known** (`past_again`): only the
   time since the last batch is asked for. Warden sends a whole state to a monitor that fell
   behind, or when it is replaced by a newer one whose memory is empty.
