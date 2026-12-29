@@ -756,6 +756,11 @@ accident, add one line "replaces the choice of DATE to ...".
   over a third trial on a guess. A start by a project's Drover after a swap took 120 s and left the
   machine with no Warden for 15 minutes; trials on a pipe of their own, idle and under system load,
   did not show it again (`operating-warden.md`).
+- **Warden says why it ends at a logoff, and the next one says when it did not** (2026-12-29, "1+2: If a
+  Warden starts and sees no log entry for shutdown, it goes with (1). In all cases, it records the
+  logoff/shutdown (2)"): it logs a logoff or a shutdown of Windows as it is told of one; and one that starts
+  and finds no line of the one before it for how that ended notes so, with its process, when it last wrote, and whether
+  Windows has started again since. Put as either; both chosen. Not built yet.
 
 ## Services
 

@@ -120,8 +120,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
    `python/tests/runs.csv` changed and not committed holds the lines of runs since the last
    commit: commit it (below, "In hand").
 2. **Then ask the owner what comes next: no work is under way.** **Decided and to be built**
-   (2026-12-29, `topics/owner-decisions.md`): the default wall limit of 2 hours, and that the Python module names the
-   lowest version it needs. The candidates, none chosen: that Warden says in its log why a logoff ends it; the session's choices
+   (2026-12-29, `topics/owner-decisions.md`): the default wall limit of 2 hours, that the Python module names the
+   lowest version it needs, and that Warden logs a logoff and the next Warden a silent end. The candidates, none chosen: the session's choices
    not yet read (all under "In hand"). Held by the owner: a Linux Drover inside
    WSL as a client of the Windows Warden ("Not now", 2026-12-29). Each mend has a test that fails on
    the code before, run on a copy (`topics/testing.md`). Work is started only at the owner's word.
@@ -189,8 +189,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
     that a Linux Drover inside WSL could run as a client of the Windows Warden, is held: a
     draft of its design was offered on 2026-12-29 ("Not now"). Telling those sessions of their load
     was offered, and the owner chose tests robust to load instead;
-  - **a logoff ends Warden with no line in its log** (below): the session suggested that
-    Warden catch the logoff and say why it ends; not answered;
+  - **a logoff ends Warden with no line in its log** (below): decided 2026-12-29, both ways, and to
+    be built (`topics/owner-decisions.md`, "Warden day to day");
   - **the review's findings still open** (`topics/review-0.29.0.md`, "Findings, by cause", where
     each row says whether the session checked it), chosen next on 2026-12-28 ("Review's
     findings"). **SW-9 and DE-7 are mended** (release 0.30.0, above; the wording and the
