@@ -46,8 +46,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
     `runs.csv` (since left out, the owner: "Ignore runs.csv there"), the third by six WSL tests
     under a WSL load of about 80 (below).
   - **Not in the order, left for the owner:** the rest of the review's findings, its section
-    "Findings, by cause" (listed under "In hand" below); and of DE-6, four choices named at the
-    review's head.
+    "Findings, by cause" (listed under "In hand" below). DE-6's four choices are decided
+    (2026-12-29), the review's head says how.
 - **Release 0.31.0** (the owner, "Yes, build it", at PELoader-10's request): `drover run
   --progress SECONDS` and `DROVER_PROGRESS`, a line every SECONDS of how far the run is and the
   unit that has run longest, alone and under Warden; a `progress` object under `--echo json`.
@@ -119,9 +119,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
    whether Warden is up, which release it is, with what budget and which jobs. A
    `python/tests/runs.csv` changed and not committed holds the lines of runs since the last
    commit: commit it (below, "In hand").
-2. **Then ask the owner what comes next: no work is under way.** The candidates, none chosen:
-   DE-6's four choices; that Warden says in its log why a logoff ends it; the session's choices
-   not yet read (all under "In hand"); default limits for a unit that names none ("Open"). Held by the owner: a Linux Drover inside
+2. **Then ask the owner what comes next: no work is under way.** **Decided and to be built**
+   (2026-12-29, `topics/owner-decisions.md`): the default wall limit of 2 hours, and that the Python module names the
+   lowest version it needs. The candidates, none chosen: that Warden says in its log why a logoff ends it; the session's choices
+   not yet read (all under "In hand"). Held by the owner: a Linux Drover inside
    WSL as a client of the Windows Warden ("Not now", 2026-12-29). Each mend has a test that fails on
    the code before, run on a copy (`topics/testing.md`). Work is started only at the owner's word.
 3. For work on Lookout, Warden's messages or the history, read `topics/lookout.md` (sections 3, 9
@@ -193,8 +194,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
   - **the review's findings still open** (`topics/review-0.29.0.md`, "Findings, by cause", where
     each row says whether the session checked it), chosen next on 2026-12-28 ("Review's
     findings"). **SW-9 and DE-7 are mended** (release 0.30.0, above; the wording and the
-    choices in `{python}` are the session's, not yet read by the owner). Next, DE-6's four
-    choices (the review's head); and, to be weighed as use shows them, DE-4, DE-5, DE-9, DE-10,
+    choices in `{python}` are the session's, not yet read by the owner). DE-6's four
+    choices are decided (the review's head). To be weighed as use shows them, DE-4, DE-5, DE-9, DE-10,
     DE-11, LX-5, LX-8 to LX-14, SW-7, SW-10 (both step 7 of the factoring plan), WK-4 and WK-5;
   - whether the open session "PR titles and descriptions" belongs to a project that uses
     PicoLanes.

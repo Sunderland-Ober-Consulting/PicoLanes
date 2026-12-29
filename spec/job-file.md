@@ -74,7 +74,7 @@ these may say `"0.1"`. The checker refuses a lower one.
 | `name` | Names the process. Unique within the job. For a plain process it is also the name of its one unit |
 | `run` | The command, as a list of arguments. On Windows its program is found as a shell finds it, through `PATHEXT`, so `npx` is `npx.cmd`. A batch file (`.cmd`, `.bat`) is started through `cmd.exe`, and its arguments may not have a `%`, a `"` or a line break in them; the checker refuses those. A `wrapper` and a service's command are started the same way |
 | `cwd`, `env` | Where it runs and with what. A relative `cwd` starts from the folder that holds the job file, which is also the default |
-| `host` | `windows` (the default) or `wsl` (section 2b) |
+| `host` | `wsl`: the process runs inside WSL (section 2b). Left out, it runs where Drover runs, on Windows or on Linux; `windows` is an older name for leaving it out, on either |
 | `plain` | The process does not speak Droverish: it is one unit, judged by its exit code |
 | `namespace` | The namespace of the process's unit names. Default: the process's own name (section 3) |
 | `after` | What must have ended before this process is started (section 4) |

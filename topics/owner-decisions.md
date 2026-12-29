@@ -1058,6 +1058,9 @@ accident, add one line "replaces the choice of DATE to ...".
   lowest"), and a higher one where a unit it lists uses a newer field, as `node/drover.mjs` names 0.4; it
   named its own release's. Chosen, against the session's recommendation, over keeping that, whose
   refusal shows a project that mixes two checkouts. Not built yet.
+- **A process's `host` gets no new name** (the same day, 4 of 4: "Text only"): the text says that left out it is where
+  Drover runs, and that `windows` is an older name for that. Chosen over `native` with `windows` as
+  its alias; no job file of the projects names `windows`.
 - **A new field of the job file is a new version of the text** (2026-12-03): "OK, I obviously
   messed up, we need spec-0.2". There is no release 0.1.3; its tag was deleted ("Yes, delete
   it"). A new version may add a paragraph and no field when the owner names it so ("Yes, as
