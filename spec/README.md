@@ -4,7 +4,7 @@ This folder is the contract a project meets to run its builds and tests under Dr
 part of this repository a project needs to read. The reasoning behind it, the inventories and the
 superseded drafts are in `../topics/`; where the two differ, this folder is right.
 
-**Status: version 0.32 of the text, release 0.32.0, tagged `spec-0.32.0`. Its wording is approved
+**Status: version 0.33 of the text, release 0.33.0, tagged `spec-0.33.0`. Its wording is approved
 by the owner up to version 0.17, section 6a of the job file provisionally
 (`../topics/owner-decisions.md`).** A
 session new to this starts at [../README.md](../README.md).
@@ -60,7 +60,7 @@ own width and know nothing of each other, but for the named resources below.
 field that is not built is marked so in its row. Which release brought what is in
 [CHANGES.md](CHANGES.md).
 
-| Part | At 0.32 (release 0.32.0) |
+| Part | At 0.33 (release 0.33.0) |
 |---|---|
 | A run under Warden | On Windows. On Linux a run goes alone by itself (the row "Linux") |
 | CPU time and CPU limits (job-file.md section 5) | On Windows, on Linux, and inside WSL for a user who is root; for another nothing is measured or enforced, with a warning. On Linux since release 0.29.0 (the row "Linux") |
@@ -105,8 +105,8 @@ python -m drover status --json
 It prints **one JSON object on one line** on its standard output, and nothing else there.
 
 ```json
-{"warden": {"release": "0.32.0", "spec": "0.32"},
- "drover": {"release": "0.32.0", "spec": "0.32"},
+{"warden": {"release": "0.33.0", "spec": "0.33"},
+ "drover": {"release": "0.33.0", "spec": "0.33"},
  "state": { ... }}
 ```
 
@@ -122,7 +122,7 @@ It prints **one JSON object on one line** on its standard output, and nothing el
   no lane.
 - **A receiver ignores members it does not know,** here as in a line of Droverish.
 - **Without `--json`** the command prints the same for a person, among what Warden is doing:
-  `Warden is release 0.32.0, of version 0.32 of the specification`.
+  `Warden is release 0.33.0, of version 0.33 of the specification`.
   That text is not specified.
 - **A run does not refuse an older Warden.** `python -m drover run` under a Warden of an older
   release than itself prints one line saying so, puts it among
@@ -147,12 +147,12 @@ It prints **one JSON object on one line** on its standard output, and nothing el
 
 The language of the process interface is called **Droverish**.
 
-**This release is 0.32.0, tagged `spec-0.32.0`. The version of the text is 0.32.** A release
+**This release is 0.33.0, tagged `spec-0.33.0`. The version of the text is 0.33.** A release
 that adds nothing to the text changes Drover, Warden, Lookout or the files under `services/`. What
 each version and release brought is in [CHANGES.md](CHANGES.md), and which version a job file has to
 say for a field is in job-file.md section 1.
 
-- **This Drover speaks 0.1 to 0.32.** A job file that says `"version": "0.1"` and a process
+- **This Drover speaks 0.1 to 0.33.** A job file that says `"version": "0.1"` and a process
   that says `"v": "0.1"` run unchanged, but for the rows of [CHANGES.md](CHANGES.md) marked "Older
   files". A field newer than the version a job file says is refused.
 - **`drover.process` writes the lowest version that has what it sends** in its `listed` line: 0.4,

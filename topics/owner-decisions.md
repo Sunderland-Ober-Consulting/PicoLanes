@@ -612,7 +612,7 @@ accident, add one line "replaces the choice of DATE to ...".
 - **A unit that names no wall limit is ended after 2 hours** (2026-12-29, "Yes, 2 hours"), under Warden,
   as a setting of `warden.json`; a job's own limit wins, and a job can say that it has none. Of some
   874,000 unit runs on record none that passed took over 2 hours, and two over one. Chosen over 1
-  hour and over no default. A limit by a unit's own past was not put as an option: at ten times its longest recent
+  hour and over no default. Released in 0.33.0 (the same day, "Release 0.33.0"). A limit by a unit's own past was not put as an option: at ten times its longest recent
   run and 10 minutes past it, dozens of runs that passed would have been ended. Built the same day: `wall` in
   `warden.json`; a `wall` in the job's `limits` stands in its place, and `null` there is no limit, version
   0.33 of the text.

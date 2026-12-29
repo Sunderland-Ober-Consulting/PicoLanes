@@ -5811,11 +5811,7 @@ class DefaultWall(WardenCase):
         for more, header in (({"defaults": {"wall": 30}}, {}), ({}, {"limits": {"wall": 30}})):
             code, _, said = self.job("b", [self.stamp("s", 2.0, **more)], **header)
             self.assertEqual(code, 0, said)
-        # `null` comes with version 0.33 of the text, which no Drover speaks before its release.
-        with mock.patch("drover.jobfile.refusal", lambda version, what: None):
-            code, _, said = self.job(
-                "c", [self.stamp("s", 2.0)], version="0.33", limits={"wall": None}
-            )
+        code, _, said = self.job("c", [self.stamp("s", 2.0)], version="0.33", limits={"wall": None})
         self.assertEqual(code, 0, said)
 
 

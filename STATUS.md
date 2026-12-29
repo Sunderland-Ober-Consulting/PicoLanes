@@ -7,8 +7,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.32; the newest release is `spec-0.32.0`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.32.0..` lists what is committed since.
+- **The spec is at version 0.33; the newest release is `spec-0.33.0`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.33.0..` lists what is committed since.
 - **The reviews of 0.17.2 and 0.21.2 are done** (`topics/review-0.17.2.md`, `topics/review-0.21.2.md`):
   each says what is mended, in which release, and what was left as it is. The last of WP-1, the
   two shared services' holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`).
@@ -78,6 +78,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
   "z80js-11 and tbdocs-11"). **Pushed by the owner** the same day, `main` at `3e8b2ee` and
   the tag, read with `git ls-remote`, and the same six told of it. **The brake's snapshots are taken since 20:10 that day;**
   an open Lookout has the right click once it is started again.
+- **Release 0.33.0** (the owner, 2026-12-29, "Release 0.33.0"): a unit that names no wall limit is ended
+  after 2 hours; `drover.process` names the lowest version it needs; a Warden logs why it ends, a logoff too, and the next
+  one a silent end; a job says its Claude session. Version 0.33 of the text: `null` for `limits.wall`. **Not tried: a
+  real logoff;** the line is tested by Windows' message sent to Warden's window. To look at after the owner's next one.
 - **The LLVM cache service is at `lease-v6-t2-1` since 0.25.1:** two threads and two lanes (the owner,
   2026-12-23). Not tried on a real cache server, as `lease-v6-t4-4` was not; a project gets it when it
   moves its pin. **`broker-hold-4` and `lease-v6-t2-2` are in release 0.29.0:** they change only
@@ -119,11 +123,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
    whether Warden is up, which release it is, with what budget and which jobs. A
    `python/tests/runs.csv` changed and not committed holds the lines of runs since the last
    commit: commit it (below, "In hand").
-2. **Then ask the owner what comes next: no work is under way.** The first candidate is **release 0.33.0**, of
-   what is committed since 0.32.0: the default wall limit of 2 hours, with `null` for `limits.wall`
-   (version 0.33 of the text: "not yet in a release" stands in `spec/job-file.md` section 5, "after release 0.32.0" in
-   `python/README.md`, and its row in `spec/CHANGES.md` is to be marked "Older files"); the lowest version that `drover.process` names; the
-   lines of a Warden that ends, and of the next where it could not; and the Claude session a job says. Held by the owner: a Linux Drover inside
+2. **Then ask the owner what comes next: no work is under way.** No candidate is
+   put; what is open is under "In hand" and "Open". Held by the owner: a Linux Drover inside
    WSL as a client of the Windows Warden ("Not now", 2026-12-29). Each mend has a test that fails on
    the code before, run on a copy (`topics/testing.md`). Work is started only at the owner's word.
 3. For work on Lookout, Warden's messages or the history, read `topics/lookout.md` (sections 3, 9
@@ -255,7 +256,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   on a braked lane in Lookout.
   **Three of z80js's four jobs named no session**
   in the first live snapshots: the shell that started them had exited, which cuts them from their session. **Mended
-  at the owner's word ("Build it"), in no release yet:** Drover says its session in its `hello`
+  at the owner's word ("Build it"), since release 0.33.0:** Drover says its session in its `hello`
   (`topics/brake.md` section 9); a project has it with its pin, and it needs a Warden of that release too. Seen while it was
   tried: a script of session stride-10, started outside Warden, with about 8 processors. The projects need no new pin for it;
   the services' new versions reach a project with its pin.
@@ -350,8 +351,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   until stopped by hand; the unit's runs on record take up to 41 s. **`status` and Lookout now say
   that a unit is far past its longest run** (`topics/monitor-api.md` section 9, item 11), since release
   0.32.0. **A default wall limit of 2 hours
-  is built, in no release yet** (`spec/job-file.md` section 5); the projects are to be told of it with the
-  release, since it changes what a job that names none does.
+  is there since release 0.33.0** (`spec/job-file.md` section 5).
 - **System load:** it loads processors only, and the one fault it was tried on did not show under
   it (`topics/system-load.md` sections 5 to 7).
 - **A service's lanes:** not tried, more than one service with lanes in one job; not decided,

@@ -1,6 +1,6 @@
 # The job file
 
-**Version 0.32.** See [README.md](README.md) for status, for what works, and for open points.
+**Version 0.33.** See [README.md](README.md) for status, for what works, and for open points.
 
 A job file is short, static JSON: a header and a list of processes. It also replaces a chained
 command line: a session that needs three commands run one after another writes three plain
@@ -236,7 +236,7 @@ the header, in processes and in services, and of a process's `wrapper`.
   record says which limit. The other units carry on, in a fresh copy if need be (droverish.md
   section 5).
 - **Under Warden a unit that names no wall limit is ended after 2 hours,** in a job whose `limits` name no
-  `wall` either (since version 0.33, not yet in a release): its result is `error`, as at a limit of its
+  `wall` either (since version 0.33): its result is `error`, as at a limit of its
   own. The 2 hours are Warden's setting `wall` (`../python/README.md`). A `wall` in the job's `limits`,
   whatever it is, stands in its place, and **`"wall": null` there is no limit.** It holds whatever version a job
   file says. A run without Warden applies none.

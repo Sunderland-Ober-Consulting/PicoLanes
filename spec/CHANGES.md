@@ -4,7 +4,7 @@ The one home of the version history. The other files of this folder say how thin
 note "since release" stands there only for what came after release 0.18.1, which a project may
 not have yet. What a project gets by moving its pin is read here.
 
-**The newest release is 0.32.0, of version 0.32 of the text.** The version rules are in
+**The newest release is 0.33.0, of version 0.33 of the text.** The version rules are in
 [README.md](README.md), "Versions".
 
 ## Versions of the text
@@ -48,6 +48,7 @@ for the new thing to work, and what happens if it is not.
 | 0.30 | **`{python}`** (job-file.md section 2a): the Python that Drover runs under, as a full path, in every string where `{root}` is replaced, but not inside a parameter's value; a mistake for a process inside WSL. `python` is no parameter's name from then. **Older files:** one that says less and holds `{python}` is refused, unless it has a parameter of that name, which stays its own. **The READMEs of `python/` and `node/` reach the submodule at `modules/PicoLanes`,** as README.md puts it; they said `vendor/lanes` | Drover. An older one refuses a file that says 0.30 |
 | 0.31 | No field of the job file. **`--progress SECONDS`** (running.md section 1), and `DROVER_PROGRESS` beside it: every SECONDS, a line of how far the run is, alone and under Warden, with the unit that has run longest; a `progress` object under `--echo json` (job-file.md section 11). Without either, nothing changes | Drover. An older one refuses the option, and does not read the variable |
 | 0.32 | No field of the job file. **What kept the machine busy while the brake was on** (monitor.md section 8e): `history` with `what` `causes` answers with snapshots of the processes that used the processors, each with its job, its service or the Claude session it was started from; Lookout shows the nearest by a right click on a lane the brake held back. **`status` says when a unit has run far past its longest run on record** and may hang, where it said that the job was expected to end about now; Lookout marks the job. A unit with `retry` left that fails after a stop was asked for is final, and its failure is said; it was said to run again, and no line named it | Warden for `causes`: an older one refuses the request. Drover for the rest |
+| 0.33 | **A unit that names no wall limit is ended after 2 hours under Warden,** in a job whose `limits` name no `wall` (job-file.md section 5): it could hold its lanes for ever. The 2 hours are Warden's setting `wall`; `"wall": null` in `limits` is no limit. **Older files:** it holds whatever version a file says. **`drover.process` names the lowest version it needs** in its `listed` line, 0.4 unless a unit it lists has a `priority` or a `backstop` (README.md, "Versions"); it named its own release's, which an older Drover refused. A job's processes have the Claude session its run was started from in the snapshots of monitor.md section 8e, also once the shell between has exited. Warden's log says why it ended, a logoff or a shutdown of Windows too, and the next one's that the one before ended without a word | Both for the limit and for the session: with either older there is none, and an older Drover refuses the `null`. Drover's Python module for its version. Warden for its log |
 
 Version 0.x came with release 0.x.0.
 

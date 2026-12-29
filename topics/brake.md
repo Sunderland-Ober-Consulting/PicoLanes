@@ -147,7 +147,7 @@ back shows which processes caused it. The contract is `spec/monitor.md` section 
   processes"; Warden leaves out only what used less than 0.05.
 - **Whose a process is, its parents say:** a job, by its Drover; a service; a Claude session. One
   whose parent went before it was seen has no owner.
-- **A job says its own session** (the owner, 2026-12-29, "Look into it", "Build it"; in no release yet):
+- **A job says its own session** (the owner, 2026-12-29, "Look into it", "Build it"; since release 0.33.0):
   a run put into the background loses its link to the session once the shell between has
   exited, as three of z80js's four jobs had in the first live snapshots. Drover sends the id
   in its `hello`, Warden looks its name up as the job comes, and it holds for all of the job's processes
