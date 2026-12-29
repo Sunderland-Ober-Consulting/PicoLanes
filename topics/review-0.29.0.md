@@ -58,7 +58,8 @@ is said not to be enforced only where no meter can be had (`Runner.run`); the as
 clone. DE-6, in part: the lines of `spec/` that said Windows where Linux does the same, the
 rows of "What works" for CPU time, `priority`, `artefacts`, `--repeat` and `--list`, a run
 alone's locks, its temporary folder and logs, the CPU time measured, and `result.json`'s
-`cpu`. Not done of DE-6, each a choice: "runs unchanged" against the brace refusal since 0.25,
+`cpu`. "Runs unchanged" names its exceptions since 2026-12-29 (the owner, "Yes, change the text"):
+the rows of `spec/CHANGES.md` marked "Older files". Not done of DE-6, each a choice:
 the line on the projects of this machine moving together, `process.py`'s `v`, and a `host`
 named `native`.
 

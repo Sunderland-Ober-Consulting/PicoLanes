@@ -153,7 +153,8 @@ each version and release brought is in [CHANGES.md](CHANGES.md), and which versi
 say for a field is in job-file.md section 1.
 
 - **This Drover speaks 0.1 to 0.32.** A job file that says `"version": "0.1"` and a process
-  that says `"v": "0.1"` run unchanged. A field newer than the version a job file says is refused.
+  that says `"v": "0.1"` run unchanged, but for the rows of [CHANGES.md](CHANGES.md) marked "Older
+  files". A field newer than the version a job file says is refused.
 - **`drover.process` writes 0.32:** a program that uses it names 0.32 in its `listed` line, so
   it needs a Drover that speaks 0.32, which is what a project gets by pinning the tag.
   **`node/drover.mjs` writes 0.4:** no version since adds anything it has to say. Its `follow()` is of

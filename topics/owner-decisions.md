@@ -1047,6 +1047,9 @@ accident, add one line "replaces the choice of DATE to ...".
   versioning (2026-11-30, "version names - semantic versioning please"): `major.minor` is the
   version of the text that a job file and a process name, and a patch changes nothing they
   rely on. Tags are annotated.
+- **"Runs unchanged" has its exceptions named** (2026-12-29, the review of 0.29.0's DE-6, 1 of 4: "Yes, change the
+  text"): a file for an earlier version runs unchanged but for the rows of `spec/CHANGES.md` marked
+  "Older files". Chosen over making the promise true, by the old rules kept for old files.
 - **A new field of the job file is a new version of the text** (2026-12-03): "OK, I obviously
   messed up, we need spec-0.2". There is no release 0.1.3; its tag was deleted ("Yes, delete
   it"). A new version may add a paragraph and no field when the owner names it so ("Yes, as
