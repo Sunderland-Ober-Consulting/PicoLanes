@@ -121,6 +121,13 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## Open, none of it ordered
 
+- **Lanes kept for a wide unit stand idle where the lists say no `expect`** (the owner's question, 2026-12-30). A unit of one
+  lane may borrow one if it is expected to take 2 s at most (`lend_expect`), and dispatch goes by the list's `expect` alone,
+  not by Warden's history. Of the projects in the last 7 days' history, most list none. Seen on 2026-12-30 at 00:19:40:
+  5 lanes idle for 10 s before a unit of 6, with 19 units waiting that take 2 s or less by the history. To use the history there is
+  a change of dispatch that the owner left alone on 2026-12-13 ("What `expect` does in dispatch today is not changed by it").
+- **Drovers that share one open pipe as standard input** (seen in a trial, 2026-12-30): a second one did not get as far as its
+  first line until the first had ended, and with no standard input it did. Which process holds the pipe is not known.
 - **PicoLanes made public, Drover to run alone on Linux** (the owner, 2026-12-26;
   `topics/owner-decisions.md`, "Making PicoLanes public"). Found in the survey: a launcher project's 48 job
   files need Drover (43 start services from `modules/Warden/services/`), so it has no path
