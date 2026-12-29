@@ -76,7 +76,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   `3e8b2ee` (tag object `67108107c9e8`) and installed. **The projects were told** on 2026-12-29:
   stride-10, tbLauncher-10, PELoader-10, tbIDEAutomation-10, z80js-11 and tbdocs-11 (the owner:
   "z80js-11 and tbdocs-11"). **Pushed by the owner** the same day, `main` at `3e8b2ee` and
-  the tag, read with `git ls-remote`, and the same six told of it. **The brake's snapshots begin once a Warden of 0.32.0 runs,** and
+  the tag, read with `git ls-remote`, and the same six told of it. **The brake's snapshots are taken since 20:10 that day;**
   an open Lookout has the right click once it is started again.
 - **The LLVM cache service is at `lease-v6-t2-1` since 0.25.1:** two threads and two lanes (the owner,
   2026-12-23). Not tried on a real cache server, as `lease-v6-t4-4` was not; a project gets it when it
@@ -105,15 +105,13 @@ are now; what was done is in `git log`, and the owner's decisions are in
   Warden left on the machine. Seen on 2026-12-20 and 2026-12-24, both times a project's Drover
   under node as a new release was installed beside an idle Warden. A project gets the mend with its
   pin; until then, an install beside an idle older Warden can do it again.
-- **The machine's Warden runs 0.31.1** (process 90720, seen on 2026-12-29: a run found 0.31.0
-  idle and the newest installed took its place, as `topics/which-warden.md` says; no
-  `--replace`). Installed beside it are 0.31.0 and 0.32.0, the last three kept; the
-  next run that finds it idle takes up 0.32.0
+- **The machine's Warden runs 0.32.0** (process 90920, since 2026-12-29 20:10, by `--replace` at the
+  owner's word, "Swap it now"). Installed beside it are 0.31.0 and 0.31.1, the last three kept
   (`bin\warden.cmd --installed`; `topics/installed-warden.md`). It has the brake
   of the file's defaults, 14, 13 and 2 s, and samples the machine's load. It can be replaced
   under running jobs by `bin\warden.cmd --replace`, each use the owner's word
-  (`topics/replace-under-jobs.md`); done eleven times from 2026-12-20 to 12-27, with up to
-  eight jobs, in 1.2 to 2.2 s.
+  (`topics/replace-under-jobs.md`); done twelve times from 2026-12-20 to 12-29, with up to
+  twelve jobs, in 1.2 to 3.1 s.
 
 ## What to do first
 
@@ -172,7 +170,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   and WK-6 and DV-7 (release 0.29.5). **Pushed by the owner,** as read
   on GitHub with `git ls-remote` on 2026-12-29: `main` at `3e8b2ee`, and every tag up to
   `spec-0.32.0`; `git log origin/main..` lists what is not pushed. Commits, tags and releases are the session's; a push, a
-  restart and a swap the owner's (`WIP.md`). The machine's Warden is on 0.31.1, so a swap is
+  restart and a swap the owner's (`WIP.md`). The machine's Warden is on 0.32.0, so a swap is
   made by code that has WK-6's mend (above, "Where things stand"). **A logoff ends Warden and leaves no line in its log:** the
   owner's of 2026-12-28 00:33 ended process 49848 after its last line at 00:31:59, no crash
   and no reboot (Windows' events, Explorer started 11:02); the next run started 15548 at 11:03. Open for the owner, each to be put as its own question, with what is built, what
@@ -265,7 +263,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   machine: **in release 0.32.0** (`topics/brake.md` section 9, with the session's
   choices the owner has not read; `spec/monitor.md` section 8e): Warden's `causes.py`, and a right click
   on a braked lane in Lookout.
-  The machine's Warden has it once that release is installed and taken up. Seen while it was
+  In the first live snapshot three of z80js's four jobs named no session, why not looked at. Seen while it was
   tried: a script of session stride-10, started outside Warden, with about 8 processors. The projects need no new pin for it;
   the services' new versions reach a project with its pin.
 - **`{root}` and `{jobdir}` inside a parameter's value are in release 0.25.0, version 0.25 of
