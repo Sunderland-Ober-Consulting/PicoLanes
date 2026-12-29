@@ -63,9 +63,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
   was refused for its folder having no drive letter. The owner has read the words of both
   messages ("Yes, both are fine, tag and install"). Its check passed at the first try; tagged
   on `fe3e73e` (tag object `db9c7812eccf`) and installed. **The projects were told** on
-  2026-12-29: stride-10, tbLauncher-10, PELoader-10, tbIDEAutomation-10 and tbdocs-11; of
-  z80js's two open, z80js-10 and z80js-11, the owner is asked which. On GitHub that day, by
-  `git ls-remote`: `main` at `fe3e73e`, and **`spec-0.31.1` not yet pushed.**
+  2026-12-29: stride-10, tbLauncher-10, PELoader-10, tbIDEAutomation-10 and tbdocs-11, and of
+  z80js's two open z80js-10 (the owner: "z80js-10"). **Pushed by the owner** the same
+  day, read with `git ls-remote`: `main` at `fe3e73e` and `spec-0.31.1`; the notices, sent
+  before it was seen, say that the tag is not on GitHub.
 - **The LLVM cache service is at `lease-v6-t2-1` since 0.25.1:** two threads and two lanes (the owner,
   2026-12-23). Not tried on a real cache server, as `lease-v6-t4-4` was not; a project gets it when it
   moves its pin. **`broker-hold-4` and `lease-v6-t2-2` are in release 0.29.0:** they change only
@@ -241,7 +242,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
   files names a shared service's version older than `broker-hold-4` and `lease-v6-t2-2`. **Every
   project's PicoLanes submodule now has GitHub's URL** (read in `.gitmodules` on 2026-12-27, eight
   folders), so a project gets a tag only once the owner has pushed it; every tag up to
-  `spec-0.31.0` is pushed, `spec-0.31.1` not. The pins were not read again since 2026-12-27.
+  `spec-0.31.1` is pushed. The pins were not read again since 2026-12-27.
 
 - **The brake is in release 0.24.3** (`topics/brake.md`):
   new grants held back while 14 of 16 processors have been busy for 2 s, until fewer than 13;
