@@ -5739,7 +5739,7 @@ class Causes(unittest.TestCase):
         self.addCleanup(shutil.rmtree, d)
         table = {n: (100 + n, 0.0, 1, "claude.exe") for n in (1, 2, 3, 4, 5)}
         for name, text in {
-            "1.json": '{"pid": 1, "procStart": "101", "name": "one-3"} left "over"}',
+            "1.json": '{"procStart": "101", "name": "one-3", "sessionId": "s-1"} left "over"}',
             "2.json": '{"pid": 2, "procStart": "7", "name": "its number was given again"}',
             "3.json": '{"pid": 3, "procStart": "103", "cwd": "D:\\\\wc\\\\three"}',
             "4.json": "no json",
@@ -5748,14 +5748,18 @@ class Causes(unittest.TestCase):
         }.items():
             with open(os.path.join(d, name), "w", encoding="utf-8") as f:
                 f.write(text)
-        self.assertEqual(sessions(table, d), {1: "one-3", 3: "three"})
+        self.assertEqual(sessions(table, d), {1: ("s-1", "one-3"), 3: ("", "three")})
         self.assertEqual(sessions(table, os.path.join(d, "none")), {})
 
     def test_a_process_is_its_nearest_owner_s_by_parents_that_are_older(self):
         from warden.causes import owner
 
-        jobs, services, claude = {20: ("J-1", "t:a")}, {40: "tbbroker"}, {10: "s-1"}
+        jobs = {20: ("J-1", "t:a", None), 70: ("J-2", "t:b", "s-2")}
+        services, claude = {40: "tbbroker"}, {10: "s-1"}
         kin = {10: (1, 0), 20: (2, 10), 21: (3, 20), 22: (4, 21), 40: (5, 39), 41: (6, 40)}
+        # J-2's shell has gone, and J-3's Drover has a session among its parents.
+        jobs[80] = ("J-3", "t:c", "s-3")
+        kin.update({70: (7, 69), 71: (8, 70), 80: (7, 10)})
         kin.update({50: (1, 20), 60: (9, 61), 61: (9, 60), 0: (0, 0)})
         whose = {"job": "J-1", "job_name": "t:a", "session": "s-1"}
         for pid, want in (
@@ -5763,6 +5767,8 @@ class Causes(unittest.TestCase):
             (20, whose),
             (10, {"session": "s-1"}),
             (41, {"service": "tbbroker"}),
+            (71, {"job": "J-2", "job_name": "t:b", "session": "s-2"}),  # as the job said
+            (80, {"job": "J-3", "job_name": "t:c", "session": "s-1"}),  # as its parents say
             (50, {}),  # made before the process that has its parent's number now
             (60, {}),  # a circle ends
             (99, {}),
@@ -6747,6 +6753,27 @@ class Past(WardenCase):
         from drover.monitor import history
 
         return history(self.pipe, what, **more)
+
+    def test_drover_says_the_claude_session_it_was_started_from(self):
+        # The owner, 2026-12-29: for the snapshots of what kept the machine busy (`causes.py`).
+        class Causes:
+            came = []
+
+            def arrived(self, session):
+                self.came.append(session)
+
+            def look(self, brake):
+                pass
+
+            def stop(self):
+                pass
+
+        self.server.causes = Causes()
+        for says, want in (("s-1", ["s-1"]), ("", []), ("x" * 201, [])):
+            Causes.came = []
+            with mock.patch.dict(os.environ, CLAUDE_CODE_SESSION_ID=says):
+                self.assertEqual(self.job("s", [self.stamp("s0", 0.1)])[0], 0)
+            self.assertEqual(Causes.came, want)
 
     def test_what_ran_is_on_record_though_no_monitor_watched(self):
         t0 = time.time()

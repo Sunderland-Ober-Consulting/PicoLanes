@@ -521,7 +521,8 @@ each 10 s while it stays on.
 - A Warden that measures no load (section 4, `machine`) takes none, and answers with an empty list. An
   older Warden refuses the request.
 - An owner is found by the processes' parents. One whose parent had gone may have none, and work inside
-  WSL has none.
+  WSL has none. A job's processes have the session its Drover said it was started from, if it said one
+  and their parents lead to none.
 
 ## 9. Not in this version
 

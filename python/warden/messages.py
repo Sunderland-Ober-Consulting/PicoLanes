@@ -218,7 +218,7 @@ def _hello(msg):
     if job is not None:
         if not isinstance(job, dict):
             return "`job` is an object, not %s" % _shown(job)
-        for f in ("project", "job", "label"):
+        for f in ("project", "job", "label", "session"):
             if job.get(f) is not None and not _text(job[f]):
                 return "job's `%s` is a string, not %s" % (f, _shown(job[f]))
         if job.get("pid") is not None and not _whole(job["pid"], 0):

@@ -39,6 +39,12 @@ class Grant:
         self.item, self.w, self.t, self.first = item, w, t, frozenset(first)
 
 
+def claude_session():
+    """{"session": id} by the variable Claude Code gives whatever it starts, or {}."""
+    ident = os.environ.get("CLAUDE_CODE_SESSION_ID")
+    return {"session": ident} if ident and len(ident) <= 200 else {}
+
+
 class Session:
     """The state and the steps of a run under Warden."""
 
@@ -263,6 +269,10 @@ class Session:
                 "params": r.job.params,
                 "only": list(r.only),
                 "exclude": list(r.exclude),
+                # The Claude session the run was started from, if one was: Warden finds its name
+                # by the processes' parents too, but not once the shell between has exited (the
+                # owner, 2026-12-29: "Build it"). A Warden from before it passes it over.
+                **claude_session(),
             },
             # The processes this run selected, for Warden's picture of the queue
             # (topics/monitor-api.md section 6). A Warden from before it passes them over.

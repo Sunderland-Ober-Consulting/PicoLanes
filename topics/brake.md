@@ -147,11 +147,17 @@ back shows which processes caused it. The contract is `spec/monitor.md` section 
   processes"; Warden leaves out only what used less than 0.05.
 - **Whose a process is, its parents say:** a job, by its Drover; a service; a Claude session. One
   whose parent went before it was seen has no owner.
+- **A job says its own session** (the owner, 2026-12-29, "Look into it", "Build it"; in no release yet):
+  a run put into the background loses its link to the session once the shell between has
+  exited, as three of z80js's four jobs had in the first live snapshots. Drover sends the id
+  in its `hello`, Warden looks its name up as the job comes, and it holds for all of the job's processes
+  where their parents lead to no session. It takes a Drover that says it; what was started
+  outside PicoLanes and lost its shell still names none.
 - **The Claude session** is in the register that Claude Code keeps, `~/.claude/sessions/<pid>.json`:
   its name, and the process's start, which tells a number given out again. It is Claude's own and
   may change: without it a snapshot names no session. Tried against `CLAUDE_CODE_SESSION_ID` in the
   processes' environments: the parents gave the same for 56 of 57, and none for the last.
-- **No command line and no environment is read:** both may hold a key or a token. So a script shows
+- **No command line is read, and no other program's environment:** both may hold a key or a token. So a script shows
   as its `python.exe`.
 - **Not seen:** a process that began and ended between two readings. What the machine was busy with
   beyond the processes read is said as `unseen`, 0.5 to 3.7 processors where tried. Work inside WSL

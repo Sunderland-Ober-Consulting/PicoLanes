@@ -1247,7 +1247,7 @@ class Brake(Case):
             drover + 5: (0.01, 1, "small.exe"),
         }
         self.w.causes.table = self.processes
-        self.w.causes.claude = lambda table: {7: "stride-10"} if 7 in table else {}
+        self.w.causes.claude = lambda table: {7: ("id", "stride-10")} if 7 in table else {}
         self.meter.busy = 15.0
         self.w.run(2.5)
         self.assertTrue(self.brake()["on"])
@@ -1276,6 +1276,25 @@ class Brake(Case):
         self.assertEqual(len(got), 3)
         at = got[1]["at"]
         self.assertEqual(self.w.history(c, "causes", start=at, end=at)["causes"], got[1:2])
+
+    def test_a_job_s_own_word_names_its_session_where_the_shell_between_has_gone(self):
+        # The owner, 2026-12-29 ("Look into it", "Build it"): three of four jobs named none.
+        there = {9: ("id-9", "z80js-11")}
+        self.w.causes.claude = lambda table: there
+        said = {"project": "p", "job": "a", "session": "id-9"}
+        c, _ = self.w.job("a", job=dict(said, pid=500))
+        d, _ = self.w.job("b", job=dict(said, job="b", pid=600, session="id-unknown"))
+        self.busy_by = {501: (8.0, 500, "node.exe"), 601: (6.0, 600, "node.exe")}
+        self.busy_by.update({500: (0.0, 400, "python.exe"), 600: (0.0, 400, "python.exe")})
+        self.w.causes.table = self.processes
+        there = {}  # the session has ended since; its name was noted as the job came
+        self.meter.busy = 15.0
+        self.w.run(2.5)
+        (one,) = self.w.history(c, "causes")["causes"]
+        self.assertEqual(
+            [(p["busy"], p["job_name"], p.get("session")) for p in one["processes"]],
+            [(8.0, "p:a", "z80js-11"), (6.0, "p:b", None)],
+        )
 
     def test_a_brake_that_engages_again_and_again_has_a_snapshot_each_5_s_at_most(self):
         c, _ = self.w.job("a")

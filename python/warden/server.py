@@ -105,6 +105,7 @@ class Job:
         self.end_at = None  # when it is expected to end, as last worked out
         self.pid = j.get("pid")
         self.label = j.get("label", "")
+        self.session = j.get("session")  # the id of the Claude session it was started from
         self.total = j.get("units")
         self.t_hello = now
         self.scopes = {}  # the names it declared -> scope
@@ -908,8 +909,10 @@ class Server:
             self._shown("what keeps the machine busy", self.causes.look, b)
 
     def _owners(self):
-        """Whose a process may be: the jobs by their Drovers' pids, and the services by theirs."""
-        return {j.pid: (j.id, j.name) for j in self.jobs.values()}, self.services.pids()
+        """Whose a process may be: the jobs by their Drovers' pids, each with the Claude session
+        it said, and the services by theirs."""
+        jobs = {j.pid: (j.id, j.name, j.session) for j in self.jobs.values()}
+        return jobs, self.services.pids()
 
     def _level(self, at, busy=None):
         """The lanes to share and the brake as they are now, on the record (`past.py`); with
@@ -1315,6 +1318,8 @@ class Server:
             self.now() - (msg.get("age") or 0.0),
         )
         job.want_ports = msg.get("ports") or 0
+        if self.causes is not None and job.session:
+            self.causes.arrived(job.session)
         for r in msg.get("resources") or []:
             if not isinstance(r, dict) or not isinstance(r.get("name"), str):
                 continue

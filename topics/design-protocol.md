@@ -122,7 +122,9 @@ state: `draining`, and `temp`, Warden's root of temporary folders.
 - `v` is the protocol's version, the string `proto-1`.
 - `job`: `project` and `job` name the job (`project:job` in the state); `pid` is Drover's process,
   which Warden opens at once so that it can wait for it and, if need be, end it; `label` is the
-  job file's root folder, for display.
+  job file's root folder, for display; `session`, if there is one, is the id of the Claude session the
+  run was started from, by `CLAUDE_CODE_SESSION_ID` in Drover's own environment, for
+  the snapshots of what kept the machine busy (`brake.md` section 9).
 - `needs` are what the job holds for its whole run, granted all or none before `welcome`: its
   `tree`, as a real path that Warden compares without regard to case, and each project-wide or
   machine-wide name in the header's `needs`. Each has `mode`, `exclusive` or `shared`, and Warden

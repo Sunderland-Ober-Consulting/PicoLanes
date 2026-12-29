@@ -553,7 +553,8 @@ accident, add one line "replaces the choice of DATE to ...".
   its snapshots go to Lookout through Warden, "so that right-clicking on any braked lane would show the
   snapshot of what processes were causing braking", and a process launched from Claude is connected to
   its session if there is any way ("that would be awesome, but if not, that's fine too"). **Lookout lists the processes above 0.5 of a
-  processor, and those with a session** (the same day). Chosen over
+  processor, and those with a session** (the same day). **Drover says which session started it** (the same day,
+  "Build it"), since a shell that has exited cuts a job from its session. Chosen over
   the session's proposal of a sampler beside Warden, run for a day or two.
 - **Long units get no limited width** (2026-12-20): "Let's abandon this idea. It trades off
   progress (throughput) for latency, and I don't want that." Chosen over a reserve of lanes for

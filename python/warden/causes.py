@@ -29,6 +29,7 @@ NEAR = 0.5  # the part of the brake's mark from which the table is read
 MOST = 24  # the entries of a snapshot at most
 LEAST = 0.05  # processors: what used less goes into `others`
 KIN = 20000  # processes remembered for their children, before they are forgotten
+NAMES = 1000  # sessions whose names are remembered, before they are forgotten
 DEEP = 64  # parents followed at most
 
 
@@ -40,7 +41,7 @@ class Snapshot:
 
 
 def sessions(table, folder=None):
-    """{pid: name} of the Claude sessions that run, by the register Claude Code keeps of them: a
+    """{pid: (id, name)} of the Claude sessions that run, by the register Claude Code keeps: a
     file `<pid>.json` for each. It is Claude's own and no contract: what cannot be read is left
     out. A number that was given out again is told by the process's start."""
     folder = folder or os.path.join(
@@ -63,7 +64,8 @@ def sessions(table, folder=None):
             if int(got["procStart"]) != table[int(stem)][0]:
                 continue
             says = got.get("name") or os.path.basename(str(got.get("cwd") or "").rstrip("\\/"))
-            out[int(stem)] = str(says or got.get("sessionId") or "?")
+            ident = str(got.get("sessionId") or "")
+            out[int(stem)] = (ident, str(says or ident or "?"))
         except (OSError, ValueError, KeyError, TypeError):
             continue
     return out
@@ -71,13 +73,15 @@ def sessions(table, folder=None):
 
 def owner(pid, kin, jobs, services, claude):
     """Whose a process is: the nearest of itself and its parents that is a job's Drover, the
-    nearest that is a service, and the nearest that is a Claude session, those there are. `kin` is
+    nearest that is a service, and the nearest that is a Claude session, those there are. `jobs` is
+    {pid: (id, name, the name of the session the job said it was started from, or None)}, which
+    stands where the parents lead to no session: a shell between may have exited. `kin` is
     {pid: (made, parent)}. A parent made after its child is another process, given the number of
     one that has gone."""
-    out = {}
+    out, said = {}, None
     for _ in range(DEEP):
         if pid in jobs and "job" not in out:
-            out["job"], out["job_name"] = jobs[pid]
+            out["job"], out["job_name"], said = jobs[pid]
         if pid in services and "service" not in out:
             out["service"] = services[pid]
         if pid in claude:
@@ -87,6 +91,8 @@ def owner(pid, kin, jobs, services, claude):
         if parent == pid or parent not in kin or kin[parent][0] > made:
             break
         pid = parent
+    if said and "session" not in out:
+        out["session"] = said
     return out
 
 
@@ -129,7 +135,8 @@ def compare(old, new, secs, processors, kin, owners):
 
 class Causes:
     """`clock` is Warden's; `post(Snapshot)` hands the loop a snapshot; `owners()` gives, on the
-    loop's thread, {pid: (job, its name)} of the Drovers and {pid: name} of the services. A test
+    loop's thread, {pid: (job, its name, its session's id or None)} of the Drovers and {pid: name}
+    of the services. A test
     gives `table` and `claude`, and has it all done on its own thread (`threaded`)."""
 
     def __init__(self, clock, post, owners, say=print, table=None, claude=None, threaded=True):
@@ -142,6 +149,7 @@ class Causes:
         self._thread = None
         self._tables = collections.deque()  # (when, table), of the last seconds
         self._kin = {}
+        self._names = {}  # the id of a session some job said -> its name, also once it has gone
         self._failed = False
 
     # ---------------------------------------------------------------- the loop's thread
@@ -165,6 +173,11 @@ class Causes:
         if due:
             self.shot = now
         self._ask((self.clock.at(), brake.meter.processors, self.owners() if due else None))
+
+    def arrived(self, session):
+        """A job came that was started from the Claude session of this id: its name is looked up
+        now, since the session may have gone when a snapshot asks."""
+        self._ask(session)
 
     def _ask(self, what):
         if not self.threaded:
@@ -201,6 +214,10 @@ class Causes:
             self._tables.clear()
             self._kin.clear()
             return
+        if isinstance(what, str):
+            if what not in self._names:
+                self._named({what}, self.claude(self.table()))
+            return
         at, processors, owners = what
         now, table = self.clock.now(), self.table()
         if not table:
@@ -221,6 +238,18 @@ class Causes:
                 base = one
         if now - base[0] < 0.2:
             return
-        whose = owners + (self.claude(table),)
+        claude, (jobs, services) = self.claude(table), owners
+        self._named({session for _, _, session in jobs.values() if session}, claude)
+        whose = (
+            {pid: (i, name, self._names.get(session)) for pid, (i, name, session) in jobs.items()},
+            services,
+            {pid: name for pid, (_, name) in claude.items()},
+        )
         got = compare(base[1], table, now - base[0], processors, self._kin, whose)
         self.post(Snapshot(dict(at=at, **got)))
+
+    def _named(self, idents, claude):
+        """Note the names, as they are now, of those of these sessions that run."""
+        if len(self._names) > NAMES:
+            self._names.clear()
+        self._names.update({ident: name for ident, name in claude.values() if ident in idents})
