@@ -485,7 +485,7 @@ with `"earlier": true` is answered from memory and the file together:
 
 ### 8e. `causes`: what kept the machine busy while the brake was on
 
-Since version 0.32, not yet in a release. The brake (section 4) goes by the whole machine's load,
+Since version 0.32. The brake (section 4) goes by the whole machine's load,
 which may be none of PicoLanes' work. While it holds lanes back, Warden takes **snapshots** of the
 processes that use the processors: one as it engages, unless the last is less than 5 s old, and one
 each 10 s while it stays on.

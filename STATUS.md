@@ -7,8 +7,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 
 ## Where things stand
 
-- **The spec is at version 0.31; the newest release is `spec-0.31.1`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.31.1..` lists what is committed since.
+- **The spec is at version 0.32; the newest release is `spec-0.32.0`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.32.0..` lists what is committed since.
 - **The reviews of 0.17.2 and 0.21.2 are done** (`topics/review-0.17.2.md`, `topics/review-0.21.2.md`):
   each says what is mended, in which release, and what was left as it is. The last of WP-1, the
   two shared services' holders, is in 0.24.3 (`broker-hold-3`, `lease-v6-t4-4`).
@@ -68,6 +68,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
   day, read with `git ls-remote`: `main` at `fe3e73e` and `spec-0.31.1`; the notices, sent
   before it was seen, said that the tag was not on GitHub, and the same six were **told of the
   push** after ("Yes, tell them").
+- **Release 0.32.0** (the owner, 2026-12-29, "Release 0.32.0"): what kept the machine busy while the
+  brake was on, by Warden's snapshots and a right click in Lookout; a unit far past its longest run
+  said to be; the mend of a `retry` after a stop; the factoring plan's step 6. Version 0.32 of the
+  text, no field of the job file.
 - **The LLVM cache service is at `lease-v6-t2-1` since 0.25.1:** two threads and two lanes (the owner,
   2026-12-23). Not tried on a real cache server, as `lease-v6-t4-4` was not; a project gets it when it
   moves its pin. **`broker-hold-4` and `lease-v6-t2-2` are in release 0.29.0:** they change only
@@ -112,8 +116,7 @@ are now; what was done is in `git log`, and the owner's decisions are in
    commit: commit it (below, "In hand").
 2. **Then ask the owner what comes next: no work is under way.** The candidates, none chosen:
    DE-6's four choices; that Warden says in its log why a logoff ends it; the session's choices
-   not yet read (all under "In hand"); a release, 0.32.0, of what is committed since 0.31.1, the
-   brake's snapshots among it (below, "The brake is in release 0.24.3"). Held by the owner: a Linux Drover inside
+   not yet read (all under "In hand"); default limits for a unit that names none ("Open"). Held by the owner: a Linux Drover inside
    WSL as a client of the Windows Warden ("Not now", 2026-12-29). Each mend has a test that fails on
    the code before, run on a copy (`topics/testing.md`). Work is started only at the owner's word.
 3. For work on Lookout, Warden's messages or the history, read `topics/lookout.md` (sections 3, 9
@@ -127,13 +130,10 @@ are now; what was done is in `git log`, and the owner's decisions are in
   is left** (`topics/review-0.29.0.md`, its head, says what each did).
   - **Step 7,** Warden's messages (SW-7 and SW-10), waits for a change to those messages, as
     the reviewer advised and the session agrees; taking it up needs a restart of Warden.
-  - **Committed since 0.31.1 and in no release:** step 6 (`02a3dac`: `drover/report.py` and
+  - **In release 0.32.0:** step 6 (`02a3dac`: `drover/report.py` and
     `drover/tries.py`, behaviour unchanged), and a mend of what it turned up (`10b4f3b`): a unit
     with `retry` left that fails after a stop was asked for is final, and its failure said,
-    where `--echo json` said `again` and no line named it. The whole Windows suite passed on
-    each; the Linux suite has not run on them. The release has to give the mend its row in
-    `spec/CHANGES.md`, and to say its number where `topics/review-0.29.0.md` says "not yet in
-    a release".
+    where `--echo json` said `again` and no line named it.
   - **How step 6 was held to the old code,** for a next move of the kind: 352 jobs on the set
     clock (`tests/drover_virtual.py`), 52 written and 300 random, run on a copy of the code
     before and on the new, their exit codes, lines with times, `result.json`, events and
@@ -255,10 +255,9 @@ are now; what was done is in `git log`, and the owner's decisions are in
   real load: **measured on 2026-12-29** (`topics/brake.md` section 8): on 28% of the time, 72
   lane-hours held back in a week, at most half of them with a processor idle; over half of the
   machine's load is not the units'. The owner left it as it is, and asked for snapshots of what loads the
-  machine: **built and committed, in no release yet** (`topics/brake.md` section 9, with the session's
+  machine: **in release 0.32.0** (`topics/brake.md` section 9, with the session's
   choices the owner has not read; `spec/monitor.md` section 8e): Warden's `causes.py`, and a right click
-  on a braked lane in Lookout. It adds to a monitor's messages, so its release is version 0.32 of the
-  text, with its row in `spec/CHANGES.md`; "not yet in a release" stands in section 8e until then.
+  on a braked lane in Lookout.
   The machine's Warden has it once that release is installed and taken up. Seen while it was
   tried: a script of session stride-10, started outside Warden, with about 8 processors. The projects need no new pin for it;
   the services' new versions reach a project with its pin.
@@ -351,8 +350,8 @@ are now; what was done is in `git log`, and the owner's decisions are in
 - **A hung unit with no wall limit** (tbdocs-13's report, 2026-12-29, checked in the history and the
   log): J-10475 to J-10477, one unit each, held 3 of 12 lanes for 40 minutes while other jobs waited,
   until stopped by hand; the unit's runs on record take up to 41 s. **`status` and Lookout now say
-  that a unit is far past its longest run** (`topics/monitor-api.md` section 9, item 11), in no release
-  yet. Open: default limits from Warden's settings (`spec/job-file.md` section 5,
+  that a unit is far past its longest run** (`topics/monitor-api.md` section 9, item 11), since release
+  0.32.0. Open: default limits from Warden's settings (`spec/job-file.md` section 5,
   `spec/limits.md`).
 - **System load:** it loads processors only, and the one fault it was tried on did not show under
   it (`topics/system-load.md` sections 5 to 7).

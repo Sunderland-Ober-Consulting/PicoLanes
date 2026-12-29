@@ -4,7 +4,7 @@ The one home of the version history. The other files of this folder say how thin
 note "since release" stands there only for what came after release 0.18.1, which a project may
 not have yet. What a project gets by moving its pin is read here.
 
-**The newest release is 0.31.1, of version 0.31 of the text.** The version rules are in
+**The newest release is 0.32.0, of version 0.32 of the text.** The version rules are in
 [README.md](README.md), "Versions".
 
 ## Versions of the text
@@ -46,6 +46,7 @@ thing to work, and what happens if it is not.
 | 0.29 | No field. **On Linux, CPU time and priority** (README.md, "What works", the row "Linux"): a copy's CPU time is read from `/proc` every half second and its `cpu` limits, and the job's, are enforced, where 0.28.0 accepted them and did not act on them; below normal is `nice` 10, normal 0, and a Droverish process's copies run at 0 until none of its units left is `timing`. A unit's standard error before its `done` is its own there, which could go to the next unit; `bin/drover` starts Drover from a checkout. **The shared services at `broker-hold-4` and `lease-v6-t2-2`** (shared-services.md): the files' text changes, and what they do does not; a job at an older pin holds the older versions, and a job at this one waits for that one's jobs to end | Drover on Linux; services |
 | 0.30 | **`{python}`** (job-file.md section 2a): the Python that Drover runs under, as a full path, in every string where `{root}` is replaced, but not inside a parameter's value; a mistake for a process inside WSL. `python` is no parameter's name from then. A job file that says less and holds it is refused, unless it has a parameter of that name, which stays its own. **The READMEs of `python/` and `node/` reach the submodule at `modules/PicoLanes`,** as README.md puts it; they said `vendor/lanes` | Drover. An older one refuses a file that says 0.30 |
 | 0.31 | No field of the job file. **`--progress SECONDS`** (running.md section 1), and `DROVER_PROGRESS` beside it: every SECONDS, a line of how far the run is, alone and under Warden, with the unit that has run longest; a `progress` object under `--echo json` (job-file.md section 11). Without either, nothing changes | Drover. An older one refuses the option, and does not read the variable |
+| 0.32 | No field of the job file. **What kept the machine busy while the brake was on** (monitor.md section 8e): `history` with `what` `causes` answers with snapshots of the processes that used the processors, each with its job, its service or the Claude session it was started from; Lookout shows the nearest by a right click on a lane the brake held back. **`status` says when a unit has run far past its longest run on record** and may hang, where it said that the job was expected to end about now; Lookout marks the job. A unit with `retry` left that fails after a stop was asked for is final, and its failure is said; it was said to run again, and no line named it | Warden for `causes`: an older one refuses the request. Drover for the rest |
 
 Version 0.x came with release 0.x.0.
 
