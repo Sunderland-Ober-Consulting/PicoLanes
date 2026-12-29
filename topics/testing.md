@@ -15,6 +15,10 @@ PicoLanes is in [bootstrap.md](bootstrap.md).
   starts each, under the Drover of the release in `python/tests/bootstrap.txt` and not this
   checkout's (`topics/bootstrap.md`); on Linux `bin/tests`, under that file's `linux` line, kept
   in `bootstrap/linux/`. No `python -m unittest` and no `npm test` by hand.
+- **Before a whole run, the quick ones, and wait for them:** `bin\style.cmd`, then `bin\tests.cmd --only
+  "tests/test_style.*" --only "tests/test_docs.*" --only "tests/test_release.*"`, some seconds. Whole runs of 15 to 28
+  minutes were lost to a line too long and to a sentence a test holds (2026-12-29). No file of the tree is
+  changed while a whole run or the release check goes on.
 - **`bin\tests.cmd` runs the Python tests as a job of PicoLanes**, each test
   a unit.
   It takes one to fifteen minutes, by how full the machine is, keeps its whole output in

@@ -79,7 +79,7 @@ the test of a batch file's `python` behind the install manager's alias, which sk
 `python` is no alias) or of a module in `release.ALLOWED_MODULES` (today `test_posix`, Linux only,
 which skips itself on Windows; the owner, 2026-12-26, "Allow that module"), or `ResourceWarning`
 anywhere in what the run kept ("Run WSL, allow alias"). Which tests skipped is read from the tests' own notes, and in the plain run from
-unittest's `-v` lines. The check took 26 minutes on a quiet machine, the plain run 12 of them; more on a full one.
+unittest's `-v` lines. The check took 26 minutes on a quiet machine, the plain run 12 of them, and 18 to 58 without it on a machine shared with other jobs (2026-12-29).
 
 The record is `bootstrap/checks/<tree>.json`, keyed by the tree's hash, with each step's whole
 output in `bootstrap/checks/<tree>-<time>/`; the runs it names are in `bootstrap/runs/` until

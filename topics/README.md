@@ -53,7 +53,8 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
 - [system-load.md](system-load.md): the load Warden makes for a job that asks for
   `system-load`, and what is not tried.
 - [brake.md](brake.md): new grants held back while the whole machine is busy, and the dotted
-  lanes in Lookout.
+  lanes in Lookout; what it cost, measured; and the snapshots of what kept the machine busy, with the job
+  or the Claude session of each process.
 - [backstop.md](backstop.md): lanes a load-sensitive process claims and leaves idle: what load
   does to its perf figures, how it is built, and what is open.
 - [operating-warden.md](operating-warden.md): the Warden on this machine: settings, logs, start, stop
