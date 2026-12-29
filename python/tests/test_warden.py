@@ -4097,7 +4097,9 @@ class ServiceLanes(ServicesCase):
         self.assertEqual(len(self.pids()), 1)
         self.assertEqual(self.most_at_once(), 3)
         self.assertEqual(self.state()["peak"], 4)
-        # A fourth job's unit would be a fifth lane: with the three running it waits.
+        # A fourth job's unit would be a fifth lane: with the three running it waits. They too hold
+        # their lanes until the three have run at once, and for 2.5 s more: a full machine had the
+        # service still starting after the 10 s they were waited for.
         out = {}
 
         def three():
@@ -4105,7 +4107,7 @@ class ServiceLanes(ServicesCase):
                 *[
                     (
                         n,
-                        [self.stamp(n + "-llvm", 2.5, uses=["svc"])],
+                        [self.unit("more-" + n, 2.5, wait=(self.times, "more-", 3), uses=["svc"])],
                         {
                             "services": [self.service(version="1", lanes=1, cwd=self.dir)],
                             "version": "0.10",
@@ -4117,7 +4119,7 @@ class ServiceLanes(ServicesCase):
 
         t = threading.Thread(target=three)
         t.start()
-        self.assertTrue(self.until(lambda: self.state()["used"] == 4), self.log)
+        self.assertTrue(self.until(lambda: self.state()["used"] == 4, 60), self.log)
         g = self.job(
             "g",
             [self.stamp("g-llvm", 0.3, uses=["svc"])],
@@ -4128,7 +4130,7 @@ class ServiceLanes(ServicesCase):
         self.assertEqual(g[0], 0, g[2])
         spans = self.spans()
         self.assertGreaterEqual(
-            spans["g-llvm"][0], min(spans[n + "-llvm"][1] for n in "def") - 0.05, spans
+            spans["g-llvm"][0], min(spans["more-" + n][1] for n in "def") - 0.05, spans
         )
         self.assertEqual(self.state()["peak"], 4, (spans, g[2], self.log))
 

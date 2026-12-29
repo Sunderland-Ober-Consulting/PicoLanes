@@ -74,3 +74,6 @@ when,platform,commit,dirty,kind,words,tests,ran,passed,failed,skipped,wall,verdi
 2026-12-29 16:43:15,windows,3643612f63b5,yes,part,--only tests/test_warden.Stored.test_the_brake_s_snapshots_are_kept_on_disk --only tests/test_style.* --only tests/test_docs.*,876,17,17,0,0,3,PASS,,,,,,
 2026-12-29 16:43:18,windows,3643612f63b5,yes,part,--only tests/test_warden.Stored.test_the_brake_s_snapshots_are_kept_on_disk --only tests/test_style.* --only tests/test_docs.*,876,17,17,0,0,3,PASS,,,,,,
 2026-12-29 19:04:47,windows,17bd86b58abd,yes,whole,,876,876,842,0,34,129,PASS,,,,,,
+2026-12-29 19:12:08,windows,c82c09737b2f,no,whole,,876,876,848,0,28,430,PASS,,,,,,
+2026-12-29 19:44:27,windows,c82c09737b2f,yes,whole,,876,876,847,1,28,1937,FAIL,test_warden.ServiceLanes.test_three_jobs_use_one_service_and_its_lanes_count_once,,,,,
+2026-12-29 19:45:27,windows,c82c09737b2f,yes,part,--only tests/test_warden.ServiceLanes.test_three_jobs_use_one_service_and_its_lanes_count_once --only tests/test_style.* --only tests/test_docs.*,876,17,17,0,0,8,PASS,,,,,,
