@@ -10,21 +10,21 @@ owner's decisions in `topics/owner-decisions.md`.
 - **The spec is at version 0.34; the newest release is `spec-0.34.1`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.34.1..` lists what is committed since:
   as this was written, documents alone.
-- **Pushed by the owner,** as read with `git ls-remote` on 2026-12-30 late in the evening: every tag up to `spec-0.34.0`, and `main` at `15c7c93`,
-  the commit of 0.34.1. **The tag `spec-0.34.1` is not:** no project can move to it before it is.
+- **Pushed by the owner,** as read with `git ls-remote` on 2026-12-30 late in the evening: every tag up to `spec-0.34.1`, and `main` at `080f180`.
   `git log origin/main..` lists what is not pushed.
 - **The machine's Warden runs 0.34.1** (process 64652, since 2026-12-30 21:38, by `--replace` at the owner's word, under four jobs,
   in 4.6 s). Installed beside it are 0.33.1 and 0.34.0, the last three kept (`bin\warden.cmd
   --installed`; `topics/installed-warden.md`). It has the defaults for what its settings do not name: the brake (14, 13
   and 2 s) and `wall`, 2 hours. A swap under running jobs is `bin\warden.cmd --replace`, each use the
   owner's word (`topics/replace-under-jobs.md`): done fifteen times to 2026-12-30, with up to twelve
-  jobs, in 1.2 to 3.1 s but for the last.
+  jobs, in 1.2 to 3.1 s but for the last. Why that one was slower was not looked into: some 3 s passed between the old one's leaving
+  and the new one's first line. If the next is slow too, look.
 - **Where the projects' pins stand,** read in their last commits in the night of 2026-12-29: `spec-0.32.0` in PELoader,
   stride, tbIDEAutomation, tbLauncher, twinBASIC-documentation and z80js; `spec-0.29.2` in VideoCreator and
   tbSkiaSVGInterop. Each has GitHub's URL for its submodule, so it gets a tag only once the owner has
   pushed it. Moving a pin is each project's, at the owner's word there.
-- **What the projects were told:** 0.34.1, on 2026-12-30, with its tag not pushed yet: stride-10, PELoader-10, tbLauncher-10,
-  tbIDEAutomation-10 and z80js-11. z80js-10 is not told (the owner, 2026-12-30, "No, leave it"). 0.34.0, and then the push of its tag, on 2026-12-30: stride-10, whose request the lock file
+- **What the projects were told:** 0.34.1, on 2026-12-30, before its tag was pushed: stride-10, PELoader-10, tbLauncher-10,
+  tbIDEAutomation-10 and z80js-11. **That the tag is on GitHub now they have not been told;** it was offered to the owner, who has not answered. z80js-10 is not told (the owner, 2026-12-30, "No, leave it"). 0.34.0, and then the push of its tag, on 2026-12-30: stride-10, whose request the lock file
   was, at length, and PELoader-10, tbLauncher-10, tbIDEAutomation-10 and z80js-11. tbdocs had no session open: it knows of 0.33.1, and not
   of that one's push, nor of 0.34.0 or 0.34.1. Before that, 0.33.0 and its push, on 2026-12-29, the default limit of 2 hours first:
   stride-10, tbLauncher-10, PELoader-10, tbIDEAutomation-10, z80js-11 and tbdocs-11. Of the sessions z80js and
@@ -122,6 +122,9 @@ owner's decisions in `topics/owner-decisions.md`.
   it; reset it by hand before a Linux run of one's own.
 - **Not tried on real work:** the LLVM cache service at two threads and two lanes (`lease-v6-t2-1` and `-2`, since 0.25.1);
   the install manager's `python` alias kept in a project's real job (since 0.24.4, `topics/llvm-cache.md` section 8h).
+
+- **Asked of the owner, not answered** (2026-12-30): one more project runs jobs under this machine's Warden and no file here names it.
+  Is it to be told of releases, and may its name be in this public repository? `drover status` shows it when it runs.
 
 ## To look at once they have been used for some days
 
