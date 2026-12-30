@@ -10,7 +10,7 @@ owner's decisions in `topics/owner-decisions.md`.
 - **The spec is at version 0.34; the newest release is `spec-0.34.2`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.34.2..` lists what is committed since.
 - **Pushed by the owner,** as read with `git ls-remote` on 2026-12-31 after the push of 0.34.2: every tag up to `spec-0.34.2`,
-  and `main` at `4beca57`.
+  and `main` at `aa84294`, read again later that day.
   `git log origin/main..` lists what is not pushed.
 - **The machine's Warden runs 0.34.2** (process 44044, since 2026-12-31 00:27, by `--replace` at the owner's word, under five jobs,
   in 1.7 s). Installed beside it are 0.34.0 and 0.34.1, the last three kept (`bin\warden.cmd
@@ -95,11 +95,11 @@ owner's decisions in `topics/owner-decisions.md`.
 - **To look at once a project pins 0.33.0:** that its jobs put in the background name their Claude session in Lookout.
   Three of z80js's four named none on 2026-12-29, the shell that started them having exited; since 0.33.0 Drover
   says its session (`topics/brake.md` section 9).
-- **The load that is not the units' is over half of the machine's** (measured 2026-12-29, `topics/brake.md` section 8), and
-  what it is was not known. **One evening's snapshots are added up** (2026-12-29,
-  `topics/brake.md` section 10); some days of them would say more. Warden's snapshots tell since release 0.32.0, by a right click on a
-  braked lane in Lookout, or `drover.monitor.history(None, "causes", start=..., earlier=True)`. Seen so far: a session's own
-  script outside Warden with 8 processors for some 12 minutes, WSL (`vmmem`) with 1 to 3, and processes too short to be seen with 0.3 to 3.7.
+- **The load that is not the units'** was over half of the machine's in the week to 2026-12-29 (`topics/brake.md` section 8), and 42% in
+  the 28 hours after (section 11, the snapshots added up on 2026-12-31). No one program stands out. The largest part with no name is processes
+  too short to be seen, some 2 processors while the brake is on; whose they are is not known, and catching them would take something
+  not built. Warden's snapshots tell since release 0.32.0, by a right click on a braked lane in Lookout, or
+  `drover.monitor.history(None, "causes", start=..., earlier=True)`.
 - **Of the review of 0.29.0,** to be weighed as use shows them: DE-4, DE-5, DE-9, DE-10, DE-11, LX-5, LX-8 to
   LX-14, WK-4 and WK-5 (`topics/review-0.29.0.md`, "Findings, by cause", where each row says whether the session
   checked it); and SW-7 and SW-10, step 7 of the factoring plan (`topics/review-0.29.0/factoring.md` section 4), which waits

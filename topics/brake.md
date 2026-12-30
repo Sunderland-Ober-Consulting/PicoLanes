@@ -198,3 +198,28 @@ In processors, of the 14.6 busy:
   are is not known. It was much the same whichever job ran.
 - **Over the whole 3.8 h,** the brake on or off, the units' measured CPU time was 7.2 processors of 13.9: half,
   where section 8 has 45% for the week.
+
+## 11. The snapshots of the first 28 hours, added up (2026-12-31)
+
+At the owner's word ("Add them up"). 4,834 snapshots, 2026-12-29 20:10 to 12-31 00:33, section 10's evening
+among them; 19.2 h awake, the brake on for 7.4 h of it. Each is counted for the time the brake was on until the next, up to
+30 s. The scripts were the session's, not kept. In processors, of the 14.5 busy while the brake was on:
+
+| What | Processors | Share | Of it the evening of section 10 | After it |
+|---|---|---|---|---|
+| Jobs' processes, Drover's with them | 7.9 | 55% | 49% | 57% |
+| Other programs | 2.8 | 19% | 21% | 18% |
+| Unseen: began and ended between two readings, and interrupts | 2.2 | 15% | 17% | 14% |
+| WSL (`vmmem`) | 0.9 | 6% | 6% | 6% |
+| Too small to be in a snapshot by name | 0.5 | 3% | 3% | 3% |
+| Claude sessions' own commands, outside Warden | 0.2 | 1% | 3% | 0.5% |
+
+- **No one program stands out.** The largest on the average: `claude.exe` and the System process 0.5 each, SmartGit 0.3 (up to
+  7.7), `pythonw.exe`, which is Warden, 0.25, `WmiPrvSE.exe` and `dwm.exe` 0.2, Chrome 0.15. WSL was up to 11.9.
+- **Over all 19.2 h awake,** the brake on or off, the load was 10.5 processors and the units' measured CPU time 6.1: 58%,
+  where section 8 has 45% for the week before. With no lane in use the load was 1.2.
+- **Whose the unseen is, is still not known.** It was 1.4 to 3.2 in every hour, whichever job ran. The units' measured CPU
+  time, which counts processes that have ended, was 7.9 while the brake was on, as much as was seen of the jobs; but the seen has
+  Drover's own time in it and the measured has the units inside WSL, so how much of the unseen is units' is not settled by it.
+  It was 3.9 in the 547 snapshots that have `csrss.exe`, which takes part in each process start, and 2.0 in the rest: in keeping
+  with short processes, and no proof.
