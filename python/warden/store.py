@@ -23,6 +23,7 @@ import sqlite3
 import threading
 import time
 import traceback
+import zlib
 
 from lanebase import awake
 
@@ -38,6 +39,7 @@ WAITING = 100000  # the entries that may wait to be written: above them the olde
 RUNS = 20  # the passing wall times kept for each name
 LONG = 600.0  # seconds: a row longer than this is found by an index of its own
 MOST = 50000  # the rows one question may have for its answer
+PRESS = 200  # snapshots written as text by a release before that are compressed after a batch
 BUSY = 5.0  # seconds a write waits for another program that has the file
 CLOSING = 5.0  # seconds a Warden that stops waits for the last batch
 
@@ -73,7 +75,8 @@ SLEPT = "create table if not exists slept(warden integer, began real, ended real
 
 
 # What kept the machine busy while the brake was on (`causes.py`; owner, 2026-12-29), a snapshot as
-# JSON: a table that came later too.
+# JSON, compressed (`_pressed`; owner, 2026-12-30): a table that came later too. A release before
+# wrote the JSON as text, which the writer compresses some at a time after its start (`_press`).
 CAUSE = "create table if not exists cause(at real, warden integer, what text)"
 CAUSE_AT = "create index if not exists cause_at on cause(at)"
 
@@ -172,6 +175,7 @@ class Store:
         self.left_out = 0  # the entries left out for a fault, since this Warden started
         self._faults = {}  # what was being written -> the faults met in it
         self._beat = self._pruned = 0.0
+        self._press_from = 0  # the snapshots after this row may be text; None: none is
         self._stop = threading.Event()
         self._thread = None
 
@@ -303,6 +307,7 @@ class Store:
         self.numbered = max(self.numbered, numbered or 0)
         self._jobs, self._open, self._builds, self._names = {}, {}, {}, {}
         self._pruned = 0.0
+        self._press_from = 0
         self._noted = 0
 
     def _bad(self, e):
@@ -367,7 +372,7 @@ class Store:
                         self.later()
                 except Exception as e:
                     self._bad(e)
-            for step in ("batch", "prune"):
+            for step in ("batch", "prune", "press"):
                 if self._db is None:
                     break
                 # The prune is a step of its own, after the batch is written: a prune that
@@ -379,8 +384,12 @@ class Store:
                         if self.why is not None:
                             self.why = None
                             self.say("warden: the history %s is written again" % self.path)
-                    elif not last:
+                    elif last:
+                        pass
+                    elif step == "prune":
                         self._prune(self.clock())
+                    else:
+                        self._press()
                 except (sqlite3.Error, OSError) as e:
                     self._bad(e)
                     tried = time.monotonic()
@@ -389,8 +398,11 @@ class Store:
                         self.left_out += len(waits)
                         waits = []
                         self._fault("a batch", "could not be written and is left out")
-                    else:
+                    elif step == "prune":
                         self._fault("what is old", "could not be let go of")
+                    else:
+                        self._press_from = None  # they are read as they are
+                        self._fault("the older snapshots", "could not be compressed")
             if last:
                 if self._db is not None:
                     self._db.close()
@@ -486,6 +498,33 @@ class Store:
             self._names = {}  # a name that went is given a row again if it runs
         self._pruned = now
 
+    def _press(self):
+        """Compress the snapshots that a release before wrote as text, PRESS at a time so that no
+        batch waits long, until there is none. They are put in anew at the table's end: made
+        shorter in their place they would leave gaps that no later row could use."""
+        if self._press_from is None:
+            return
+        db = self._db
+        rows = db.execute(
+            "select rowid, at, warden, what from cause where rowid > ? and typeof(what) = 'text' "
+            "order by rowid limit ?",
+            (self._press_from, PRESS),
+        ).fetchall()
+        if rows:
+            db.execute("begin immediate")
+            try:
+                db.executemany("delete from cause where rowid = ?", [r[:1] for r in rows])
+                db.executemany(
+                    "insert into cause values(?, ?, ?)",
+                    [(at, warden, _pressed(what)) for _, at, warden, what in rows],
+                )
+                db.execute("commit")
+            except BaseException:
+                if db.in_transaction:
+                    db.execute("rollback")
+                raise
+        self._press_from = rows[-1][0] if len(rows) == PRESS else None
+
     def _on_job(self, ident, key, name, label, at, started):
         self._keys[ident] = (ident, key, name, label, at, started)
         self._jobs[ident] = self._db.execute(
@@ -512,7 +551,7 @@ class Store:
     def _on_cause(self, what):
         self._db.execute(
             "insert into cause values(?, ?, ?)",
-            (what["at"], self.warden, json.dumps(what, separators=(",", ":"))),
+            (what["at"], self.warden, _pressed(json.dumps(what, separators=(",", ":")))),
         )
 
     def _name(self, ident, unit):
@@ -614,6 +653,16 @@ def _text(v):
     return v if v is None or isinstance(v, str) else str(v)
 
 
+def _pressed(text):
+    """A snapshot's JSON as the file keeps it: about a quarter of its size."""
+    return zlib.compress(text.encode("utf-8"))
+
+
+def _unpressed(what):
+    """A snapshot from the file, which may still be a release before's, as text."""
+    return json.loads(zlib.decompress(what) if isinstance(what, bytes) else what)
+
+
 def _params(text):
     return tuple((str(k), str(v)) for k, v in json.loads(text))
 
@@ -711,7 +760,7 @@ def causes(path, start, end, warden, since, most, days=None, now=None):
             "and (warden != ? or at < ?) order by at desc limit ?",
             (start, end, warden, since, most),
         ):
-            got = json.loads(what)
+            got = _unpressed(what)
             if n != warden:
                 got["warden"] = n
             out.append(got)

@@ -11,7 +11,7 @@ owner's decisions in `topics/owner-decisions.md`.
   which release of Warden each feature needs. `git log spec-0.34.1..` lists what is committed since:
   the tests' own tools, and what "In hand" names first.
 - **Pushed by the owner,** as read with `git ls-remote` on 2026-12-30 late in the evening: every tag up to `spec-0.34.1`,
-  and `main` at `5a45504`.
+  and `main` at `1420a6c`.
   `git log origin/main..` lists what is not pushed.
 - **The machine's Warden runs 0.34.1** (process 64652, since 2026-12-30 21:38, by `--replace` at the owner's word, under four jobs,
   in 4.6 s). Installed beside it are 0.33.1 and 0.34.0, the last three kept (`bin\warden.cmd
@@ -22,7 +22,8 @@ owner's decisions in `topics/owner-decisions.md`.
   and the new one's first line. If the next is slow too, look.
 - **Where the projects' pins stand,** read in their last commits in the night of 2026-12-29: `spec-0.32.0` in PELoader,
   stride, tbIDEAutomation, tbLauncher, twinBASIC-documentation and z80js; `spec-0.29.2` in VideoCreator and
-  tbSkiaSVGInterop. Each has GitHub's URL for its submodule, so it gets a tag only once the owner has
+  tbSkiaSVGInterop. In the evening of 2026-12-30 the checkouts of PELoader and stride had `spec-0.34.1`, tbLauncher's
+  `spec-0.33.1` and z80js's `spec-0.33.0`; the owner has asked z80js's session to move. Each has GitHub's URL for its submodule, so it gets a tag only once the owner has
   pushed it. Moving a pin is each project's, at the owner's word there.
 - **What the projects were told:** 0.34.1, on 2026-12-30, before its tag was pushed: stride-10, PELoader-10, tbLauncher-10,
   tbIDEAutomation-10 and z80js-11. The owner has them not told
@@ -47,7 +48,7 @@ owner's decisions in `topics/owner-decisions.md`.
    commit: commit it (below, "In hand").
 2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. What could come is
    under "In hand" and "Open"; none is chosen. Small ones that need no lanes to speak of: the session's choices the owner has not read, and
-   of the review of 0.33.0 what is for the owner to decide (LK-5, WK-8, WK-9) and the rows "later". Held by the owner: a Linux Drover inside
+   of the review of 0.33.0 what is for the owner to decide (WK-8, then LK-5) and the rows "later". Held by the owner: a Linux Drover inside
    WSL as a client of the Windows Warden ("Not now", 2026-12-29). Each mend has a test that fails on
    the code before, run on a copy (`topics/testing.md`). Work is started only at the owner's word.
 3. For work on Lookout, Warden's messages or the history, read `topics/lookout.md` (sections 3, 9
@@ -60,6 +61,12 @@ owner's decisions in `topics/owner-decisions.md`.
   and in Drover (`process.take_stdin`). The next release's row in `spec/CHANGES.md` is to name both. The swap was tested by 52
   tests on Windows, and not run on Linux. Neither calls for a release of its own. How a pipe can be waited for on Windows, and why Drover
   goes on as it does, is in `topics/owner-decisions.md` ("A Drover's standard input ends in that Drover").
+- **Committed since 0.34.1 too, and Warden's: the brake's snapshots are compressed on disk** (the owner, 2026-12-30, "Build it";
+  `topics/history-store.md` section 8, item 11). It reaches the machine with the next release and its swap. No release before
+  can read them, which is no matter since Wardens only move forward, so `--uninstall` is no clean way back once it has
+  run: **copy `history.db` aside before that swap** (SQLite's backup; 1.2 s for 185 MB). Tested by the parts `Stored`, style, docs and waits.
+- **`status` gives no CPU time for a unit that runs** (seen 2026-12-30): Warden adds a unit's as it ends, so a job of one long
+  unit shows none and looks idle. Offered to the owner as a small mend, not chosen yet.
 - **Jobs are run sparingly for now** (the owner, 2026-12-30: "run job parts selectively, only to test/try what we directly work on. For
   now."): no whole run of the tests without the owner's word while this stands.
 - **The shared services keep no checkout, once each project's job files say so** (stride's request; the owner, 2026-12-30, "Do it now"):
@@ -78,7 +85,8 @@ owner's decisions in `topics/owner-decisions.md`.
   with that in mind: it goes through `suite.py` as mended.
 - **Warden looks for the install manager's launchers in every Drover's place** (the owner, 2026-12-30, "Build it"; `topics/llvm-cache.md`
   section 8h), since release 0.34.1. An idle Drover used 0.15 of a processor and uses none now. It needs
-  both: a Warden of the release, which the machine's is, and each project's pin moved to it, which none is.
+  both: a Warden of the release, which the machine's is, and each project's pin moved to it. Measured on 2026-12-30 over 15 s:
+  z80js's six Drovers of 0.33.0 used 0.21 to 0.23 of a processor each, PELoader's of 0.34.1 0.008.
   To look at then: how often a real job has a launcher of its own, which is what the saving hangs on.
 - **The session's choices not yet read by the owner:** those of DV-1, DV-5 and DV-6 (`topics/owner-decisions.md`, "Of the review
   of 0.33.0"), those of the looking for launchers (there, "No process escapes a job"), and that `llvm-cache`'s declaration was changed as tbbroker's was;

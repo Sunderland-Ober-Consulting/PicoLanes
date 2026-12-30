@@ -218,6 +218,12 @@ in `spec/monitor.md` section 8d. The tests are `Stored` in `test_warden.py`, and
     before as `backstop` was, and is read by time (`level_at`). `brake.md` section 5.
 11. **What kept the machine busy while the brake was on** (the owner, 2026-12-29) is in a table
     of its own, `cause`: a snapshot as JSON, with its time and its Warden. `brake.md` section 9.
+    **The JSON is compressed** (the owner, 2026-12-30): `zlib`, a row by itself, to 26% of its size, so an SQLite
+    tool shows bytes, and `json.loads(zlib.decompress(what))` reads them. As text the snapshots grew by some 8 MB
+    a day, against 5 for the grants. Rows that a release before wrote as text are read as they are and
+    put in anew, compressed, 200 a second after Warden's start (`store._press`): on a copy of the machine's
+    file, 4,649 of them came out the same, 9.65 MB as 2.52, in steps of 53 ms at the most. The file does not shrink by
+    it; its freed pages, 11.9 MB, are used again.
 
 ## 9. How long work waited
 

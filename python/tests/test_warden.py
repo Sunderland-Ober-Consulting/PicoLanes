@@ -20,6 +20,7 @@ import threading
 import time
 import unittest
 import uuid
+import zlib
 from unittest import mock
 
 # Warden runs only on Windows (the owner, 2026-12-26): off it this module is one skip, before it
@@ -6049,6 +6050,63 @@ class Stored(WardenCase):
         self.assertEqual([(c["at"], c.get("warden")) for c in got["causes"]], both)
         self.assertLessEqual(got["since"], t0)
         self.assertEqual(self.ask("causes", start=t0 - 9, end=t0 - 5, earlier=True)["causes"], [])
+
+    def test_the_snapshots_on_disk_are_compressed(self):
+        # The owner, 2026-12-30: as text they grew by some 8 MB a day.
+        s = self.store()
+        what = {"at": time.time(), "processes": [{"name": "\u00e9.exe", "busy": 0.5}] * 24}
+        s.cause(what)
+        s.close()
+        ((kept,),) = self.rows("select what from cause")
+        self.assertIsInstance(kept, bytes)
+        self.assertEqual(json.loads(zlib.decompress(kept)), what)
+        self.assertLess(len(kept), len(json.dumps(what)) / 3)
+
+    def test_the_snapshots_of_a_release_before_are_compressed_and_read_meanwhile(self):
+        import sqlite3
+
+        self.store().close()
+        t0 = time.time() - 60
+        old = [{"at": t0 + k, "processes": [{"name": "\u00e9%d.exe" % k}]} for k in range(7)]
+        db = sqlite3.connect(self.file)
+        db.executemany(
+            "insert into cause values(?, 1, ?)",
+            [(w["at"], json.dumps(w, separators=(",", ":"))) for w in old],
+        )
+        db.commit()
+        db.close()
+
+        def read():
+            got, _ = self.storing.causes(self.file, t0 - 1, t0 + 60, 99, t0 + 60, 100)
+            return got
+
+        def texts():
+            return self.rows("select count(*) from cause where typeof(what) = 'text'")[0][0]
+
+        whole = [dict(w, warden=1) for w in old]
+        self.assertEqual(read(), whole)
+        s = self.storing.Store(self.file, "9.9.9", self.log.append)
+        s._ready()
+        self.addCleanup(lambda: s._db.close())
+        with mock.patch.object(self.storing, "PRESS", 3):
+            for left in (4, 1, 0, 0):  # some at a time, each read whole
+                s._press()
+                self.assertEqual((texts(), read()), (left, whole))
+        self.assertIsNone(s._press_from)  # and looked for no more
+
+    def test_the_writer_compresses_the_snapshots_of_a_release_before(self):
+        import sqlite3
+
+        self.store().close()
+        db = sqlite3.connect(self.file)
+        db.execute("insert into cause values(?, 1, ?)", (time.time(), '{"at":1.0}'))
+        db.commit()
+        db.close()
+        s = self.store()
+        kind = "select typeof(what) from cause"
+        self.assertTrue(self.until(lambda: self.rows(kind) == [("blob",)]), self.log)
+        s.close()
+        self.assertIsNone(s.why)
 
     def test_an_earlier_wardens_jobs_have_their_rows_from_the_file(self):
         # A view that looks back names the jobs of the time on screen, and an earlier Warden's

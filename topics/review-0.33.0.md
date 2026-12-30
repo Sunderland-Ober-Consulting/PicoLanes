@@ -88,3 +88,5 @@ Then the tests' own tools (the owner, the same day: "Mend the test tools"), in n
   own processors and the meter by the machine's, so outside work alone can hold back every start. This machine has no such mask.
 - **WK-9:** the snapshots may outgrow the rest of the history. Measured by the session: 3.1 MB in the first 3.9 h, 2.5 h of them
   with the brake on; at the 25 h a week of `brake.md` section 8 that is about 130 MB in 30 days. The whole file has 161 MB now.
+  **Decided and mended** (the owner, 2026-12-30, "Build it"): over 27 h it was 8 MB a day, 250 MB in 30 days; they are
+  compressed to a quarter and stay for the 30 days (`history-store.md` section 8, item 11; three tests in `test_warden.Stored`).
