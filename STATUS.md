@@ -24,7 +24,7 @@ owner's decisions in `topics/owner-decisions.md`.
   tbSkiaSVGInterop. Each has GitHub's URL for its submodule, so it gets a tag only once the owner has
   pushed it. Moving a pin is each project's, at the owner's word there.
 - **What the projects were told:** 0.34.1, on 2026-12-30, with its tag not pushed yet: stride-10, PELoader-10, tbLauncher-10,
-  tbIDEAutomation-10 and z80js-11. Whether z80js-10, which has most of the jobs, is to be told too is asked of the owner. 0.34.0, and then the push of its tag, on 2026-12-30: stride-10, whose request the lock file
+  tbIDEAutomation-10 and z80js-11. z80js-10 is not told (the owner, 2026-12-30, "No, leave it"). 0.34.0, and then the push of its tag, on 2026-12-30: stride-10, whose request the lock file
   was, at length, and PELoader-10, tbLauncher-10, tbIDEAutomation-10 and z80js-11. tbdocs had no session open: it knows of 0.33.1, and not
   of that one's push, nor of 0.34.0 or 0.34.1. Before that, 0.33.0 and its push, on 2026-12-29, the default limit of 2 hours first:
   stride-10, tbLauncher-10, PELoader-10, tbIDEAutomation-10, z80js-11 and tbdocs-11. Of the sessions z80js and
