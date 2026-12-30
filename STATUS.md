@@ -9,8 +9,8 @@ owner's decisions in `topics/owner-decisions.md`.
 
 - **The spec is at version 0.34; the newest release is `spec-0.34.2`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.34.2..` lists what is committed since.
-- **Pushed by the owner,** as read with `git ls-remote` on 2026-12-31 at 00:24: every tag up to `spec-0.34.1`, not yet `spec-0.34.2`,
-  and `main` at `6e82cf0`, the commit of 0.34.2.
+- **Pushed by the owner,** as read with `git ls-remote` on 2026-12-31 after the push of 0.34.2: every tag up to `spec-0.34.2`,
+  and `main` at `4beca57`.
   `git log origin/main..` lists what is not pushed.
 - **The machine's Warden runs 0.34.1** (process 64652, since 2026-12-30 21:38, by `--replace` at the owner's word, under four jobs,
   in 4.6 s). **0.34.2 is installed since 2026-12-31 00:23,** and the first run that finds
