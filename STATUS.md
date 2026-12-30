@@ -12,22 +12,20 @@ owner's decisions in `topics/owner-decisions.md`.
 - **Pushed by the owner,** as read with `git ls-remote` on 2026-12-31 after the push of 0.34.2: every tag up to `spec-0.34.2`,
   and `main` at `4beca57`.
   `git log origin/main..` lists what is not pushed.
-- **The machine's Warden runs 0.34.1** (process 64652, since 2026-12-30 21:38, by `--replace` at the owner's word, under four jobs,
-  in 4.6 s). **0.34.2 is installed since 2026-12-31 00:23,** and the first run that finds
-  Warden idle starts it. Installed beside it are 0.34.0 and 0.34.1, the last three kept (`bin\warden.cmd
+- **The machine's Warden runs 0.34.2** (process 44044, since 2026-12-31 00:27, by `--replace` at the owner's word, under five jobs,
+  in 1.7 s). Installed beside it are 0.34.0 and 0.34.1, the last three kept (`bin\warden.cmd
   --installed`; `topics/installed-warden.md`). The history as it was before is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
   deleted at the owner's word, once 0.34.2 has run for some days. It has the defaults for what its settings do not name: the brake (14, 13
   and 2 s) and `wall`, 2 hours. A swap under running jobs is `bin\warden.cmd --replace`, each use the
-  owner's word (`topics/replace-under-jobs.md`): done fifteen times to 2026-12-30, with up to twelve
-  jobs, in 1.2 to 3.1 s but for the last. Why that one was slower was not looked into: some 3 s passed between the old one's leaving
-  and the new one's first line. If the next is slow too, look.
+  owner's word (`topics/replace-under-jobs.md`): done sixteen times to 2026-12-31, with up to twelve
+  jobs, in 1.2 to 3.1 s but for the one to 0.34.1, which took 4.6 s; why was not looked into, and the next was quick again.
 - **Where the projects' pins stand,** read in their last commits in the night of 2026-12-29: `spec-0.32.0` in PELoader,
   stride, tbIDEAutomation, tbLauncher, twinBASIC-documentation and z80js; `spec-0.29.2` in VideoCreator and
   tbSkiaSVGInterop. On 2026-12-31 at 00:24 the checkouts of PELoader, stride, z80js and tbIDEAutomation had `spec-0.34.1`,
   and tbLauncher's `spec-0.33.1`. Each has GitHub's URL for its submodule, so it gets a tag only once the owner has
   pushed it. Moving a pin is each project's, at the owner's word there.
 - **What the projects were told:** 0.34.2, on 2026-12-31, before its tag was pushed: stride-10, PELoader-10, tbLauncher-10,
-  tbIDEAutomation-10 and z80js-11; they do not know from here that the tag is on GitHub since. After the push, with that said: z80js-10 and the
+  tbIDEAutomation-10 and z80js-11, and after the push that it is on GitHub ("Tell them"). After it too, both at once: z80js-10 and the
   project no file here names, both told of every release from now on (the owner, 2026-12-31). 0.34.1, on 2026-12-30, before its tag was pushed: stride-10, PELoader-10, tbLauncher-10,
   tbIDEAutomation-10 and z80js-11. The owner has them not told
   that the tag is on GitHub now, and z80js-10 not told of the release (2026-12-30, "No, leave it" to each). 0.34.0, and then the push of its tag, on 2026-12-30: stride-10, whose request the lock file
@@ -64,8 +62,7 @@ owner's decisions in `topics/owner-decisions.md`.
   and in Drover (`process.take_stdin`). How a pipe can be waited for on Windows, and why Drover
   goes on as it does, is in `topics/owner-decisions.md` ("A Drover's standard input ends in that Drover").
 - **In 0.34.2 too, and Warden's: the brake's snapshots are compressed on disk** (the owner, 2026-12-30, "Build it";
-  `topics/history-store.md` section 8, item 11). It reaches the machine with the first Warden of 0.34.2, which a run that finds the older one idle starts by itself once
-  0.34.2 is installed. No release before
+  `topics/history-store.md` section 8, item 11). The machine has it since 2026-12-31 00:27. No release before
   can read them, which is no matter since Wardens only move forward, so `--uninstall` is no clean way back once it has
   run: `history.db` was copied aside before it was installed ("Where things stand").
 - **In 0.34.2, in both: a job's CPU time counts the units that run** (the owner, 2026-12-30, "Let's do the status
