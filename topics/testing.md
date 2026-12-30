@@ -190,6 +190,7 @@ PicoLanes is in [bootstrap.md](bootstrap.md).
   holds its lock, which the interpreter's end may wait for: Drover reads a copy of the
   descriptor with `os.read`.
 - `python -m drover run` reads its own standard input for `stop`: whatever starts it with a
-  pipe there should write nothing else it means as a stop.
+  pipe there should write nothing else it means as a stop, and give that pipe to nothing else: a Python
+  or a `git` started on it stands still until that Drover ends (`spec/job-file.md` section 10).
 - A session's environment sets `NoDefaultCurrentDirectoryInExePath`, with which `cmd` does
   not look for a program in the current folder: a job file says `.\\build.cmd`.

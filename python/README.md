@@ -114,7 +114,8 @@ python -m drover try --job all.job.json --process petest --order shuffle
 - **A stop on request:** a line `stop` on Drover's own standard input stops the job: nothing more
   is started, and what runs is let finish; a second `stop` ends it at once. Exit code 5
   (spec/job-file.md section 10). Typed in the console Drover runs in, or written by the program
-  that started it. **From any terminal** (version 0.20): `python -m drover stop J-215`, or the
+  that started it, and by nothing else: it is given to no other program, and nothing that Drover starts gets it
+  (`process.take_stdin`). **From any terminal** (version 0.20): `python -m drover stop J-215`, or the
   job's name if one job has it, has Warden pass the stop to that job's Drover; a second, or
   `--now`, ends the job at once.
 - **`--echo`** says every line of the processes' output as it comes, tagged `[unit]`;

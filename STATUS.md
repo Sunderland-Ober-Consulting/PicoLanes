@@ -10,7 +10,8 @@ owner's decisions in `topics/owner-decisions.md`.
 - **The spec is at version 0.34; the newest release is `spec-0.34.1`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.34.1..` lists what is committed since:
   the tests' own tools, and what "In hand" names first.
-- **Pushed by the owner,** as read with `git ls-remote` on 2026-12-30 late in the evening: every tag up to `spec-0.34.1`, and `main` at `080f180`; this checkout's record has it at `36fb749` since.
+- **Pushed by the owner,** as read with `git ls-remote` on 2026-12-30 late in the evening: every tag up to `spec-0.34.1`,
+  and `main` at `5a45504`.
   `git log origin/main..` lists what is not pushed.
 - **The machine's Warden runs 0.34.1** (process 64652, since 2026-12-30 21:38, by `--replace` at the owner's word, under four jobs,
   in 4.6 s). Installed beside it are 0.33.1 and 0.34.0, the last three kept (`bin\warden.cmd
@@ -24,7 +25,8 @@ owner's decisions in `topics/owner-decisions.md`.
   tbSkiaSVGInterop. Each has GitHub's URL for its submodule, so it gets a tag only once the owner has
   pushed it. Moving a pin is each project's, at the owner's word there.
 - **What the projects were told:** 0.34.1, on 2026-12-30, before its tag was pushed: stride-10, PELoader-10, tbLauncher-10,
-  tbIDEAutomation-10 and z80js-11. That the tag is on GitHub now they are not told (the owner, 2026-12-30, "No, leave it"). z80js-10 is not told (the owner, 2026-12-30, "No, leave it"). 0.34.0, and then the push of its tag, on 2026-12-30: stride-10, whose request the lock file
+  tbIDEAutomation-10 and z80js-11. The owner has them not told
+  that the tag is on GitHub now, and z80js-10 not told of the release (2026-12-30, "No, leave it" to each). 0.34.0, and then the push of its tag, on 2026-12-30: stride-10, whose request the lock file
   was, at length, and PELoader-10, tbLauncher-10, tbIDEAutomation-10 and z80js-11. tbdocs had no session open: it knows of 0.33.1, and not
   of that one's push, nor of 0.34.0 or 0.34.1. Before that, 0.33.0 and its push, on 2026-12-29, the default limit of 2 hours first:
   stride-10, tbLauncher-10, PELoader-10, tbIDEAutomation-10, z80js-11 and tbdocs-11. Of the sessions z80js and
@@ -44,7 +46,8 @@ owner's decisions in `topics/owner-decisions.md`.
    `python/tests/runs.csv` changed and not committed holds the lines of runs since the last
    commit: commit it (below, "In hand").
 2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. What could come is
-   under "In hand" and "Open"; none is chosen. Held by the owner: a Linux Drover inside
+   under "In hand" and "Open"; none is chosen. Small ones that need no lanes to speak of: the session's choices the owner has not read, and
+   of the review of 0.33.0 what is for the owner to decide (LK-5, WK-8, WK-9) and the rows "later". Held by the owner: a Linux Drover inside
    WSL as a client of the Windows Warden ("Not now", 2026-12-29). Each mend has a test that fails on
    the code before, run on a copy (`topics/testing.md`). Work is started only at the owner's word.
 3. For work on Lookout, Warden's messages or the history, read `topics/lookout.md` (sections 3, 9
@@ -54,7 +57,9 @@ owner's decisions in `topics/owner-decisions.md`.
 ## In hand
 
 - **Committed since 0.34.1, in no release yet:** a Drover's standard input ends in that Drover, in the spec (job-file.md section 10)
-  and in Drover (`process.take_stdin`). The next release's row in `spec/CHANGES.md` is to name both. The swap has not been run on Linux.
+  and in Drover (`process.take_stdin`). The next release's row in `spec/CHANGES.md` is to name both. The swap was tested by 52
+  tests on Windows, and not run on Linux. Neither calls for a release of its own. How a pipe can be waited for on Windows, and why Drover
+  goes on as it does, is in `topics/owner-decisions.md` ("A Drover's standard input ends in that Drover").
 - **Jobs are run sparingly for now** (the owner, 2026-12-30: "run job parts selectively, only to test/try what we directly work on. For
   now."): no whole run of the tests without the owner's word while this stands.
 - **The shared services keep no checkout, once each project's job files say so** (stride's request; the owner, 2026-12-30, "Do it now"):
@@ -76,9 +81,8 @@ owner's decisions in `topics/owner-decisions.md`.
   both: a Warden of the release, which the machine's is, and each project's pin moved to it, which none is.
   To look at then: how often a real job has a launcher of its own, which is what the saving hangs on.
 - **The session's choices not yet read by the owner:** those of DV-1, DV-5 and DV-6 (`topics/owner-decisions.md`, "Of the review
-  of 0.33.0"), those of the looking for launchers (there, "No process escapes a job"), and that `llvm-cache`'s declaration was changed as tbbroker's was.
-- **The session's choices of release 0.33.0 are read and settled** (the owner, 2026-12-30; `topics/owner-decisions.md`): two stand, three
-  are changed, in release 0.34.0.
+  of 0.33.0"), those of the looking for launchers (there, "No process escapes a job"), and that `llvm-cache`'s declaration was changed as tbbroker's was;
+  and the wording of the rule on Drover's standard input (`spec/job-file.md` section 10), of which the owner gave the first sentence.
 - **To look at after the owner's next logoff or shutdown:** `warden.log` is to have `process N ends: Windows logs the user
   off`, or `shuts down or starts again`. It is tested by Windows' message sent to Warden's window, and a real one
   was not tried. Without the line, the next Warden's first lines say that the one before `ended without a word`.
@@ -126,7 +130,7 @@ owner's decisions in `topics/owner-decisions.md`.
 - **The projects' Linux runs inside WSL go alone, outside Warden** (seen 2026-12-28: z80js's vitest and pe-ci's
   `batch/linux.job.json`), and the machine's Warden sees them only as load. A Linux Drover there as a client of the Windows
   Warden is held by the owner. Telling those sessions of their load was offered, and the owner chose tests that are robust to load instead.
-- **The WSL clone** (`/root/lanes-trial`) is at the commit the last release check checked, `03a0c8a`. The check resets
+- **The WSL clone** (`/root/lanes-trial`) is at the commit the last release check checked, `15c7c93` by the check's record. The check resets
   it; reset it by hand before a Linux run of one's own.
 - **Not tried on real work:** the LLVM cache service at two threads and two lanes (`lease-v6-t2-1` and `-2`, since 0.25.1);
   the install manager's `python` alias kept in a project's real job (since 0.24.4, `topics/llvm-cache.md` section 8h).
