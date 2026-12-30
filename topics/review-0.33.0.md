@@ -11,7 +11,7 @@ have a WK-1 of their own.
 command. One finding is `major` by the reviewer, WK-1, and it touches a line of the log, not a job. The split of
 `run.py` lost no behaviour that the reviewer found.
 
-**Left:** the rows "later", and what is for the owner to decide, below.
+**Left:** the rows "later", but for LK-5.
 
 The grouping and the order are the session's proposal. **Mended** (the owner, 2026-12-30: "Fix Lookout first"),
 each with a test that fails on the code before, but LK-3, which is in `window.c` and has none:
@@ -81,9 +81,12 @@ Then the tests' own tools (the owner, the same day: "Mend the test tools"), in n
 - **DV-7:** a chosen test that left no note fails the run
   (`test_suite.Verdict.test_a_chosen_test_that_left_no_note_is_missed`).
 
-**For the owner to decide:**
+**For the owner to decide** (each is decided since):
 
 - **LK-5** stretches a sample over a little more than the 10 s that `spec/monitor.md` 8a names.
+  **Decided and mended** (the owner, 2026-12-30, "Join small gaps"): a sample runs on from the one before if that ended
+  up to 1 s earlier, in Lookout and in Warden's `lanes` answer. Of 45,148 samples 99% came later than 10 s, 3.3% by more
+  than 0.25 s and 0.25% by more than 1 s.
 - **WK-8** argues against a choice under "Usable everywhere" (2026-12-26): with Warden under a mask, the brake's default goes by its
   own processors and the meter by the machine's, so outside work alone can hold back every start. This machine has no such mask.
   **Decided and mended** (the owner, 2026-12-30, "Raise the marks"): the default's marks are higher by the processors outside

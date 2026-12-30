@@ -20,6 +20,7 @@ STEPS = 2000  # the steps a `lanes` answer has at most
 STEP = 0.1  # the shortest step, in seconds
 CAUSES = 200  # the snapshots one answer has at most, the last of its stretch
 SAMPLE = 10.0  # seconds over which the machine's busy processors are averaged and kept
+JOIN = 1.0  # how much longer than that a sample may be, if the one before it ended then
 
 
 def clock():
@@ -256,13 +257,14 @@ def _held(levels, now):
 
 def _busy(levels):
     """The machine's load, as pieces: each sample over the seconds before it, back to the one
-    before if that is nearer than `SAMPLE`."""
+    before if that is nearer than `SAMPLE`, or up to `JOIN` further (owner, 2026-12-30)."""
     last = None
     for v in levels:
         busy = _at(v, 4)
         if busy is None:
             continue
-        yield max(v[0] - SAMPLE, last if last is not None else v[0] - SAMPLE), v[0], busy
+        since = v[0] - SAMPLE
+        yield last if last is not None and last >= since - JOIN else since, v[0], busy
         last = v[0]
 
 

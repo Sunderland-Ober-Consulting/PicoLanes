@@ -188,15 +188,23 @@ static void series_trim(series *s, double before)
 }
 
 /* A sample of the machine's busy processors, over the PAST_SAMPLE seconds before `when`; back to
-   the last one's end if that is nearer. */
+   the last one's end if that is nearer, or up to PAST_JOIN further: Warden looks every quarter of
+   a second, and averages from the one before. An answer about the past puts one before those
+   that are here: the next then begins where this one ends, by the same rule. */
 static void put_sample(series *s, double when, double busy)
 {
     double from = when - PAST_SAMPLE;
-    const budget_level *last = s->levels ? &s->level[s->levels - 1] : NULL;
-    if (last && last->lanes < 0 && last->when >= from && last->when < when)
-        from = last->when;
+    int at = s->levels;
+    while (at > 0 && s->level[at - 1].when >= when)
+        at--;
+    if (at > 0 && s->level[at - 1].lanes < 0 && s->level[at - 1].when >= from - PAST_JOIN)
+        from = s->level[at - 1].when;
+    bool joined = at < s->levels && s->level[at].lanes >= 0 && s->level[at].when <= when + PAST_JOIN;
+    if (joined)
+        s->level[at].when = when;
     series_put(s, from, busy);
-    series_put(s, when, -1);
+    if (!joined)
+        series_put(s, when, -1);
 }
 
 /* The lanes the brake holds back, as Warden's `brake` says: none while it is off, and nothing

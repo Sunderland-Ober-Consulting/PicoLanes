@@ -851,6 +851,23 @@ static void test_the_brake_in_the_larger_views(void)
     json_free(h);
     CHECK(near_to(past_series_mean(&s.past.held_back, 950, 960), 2) && near_to(past_series_mean(&s.past.held_back, 900, 950), 0));
     CHECK(near_to(past_series_mean(&s.past.busy, 920, 930), 14.5) && past_series_mean(&s.past.busy, 931, 940) < 0);
+    /* Warden's samples are up to some 0.25 s more than 10 apart: one runs on from the one before
+       (the review of 0.33.0, LK-5; the owner, 2026-12-30, "Join small gaps"), but not over a second. */
+    h = parse("{\"since\": 100, \"from\": 900, \"to\": 960, \"levels\": [[900, 4]], \"brakes\": [],"
+              " \"busy\": [[930, 14.5], [940.2, 13], [951.4, 12]], \"units\": []}");
+    past_answer(&s.past, h);
+    json_free(h);
+    CHECK(near_to(past_series_mean(&s.past.busy, 929, 930), 14.5) && near_to(past_series_mean(&s.past.busy, 930.05, 930.15), 13));
+    CHECK(past_series_mean(&s.past.busy, 940.3, 941.3) < 0 && near_to(past_series_mean(&s.past.busy, 941.5, 951), 12));
+    /* Nor is there a gap before a sample that was here first: the one at 1000, from 990 on. */
+    for (int i = 0; i < 2; i++) {
+        h = parse(i ? "{\"from\": 965, \"to\": 990, \"levels\": [[965, 4]], \"busy\": [[989.8, 13]], \"units\": []}"
+                    : "{\"from\": 965, \"to\": 990, \"levels\": [[965, 4]], \"busy\": [[990, 13]], \"units\": []}");
+        past_answer(&s.past, h);
+        json_free(h);
+        CHECK(near_to(past_series_mean(&s.past.busy, 981, 989.8), 13) && near_to(past_series_mean(&s.past.busy, 990, 1000), 15));
+    }
+    CHECK(near_to(past_series_mean(&s.past.busy, 989.85, 989.95), 15) && near_to(past_series_mean(&s.past.busy, 1000, 1010), 12));
 
     /* And in a day's answer, a step at a time. */
     day d = { 0 };

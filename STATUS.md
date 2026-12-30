@@ -48,7 +48,7 @@ owner's decisions in `topics/owner-decisions.md`.
    commit: commit it (below, "In hand").
 2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. What could come is
    under "In hand" and "Open"; none is chosen. Small ones that need no lanes to speak of: the session's choices the owner has not read, and
-   of the review of 0.33.0 what is for the owner to decide (LK-5) and the rows "later". Held by the owner: a Linux Drover inside
+   the rows "later" of the review of 0.33.0. Held by the owner: a Linux Drover inside
    WSL as a client of the Windows Warden ("Not now", 2026-12-29). Each mend has a test that fails on
    the code before, run on a copy (`topics/testing.md`). Work is started only at the owner's word.
 3. For work on Lookout, Warden's messages or the history, read `topics/lookout.md` (sections 3, 9
@@ -80,7 +80,8 @@ owner's decisions in `topics/owner-decisions.md`.
 - **The review of what changed, after 0.33.0** (2026-12-30, `topics/review-0.33.0.md`): 23 findings, none critical.
   Mended: LK-1 to LK-3, and WK-1 to WK-3, in release 0.33.1. WK-4 and WK-5 in 0.34.0. DV-1, DV-5 and DV-6 in
   0.34.1 (Drover's; the owner, 2026-12-30, "Fix those"). DV-2 to DV-4 and DV-7, the tests' own tools, after it ("Mend the test
-  tools"). Left are its rows "later" and what is for the owner to decide.
+  tools"). WK-8, WK-9 and LK-5 after that, at the
+  owner's word, in no release yet. Left are its rows "later".
 - **No whole run has been done since the test tools were mended** (2026-12-30: "Run tests selectively", the machine's queue being
   long): `test_suite`, `test_impact`, `test_style`, `test_docs` and `test_release` pass. The next whole run is to be read
   with that in mind: it goes through `suite.py` as mended.

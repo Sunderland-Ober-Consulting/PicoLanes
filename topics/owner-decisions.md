@@ -578,6 +578,9 @@ accident, add one line "replaces the choice of DATE to ...".
   processor, and those with a session** (the same day). **Drover says which session started it** (the same day,
   "Build it"), since a shell that has exited cuts a job from its session. Chosen over
   the session's proposal of a sampler beside Warden, run for a day or two.
+- **The load's line has no gap between samples up to 11 s apart** (2026-12-30, "Join small gaps"; the review of 0.33.0, LK-5).
+  Chosen over Warden saying when each sample began, and over leaving it. The session's own: Warden's `lanes` answer goes by the
+  same rule, so that the spec says one thing.
 - **A job's CPU time counts the units that run** (2026-12-30, "Let's do the status fix"): nine jobs of one long unit each showed
   none, and looked idle. The session's choices: it goes with Drover's ping, each 5 s; it is the job's figure, and no unit's by
   itself; and a unit inside WSL is left out until it ends.

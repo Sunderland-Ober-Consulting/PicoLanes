@@ -9,6 +9,7 @@
 
 #define PAST_KEPT 7200.0        /* seconds: what Warden keeps, and so the furthest back there is */
 #define PAST_SAMPLE 10.0        /* seconds over which Warden averages the machine's load */
+#define PAST_JOIN 1.0           /* and how much longer one may be, if the one before ended then */
 
 typedef enum { HELD_UNIT, HELD_TOKEN, HELD_BLOCK, HELD_SERVICE } held_kind;
 

@@ -7000,6 +7000,17 @@ class FirstPart(unittest.TestCase):
         old = history.lanes([], [(0.0, 4)], 0.0, 20.0, 10.0, 20.0)
         self.assertEqual((old["held"], old["busy"]), ([None, None], [None, None]))
 
+    def test_a_sample_of_the_load_runs_on_from_the_one_before(self):
+        # Samples are up to some 0.25 s more than 10 apart (the review of 0.33.0, LK-5; the owner,
+        # 2026-12-30, "Join small gaps"). A gap of more than a second stays one.
+        from warden import past as history
+
+        levels = [(t, 4, False, 0, v) for t, v in ((10.0, 8.0), (20.2, 9.0), (31.4, 7.0))]
+        got = history.lanes([], levels, 10.0, 10.2, 0.1, 40.0)
+        self.assertEqual(got["busy"], [9.0, 9.0])
+        got = history.lanes([], levels, 20.2, 21.4, 0.6, 40.0)
+        self.assertEqual(got["busy"], [None, None])
+
     def test_a_units_answer_says_the_brake_and_the_load_in_its_first_part(self):
         from warden import past as history
         from warden.answers import Answers
