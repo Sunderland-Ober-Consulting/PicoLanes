@@ -9,7 +9,7 @@ owner's decisions in `topics/owner-decisions.md`.
 
 - **The spec is at version 0.34; the newest release is `spec-0.34.1`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.34.1..` lists what is committed since:
-  as this was written, documents alone.
+  the tests' own tools, and what "In hand" names first.
 - **Pushed by the owner,** as read with `git ls-remote` on 2026-12-30 late in the evening: every tag up to `spec-0.34.1`, and `main` at `080f180`; this checkout's record has it at `36fb749` since.
   `git log origin/main..` lists what is not pushed.
 - **The machine's Warden runs 0.34.1** (process 64652, since 2026-12-30 21:38, by `--replace` at the owner's word, under four jobs,
@@ -53,6 +53,8 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## In hand
 
+- **Committed since 0.34.1, in no release yet:** a Drover's standard input ends in that Drover, in the spec (job-file.md section 10)
+  and in Drover (`process.take_stdin`). The next release's row in `spec/CHANGES.md` is to name both. The swap has not been run on Linux.
 - **Jobs are run sparingly for now** (the owner, 2026-12-30: "run job parts selectively, only to test/try what we directly work on. For
   now."): no whole run of the tests without the owner's word while this stands.
 - **The shared services keep no checkout, once each project's job files say so** (stride's request; the owner, 2026-12-30, "Do it now"):
@@ -145,22 +147,6 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## Open, none of it ordered
 
-- **A Drover that waits for `stop` on a shared pipe keeps other programs from starting** (seen 2026-12-30; looked into the same day,
-  the owner: "Look into it"). What starts with the same open pipe as its standard input stands still until the Drover ends:
-  every Python, before its first line, so a second Drover too, and `git`; not `cmd`, `node` or PowerShell. Shown under a trial Warden: two
-  jobs of 3 s begun 1 s apart, the second's first line at 4.6 s, after the first's end; with no standard input at 1.4 s. **The cause:** `Stops._read`
-  (`drover/arrive.py`) waits in a blocking read, which holds the pipe for every process that has it; some looks at a pipe, `PeekNamedPipe`
-  among them, then wait for that read. **What mends it, tried on a copy, not built:** look with `PeekNamedPipe` four
-  times a second and read only what is there. The second's first line came at 1.6 s, a `stop` still worked (exit code 5), and a look costs 4 us. A `stop`
-  on a shared pipe reaches one of the Drovers, whichever reads it, before and after. Two that look at the same moment could both go to read,
-  and one then waits as today. The mend is in the Drover that waits, so it helps a project once its pin has it.
-  **The spec forbids the sharing since** (job-file.md section 10; the owner, 2026-12-30), in no release yet: the next one's row in
-  `spec/CHANGES.md` is to name it. **Built since, in no release yet: Drover's half of it** (the owner, 2026-12-30: "We'll definitely build
-  the swap"): Drover keeps its input on a duplicate that no child inherits, and has an empty one in its place
-  (`process.take_stdin`), so that nothing Drover starts gets the pipe. It does not help what the caller starts on the same pipe, for
-  which the mend above stands open; the session proposes to leave it out. **Waiting with no look and no hold** needs a pipe
-  opened for overlapped I/O, which is its maker's choice: probed the same day, an inherited one cannot be reopened so (error 231),
-  waiting on its handle returns at once, `PIPE_NOWAIT` is polling too, and Windows refuses an event for it (`FSCTL_PIPE_ASSIGN_EVENT`).
 - **PicoLanes made public, Drover to run alone on Linux** (the owner, 2026-12-26;
   `topics/owner-decisions.md`, "Making PicoLanes public"). Found in the survey: a launcher project's 48 job
   files need Drover (43 start services from `modules/Warden/services/`), so it has no path

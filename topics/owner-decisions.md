@@ -1273,6 +1273,11 @@ accident, add one line "replaces the choice of DATE to ...".
   after the finding that a Drover's wait for `stop` keeps what shares the pipe from starting. **Drover keeps to it
   too** (the same day, "We'll definitely build the swap"): it reads a duplicate that no child inherits, and its standard
   input is empty from then on.
+  **Drover goes on waiting in a blocking read** (the same day, "Drop it"): on Windows that read holds the pipe, and a Python or
+  a `git` that the caller starts on the same one stands still until the Drover ends. Chosen over looking four times a second
+  with `PeekNamedPipe` and reading what is there, tried on a copy, which is a poll for the whole run against what the spec
+  forbids. A wait with neither needs a pipe its maker opened for overlapped I/O: an inherited one cannot be reopened so (error 231),
+  waiting on its handle returns at once, `PIPE_NOWAIT` is polling, and Windows refuses an event for it (`FSCTL_PIPE_ASSIGN_EVENT`).
   **A graceful stop of a running job (item b): Drover's own standard input now, Warden later**
   ("Both, input first", 2026-12-13): a line `stop` on Drover's standard input asks for the
   graceful stop, and a second one ends the job at once, as Ctrl+C does; at the next release
