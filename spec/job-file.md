@@ -998,6 +998,14 @@ and a line `stop` there asks for a stop:
   was read only once the job had begun).
 - Other lines on Drover's standard input are ignored, and so is its end: a run started with an
   empty or closed input runs as before.
+- **A Drover's standard input ends in that Drover:** whoever starts a run gives it a standard
+  input of its own, or an empty one, and gives the same one to nothing else, neither to a second
+  Drover nor to any other program. A program inherits its parent's standard input unless told
+  otherwise, so a script that starts a run beside other programs says so for the run: `stdin=subprocess.DEVNULL`
+  in Python, `stdio: ["ignore", ...]` in Node.js, `< NUL` in a batch file, `< /dev/null` in a shell. Of
+  two Drovers on one input, a `stop` reaches whichever reads it first. And on Windows, while a
+  Drover waits for a `stop` on a pipe, some programs started with that pipe as their standard input,
+  Python and git among them, stand still before their first line until that Drover has ended.
 - **From any terminal, through Warden** (since version 0.20): `python -m drover stop JOB` has
   Warden pass a stop to that job's Drover, which takes it as a `stop` line: the first stops the
   job gracefully, a second of either kind ends it at once, and `--now` ends it at once in one

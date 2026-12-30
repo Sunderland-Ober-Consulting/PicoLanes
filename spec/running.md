@@ -100,7 +100,8 @@ Drover reads three variables of its own environment:
   number of seconds above 0 is said, and the run goes on without the lines.
 
 **Drover reads its own standard input** for `stop` lines (job-file.md section 10). Whatever
-starts it with a pipe there writes nothing else it means as a stop.
+starts it with a pipe there writes nothing else it means as a stop, and gives that pipe to no other
+program: a Drover's standard input ends in that Drover (the same section, which says what goes wrong).
 
 ## 2. Exit codes
 

@@ -154,6 +154,8 @@ owner's decisions in `topics/owner-decisions.md`.
   times a second and read only what is there. The second's first line came at 1.6 s, a `stop` still worked (exit code 5), and a look costs 4 us. A `stop`
   on a shared pipe reaches one of the Drovers, whichever reads it, before and after. Two that look at the same moment could both go to read,
   and one then waits as today. The mend is in the Drover that waits, so it helps a project once its pin has it.
+  **The spec forbids the sharing since** (job-file.md section 10; the owner, 2026-12-30), in no release yet: the next one's row in
+  `spec/CHANGES.md` is to name it. Whether the mend is built too, for a program that inherits the pipe by accident, the owner has not said.
 - **PicoLanes made public, Drover to run alone on Linux** (the owner, 2026-12-26;
   `topics/owner-decisions.md`, "Making PicoLanes public"). Found in the survey: a launcher project's 48 job
   files need Drover (43 start services from `modules/Warden/services/`), so it has no path

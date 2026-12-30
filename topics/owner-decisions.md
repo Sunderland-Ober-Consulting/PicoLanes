@@ -1268,6 +1268,9 @@ accident, add one line "replaces the choice of DATE to ...".
   `unit.signal`, an AbortSignal, is aborted and Python's `unit.leaving`, a threading.Event, is
   set; serve() still waits for the units, so the program's cleanup after it runs once they have
   stopped. Chosen over returning at once and over changing nothing.
+  **A Drover's standard input ends in that Drover** (2026-12-30, "A Drover's stdin should end in that Drover. Let's
+  add it to our spec"): it is given to no second Drover and no other program, `spec/job-file.md` section 10. Put
+  after the finding that a Drover's wait for `stop` keeps what shares the pipe from starting.
   **A graceful stop of a running job (item b): Drover's own standard input now, Warden later**
   ("Both, input first", 2026-12-13): a line `stop` on Drover's standard input asks for the
   graceful stop, and a second one ends the job at once, as Ctrl+C does; at the next release
