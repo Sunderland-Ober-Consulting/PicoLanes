@@ -26,6 +26,12 @@ with the same name, scope and `version` they are the same, wherever their files 
 
 - Copy the `name`, the `scope`, the `version`, `ready` and `hold` as they are.
 - Change nothing but the path, and the `cwd` that the path is relative to.
+- **Leave the `cwd` outside every checkout.** Windows deletes no folder that a process works in, and
+  the service outlives the job that started it for as long as any project's job holds it. `/` is
+  the root of the drive the job file is on, and `{root}` the folder of the job file. Declarations
+  copied before 2026-12-30 said `"cwd": ".."` and a path relative to it: the service is the same one,
+  no job waits for another over it, and the checkout whose job starts it cannot be deleted
+  meanwhile.
 - A job file that declares one of these names with another `version`, or with none, has a
   different service: its job waits for the others', or theirs for it.
 
@@ -51,8 +57,8 @@ For a job file in `<checkout>\jobs`, with this repository at `<checkout>\modules
 
 ```json
 "services": [
-  { "name": "tbbroker", "cwd": "..",
-    "run": ["python", "modules/PicoLanes/services/tbbroker/hold.py"],
+  { "name": "tbbroker", "cwd": "/",
+    "run": ["python", "{root}/../modules/PicoLanes/services/tbbroker/hold.py"],
     "scope": "machine", "version": "broker-hold-4",
     "ready": { "line": "\"broker\":\"ready\"" }, "hold": 60 }
 ]
@@ -88,8 +94,8 @@ For a job file in `<checkout>\jobs`, with this repository at `<checkout>\modules
 
 ```json
 "services": [
-  { "name": "llvm-cache", "cwd": "..",
-    "run": ["python", "modules/PicoLanes/services/llvm-cache/hold.py", "2"],
+  { "name": "llvm-cache", "cwd": "/",
+    "run": ["python", "{root}/../modules/PicoLanes/services/llvm-cache/hold.py", "2"],
     "scope": "machine", "version": "lease-v6-t2-2",
     "ready": { "line": "\"serverPid\"" }, "hold": 15, "lanes": 2, "busy": "start" }
 ]

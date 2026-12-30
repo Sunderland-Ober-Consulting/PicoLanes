@@ -828,6 +828,11 @@ accident, add one line "replaces the choice of DATE to ...".
   up-to-date here" — and the cache server's program is to be an executable the owner writes
   in another session, which finds the newest install. Until then: "A python holder is a fine
   temporary workaround" for the broker, and its seven choices stand (2026-12-07).
+- **A shared service keeps no checkout that started it** (2026-12-30, "Do it now", on stride's request as it was put: `hold.py`
+  leaves the folder, at a new `version`). **Built otherwise, and not yet read by the owner:** the holder's `chdir` was
+  tried and the folder was kept, by the Python install manager's launcher, which waits in it. So the declaration that projects copy
+  says `"cwd": "/"` and gives the path through `{root}`; `hold.py` and the `version` are as they were, and no project waits
+  for another. `llvm-cache`'s says the same.
 - **Projects take the shared broker declaration, not their own** (2026-12-08): "Let the
   relevant session(s) know to not re-declare their own broker please."
 - **The LLVM cache server's shared definition** (2026-12-09): "It needs to point to the newest

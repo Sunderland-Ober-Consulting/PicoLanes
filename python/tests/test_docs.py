@@ -165,7 +165,34 @@ class Examples(unittest.TestCase):
             with open(os.path.join(services, name, "service.json"), encoding="utf-8") as f:
                 real = json.load(f)
             self.assertEqual(plain(said[name], name), plain(real, name))
-            self.assertIn("modules/PicoLanes/services/%s/hold.py" % name, said[name]["run"])
+            path = "{root}/../modules/PicoLanes/services/%s/hold.py" % name
+            self.assertIn(path, said[name]["run"])
+
+    @unittest.skipUnless(sys.platform == "win32", "Warden's services start only on Windows")
+    def test_a_shared_service_works_in_no_checkout(self):
+        # Asked for by a project, 2026-12-30: the checkout whose job started the service could not
+        # be deleted while any project's job held it. The holder cannot leave the folder by itself:
+        # where `python` is the install manager's, its launcher stays there too.
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        top = os.path.realpath(folder.name)
+        os.makedirs(os.path.join(top, "jobs"))
+        path = os.path.join(top, "jobs", "a.job.json")
+        process = {"name": "a", "plain": True, "run": [sys.executable, "-c", "pass"]}
+        for _, text in Document("spec/shared-services.md").blocks("json"):
+            job = {"project": "t", "job": "a", "version": "0.10", "processes": [process]}
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(dict(job, **json.loads("{%s}" % text)), f)
+            job, problems = jobfile.check(path)
+            self.assertEqual([str(p) for p in problems], [])
+            for s in job.services:
+                with self.subTest(service=s.name):
+                    said = s.as_dict()
+                    self.assertEqual(said["cwd"], os.path.splitdrive(top)[0] + os.sep)
+                    self.assertEqual(
+                        os.path.normpath(said["run"][1]),
+                        os.path.join(top, "modules", "PicoLanes", "services", s.name, "hold.py"),
+                    )
 
 
 class Submodule(unittest.TestCase):

@@ -51,10 +51,10 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## In hand
 
-- **Asked for by stride, for the owner to decide** (2026-12-30): that `services/tbbroker/hold.py` leaves the checkout that started
-  it (`os.chdir`), which cannot be deleted while the service runs, for hours where other projects' jobs hold it. It takes
-  a new `version`, so that jobs on the old and the new one wait for each other until every project has moved its pin. Until
-  then stride gives a `cwd` of its own, which `spec/shared-services.md` allows.
+- **The shared services keep no checkout, once each project's job files say so** (stride's request; the owner, 2026-12-30, "Do it now"):
+  the declarations in `spec/shared-services.md` have `"cwd": "/"` and the path through `{root}`, at the same `version`. Until every
+  project has copied them anew, the checkout of one that has not is kept when its job starts the service. stride is told, the
+  others not yet.
 - **To look at after some days of 0.33.1** (the machine's Warden since 2026-12-30 02:24): whether lanes kept for a wide unit stand idle less, now that a one-lane
   unit whose list expects nothing is let through by the history (the owner, 2026-12-30, "Use the history"; `dispatch.Offer.short`).
 - **The review of what changed, after 0.33.0** (2026-12-30, `topics/review-0.33.0.md`): 23 findings, none critical.
