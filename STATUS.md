@@ -10,21 +10,21 @@ owner's decisions in `topics/owner-decisions.md`.
 - **The spec is at version 0.34; the newest release is `spec-0.34.0`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.34.0..` lists what is committed since:
   as this was written, documents alone.
-- **Pushed by the owner,** as read with `git ls-remote` on 2026-12-30 past noon: every tag up to `spec-0.33.1` (tag object
-  `9b88a38ae030`, on `2af410b`), and `main` at `009e232`. `git log origin/main..` lists what is not pushed.
-- **The machine's Warden runs 0.33.1** (process 48000, since 2026-12-30 02:24: a run of a project found 0.33.0 idle and had
-  it replaced, with no job under it). Installed beside it are 0.32.0 and 0.33.0, the last three kept (`bin\warden.cmd
+- **Pushed by the owner,** as read with `git ls-remote` on 2026-12-30 at 14:18: every tag up to `spec-0.33.1`, and `main` at `92ad283`.
+  **`spec-0.34.0` is not pushed yet** (tag object `efe88a6362be`, on `92ad283`). `git log origin/main..` lists what is not pushed.
+- **The machine's Warden runs 0.34.0** (process 4452, since 2026-12-30 14:18, by `--replace` at the owner's word, under one job,
+  in 2.2 s). Installed beside it are 0.33.0 and 0.33.1, the last three kept (`bin\warden.cmd
   --installed`; `topics/installed-warden.md`). It has the defaults for what its settings do not name: the brake (14, 13
   and 2 s) and `wall`, 2 hours. A swap under running jobs is `bin\warden.cmd --replace`, each use the
-  owner's word (`topics/replace-under-jobs.md`): done thirteen times to 2026-12-29, with up to twelve
+  owner's word (`topics/replace-under-jobs.md`): done fourteen times to 2026-12-30, with up to twelve
   jobs, in 1.2 to 3.1 s.
 - **Where the projects' pins stand,** read in their last commits in the night of 2026-12-29: `spec-0.32.0` in PELoader,
   stride, tbIDEAutomation, tbLauncher, twinBASIC-documentation and z80js; `spec-0.29.2` in VideoCreator and
   tbSkiaSVGInterop. Each has GitHub's URL for its submodule, so it gets a tag only once the owner has
   pushed it. Moving a pin is each project's, at the owner's word there.
-- **What the projects were told:** 0.33.1, and then its push, on 2026-12-30: PELoader-10, tbLauncher-10,
-  tbIDEAutomation-10, z80js-11 and, both at once, stride-10. tbdocs-11 was told of the release and not of the push: it had no
-  session open by then. z80js-11 and tbdocs-11 were the owner's choice of several ("The two 11s"). Before that, 0.33.0 and its push, on 2026-12-29, the default limit of 2 hours first:
+- **What the projects were told:** 0.34.0, on 2026-12-30, and that its tag is not on GitHub yet: stride-10, whose request the lock file
+  was, at length, and PELoader-10, tbLauncher-10, tbIDEAutomation-10 and z80js-11. tbdocs had no session open: it knows of 0.33.1, and not
+  of that one's push. Before that, 0.33.0 and its push, on 2026-12-29, the default limit of 2 hours first:
   stride-10, tbLauncher-10, PELoader-10, tbIDEAutomation-10, z80js-11 and tbdocs-11. Of the sessions z80js and
   tbdocs have open, the owner chose those two that day ("z80js-11 and tbdocs-11"). tbSkiaSVGInterop and VideoCreator
   had no session open, and have been told of nothing since 0.29.5. Whether a notice was read is not known, and a session's name
