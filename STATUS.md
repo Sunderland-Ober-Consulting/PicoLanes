@@ -13,9 +13,8 @@ owner's decisions in `topics/owner-decisions.md`.
 - **Pushed by the owner,** as read with `git ls-remote` in the night of 2026-12-30: every tag up to
   `spec-0.33.0` (tag object `aebc47f3a720`, on `03a0c8a`), and `main` at `6ddb64c`. **`spec-0.33.1` is not pushed yet** (tag object
   `9b88a38ae030`, on `2af410b`). `git log origin/main..` lists what is not pushed.
-- **The machine's Warden runs 0.33.0** (process 50736, since 2026-12-29 23:34, by `--replace` at the
-  owner's word). Installed beside it are 0.32.0 and 0.33.1, the last three kept; the next run that finds Warden idle has it
-  replaced by 0.33.1, and a swap before that waits for the owner's word (`bin\warden.cmd
+- **The machine's Warden runs 0.33.1** (process 48000, since 2026-12-30 02:24: a run of a project found 0.33.0 idle and had
+  it replaced, with no job under it). Installed beside it are 0.32.0 and 0.33.0, the last three kept (`bin\warden.cmd
   --installed`; `topics/installed-warden.md`). It has the defaults for what its settings do not name: the brake (14, 13
   and 2 s) and `wall`, 2 hours. A swap under running jobs is `bin\warden.cmd --replace`, each use the
   owner's word (`topics/replace-under-jobs.md`): done thirteen times to 2026-12-29, with up to twelve
@@ -53,7 +52,7 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## In hand
 
-- **To look at once the machine's Warden is 0.33.1 or later:** whether lanes kept for a wide unit stand idle less, now that a one-lane
+- **To look at after some days of 0.33.1** (the machine's Warden since 2026-12-30 02:24): whether lanes kept for a wide unit stand idle less, now that a one-lane
   unit whose list expects nothing is let through by the history (the owner, 2026-12-30, "Use the history"; `dispatch.Offer.short`).
 - **The review of what changed, after 0.33.0** (2026-12-30, `topics/review-0.33.0.md`): 23 findings, none critical.
   Mended: LK-1 to LK-3, and WK-1 to WK-3, in release 0.33.1. Its table has the order the session proposes for the
