@@ -62,8 +62,12 @@ owner's decisions in `topics/owner-decisions.md`.
   Mended: LK-1 to LK-3, and WK-1 to WK-3, in release 0.33.1. WK-4 and WK-5 in 0.34.0. DV-1, DV-5 and DV-6 after it, in no
   release yet (Drover's; the owner, 2026-12-30, "Fix those"): the next one's row in `spec/CHANGES.md` is to name them. Its
   table has the order the session proposes for the rest; the owner has not chosen what is next.
+- **Warden looks for the install manager's launchers in every Drover's place** (the owner, 2026-12-30, "Build it"; `topics/llvm-cache.md`
+  section 8h): committed, in no release yet. An idle Drover used 0.15 of a processor and uses none now. It needs
+  both: the machine's Warden swapped to the release (the owner's word), and each project's pin moved to it. The next release's row in
+  `spec/CHANGES.md` is to name it. To look at then: how often a real job has a launcher of its own, which is what the saving hangs on.
 - **The session's choices not yet read by the owner:** those of these last three mends (`topics/owner-decisions.md`, "Of the review
-  of 0.33.0"), and that `llvm-cache`'s declaration was changed as tbbroker's was.
+  of 0.33.0"), those of the looking for launchers (there, "No process escapes a job"), and that `llvm-cache`'s declaration was changed as tbbroker's was.
 - **The session's choices of release 0.33.0 are read and settled** (the owner, 2026-12-30; `topics/owner-decisions.md`): two stand, three
   are changed, in release 0.34.0.
 - **To look at after the owner's next logoff or shutdown:** `warden.log` is to have `process N ends: Windows logs the user

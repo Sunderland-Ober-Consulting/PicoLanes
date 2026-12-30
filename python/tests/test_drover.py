@@ -4227,6 +4227,90 @@ class Strays(unittest.TestCase):
         self.assertEqual(sorted(look()[1]), [5, 6])
         self.assertEqual(sorted(read), [5, 5, 6, 7])
 
+    class Job:
+        """A job object with these processes, that Windows lets nothing be put in."""
+
+        def __init__(self, *pids):
+            self.inside, self.held = set(pids), {}
+
+        def pids(self):
+            return list(self.inside)
+
+        def take(self, pid):
+            return False
+
+    def keeper(self, *jobs):
+        """A keeper whose steps the test makes, of a machine whose table is `self.now`: 10 is in
+        the job, and 90 is another's launcher. Its looks are counted in `self.looks`."""
+        from lanebase import launchers, win
+
+        self.looks, self.now = 0, {10: 1, 90: 1}
+
+        def table():
+            self.looks += 1
+            return self.table(self.now, {pid: pid for pid in self.now})
+
+        for name in ("open_process", "exited"):  # no pid here is a real one's
+            patch = mock.patch.object(win, name, lambda _: None)
+            patch.start()
+            self.addCleanup(patch.stop)
+        k = launchers.Keeper(
+            launchers.Look(table, lambda pid: launchers.LAUNCHERS[0] if pid >= 30 else "x.exe")
+        )
+        k._start = lambda: None
+        for job in jobs:
+            k.watch(job)
+        return k
+
+    def test_one_that_relies_on_another_looks_only_for_a_launcher_of_its_own(self):
+        k = self.keeper(self.Job(10))
+        k.step()
+        k.step()
+        self.assertEqual(self.looks, 2)  # alone it looks each time
+        k.rely("s")
+        k.step()
+        self.assertEqual((self.looks, k.rests()), (3, True))  # once more, so that no gap is left
+        k.hear(90, 1)
+        k.step()
+        self.assertEqual(self.looks, 3)  # it is another's
+        self.now[30] = 10
+        k.hear(30, 10)
+        k.step()
+        k.step()
+        self.assertEqual((self.looks, k.rests()), (5, False))  # as long as it runs
+        del self.now[30]
+        k.step()
+        k.step()
+        self.assertEqual((self.looks, k.rests()), (6, True))
+        k.rely_no_more("s")
+        k.step()
+        self.assertEqual((self.looks, k.rests()), (7, False))
+
+    def test_a_table_that_cannot_be_had_does_not_end_the_looking(self):
+        k = self.keeper(self.Job(10))
+        k.rely("s")
+        there, self.now = self.now, {}
+        k.step()
+        self.assertFalse(k.rests())
+        self.now = there
+        k.step()
+        self.assertTrue(k.rests())
+
+    def test_who_listens_is_told_once_of_each_launcher_with_no_job_to_watch(self):
+        k, told = self.keeper(), []
+        k.step()
+        self.assertEqual(self.looks, 0)
+        k.listen("w", lambda *seen: told.append(seen), None)
+        k.rely("s")  # a Drover in the same process does not stop it
+        k.step()
+        self.now[30] = 10
+        k.step()
+        k.step()
+        self.assertEqual(told, [(90, 1), (30, 10)])
+        k.unlisten("w")
+        k.step()
+        self.assertEqual(self.looks, 3)
+
     @unittest.skipUnless(os.name == "nt", "job objects are Windows'")
     def test_a_job_that_is_not_kept_is_not_watched(self):
         from lanebase.launchers import KEEPER
@@ -5676,6 +5760,31 @@ class Moves(unittest.TestCase):
         self.assertEqual(third.sent[-1], done)
         self.assertNotIn(done, second.sent)
         self.assertEqual((s.held, s.dones, s.n_done, s.cpu), ({}, [], 10, 1.5))
+
+    def test_it_looks_for_launchers_itself_unless_its_warden_does(self):
+        from lanebase.launchers import Keeper
+
+        s, k = self.s, Keeper()
+        k._start = lambda: None
+        with mock.patch("drover.session.KEEPER", k):
+            welcome = {"t": "welcome", "id": "J-7", "lanes": 4, "launchers": True}
+            s._who_looks(welcome)
+            self.assertEqual(k._relying, {s})
+            s.on_message({"t": "launcher", "pid": 5, "parent": 4})
+            self.assertEqual(list(k._heard), [(5, 4)])
+            s.leave()
+            self.assertEqual(k._relying, set())
+            s.arrived(self.Link())
+            self.assertEqual(k._relying, set())  # not before it is welcomed
+            s.back(welcome)
+            self.assertEqual(k._relying, {s})
+            s.leave()
+            s.arrived(self.Link())
+            s.back({"t": "welcome", "id": "J-7", "lanes": 4})  # from an older one
+            self.assertEqual(k._relying, set())
+            s._who_looks(welcome)
+            self.assertTrue(s.gone(s.link))  # lost
+            self.assertEqual(k._relying, set())
 
     def test_one_that_waits_to_begin_says_hello_anew_with_its_age(self):
         s = self.s

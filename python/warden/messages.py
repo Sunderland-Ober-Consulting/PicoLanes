@@ -231,8 +231,9 @@ def _hello(msg):
         return "`temp` is a name, not %s" % _shown(msg["temp"])
     if msg.get("ports") is not None and not (_whole(msg["ports"], 0) and msg["ports"] <= 1000):
         return "`ports` is a count, 0 to 1000, not %s" % _shown(msg["ports"])
-    if msg.get("stop") is not None and not isinstance(msg["stop"], bool):
-        return "`stop` is true or false, not %s" % _shown(msg["stop"])
+    for f in ("stop", "launchers"):
+        if msg.get(f) is not None and not isinstance(msg[f], bool):
+            return "`%s` is true or false, not %s" % (f, _shown(msg[f]))
 
     def resource(i, r):
         if not isinstance(r, dict) or not _text(r.get("name")):

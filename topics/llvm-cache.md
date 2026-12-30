@@ -230,9 +230,17 @@ samples); builds for win64; three or more builds at once.
   runs between a stray's start and the look that finds it; a launcher left running by a unit
   that ended by itself, or when Drover or Warden ends without ending its jobs. A unit's own job
   inside a process of `slots` (`drover.process`) is not watched: what leaves it goes back in the
-  copy's job. The cost: one list of the machine's processes each 0.2 s in each Drover and Warden
-  that has a job, the program of each new process read once, and the parents read only while a
-  launcher runs on the machine.
+  copy's job. The cost: one
+  call each 0.2 s for the table of the machine's processes, some 15 ms of a processor, and the program
+  of each new process read once.
+- **Warden looks for every Drover** (the owner, 2026-12-30, "Build it"; in no release yet). Each Drover
+  looked by itself, its job idle or not, and in two lists: 0.151 of a processor each (four idle Drovers, 20 s; 0.000
+  with the looking off), some 2 for the 13 that ran that evening. By the one call it was 0.047. Now a
+  Drover whose Warden says that it looks does so itself once as its job begins, and after that only from
+  Warden's word of a launcher that a process in its own jobs started, until none runs: 0.000 each for twelve idle ones, and
+  0.041 for their trial Warden, all its work included. It looks by itself as before with `--alone`, under a Warden that does
+  not offer it, and from `moving` to the next `welcome`. The messages are in `design-protocol.md`
+  sections 2 and 3. A 32-bit Python looks for no launcher: the table is read as a 64-bit Windows gives it.
 - Warden's suspended start of a service (`services.md`) closes another gap.
 - **The holder's rule:** the server it starts is put in a job object of the holder's own before
   it runs, and ends when the holder ends (`shared-services.md` section 7). Through the real

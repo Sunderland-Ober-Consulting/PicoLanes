@@ -140,6 +140,8 @@ state: `draining`, and `temp`, Warden's root of temporary folders.
   full paths by Drover ([services.md](services.md)). Warden starts those that are not running and
   sends `welcome` when all are ready. One that Warden cannot read as a declaration refuses the
   job.
+- `launchers`, `true`, asks Warden to look for the Python install manager's launchers and to tell of
+  each (`launcher`, section 3), so that Drover need not (`llvm-cache.md` section 8h).
 - `ports` (since release 0.18.0) is how many ports the job wants for its run: one for each copy
   of each process that says `"port": true` ([ports.md](ports.md)).
 
@@ -337,6 +339,11 @@ cannot start one and hand it over: a process never leaves the job object it was 
   ([ports.md](ports.md)). `times` (since release 0.18.1) has the expected seconds of each of
   the job's units with a passing run on record, by name, for the order of its offers
   ([chain-order.md](chain-order.md)).
+- **`launcher`** (built, in no release yet), `{"t":"launcher","pid":1234,"parent":987}`: Warden saw a launcher of the
+  install manager's for the first time. It goes to every welcomed job whose `hello` asked for it, whoever
+  started the launcher; Drover sees by the two numbers whether it is its own, and if so looks for itself
+  until it has gone. `welcome` says `"launchers": true` where Warden does this. Without that, and
+  from `moving` until the next `welcome`, Drover looks by itself all the time.
 - **`waiting`** says what the job waits for before its `welcome`: a resource and its holder, or a
   service and why. It is sent again when that changes. It is for Drover's console. It is sent to
   a welcomed job too, with no `k`: when the job has units on offer and none running,

@@ -35,6 +35,7 @@ import lanebase  # noqa: E402
 from drover.link import Link  # noqa: E402
 from drover.run import run  # noqa: E402
 from drover.session import Session  # noqa: E402
+from lanebase import launchers  # noqa: E402
 from lanebase import ports as portage  # noqa: E402
 from lanebase.win import exited as _exited  # noqa: E402
 from warden import brake as braking  # noqa: E402
@@ -4608,9 +4609,10 @@ class Units(WardenCase):
         on = self.server._on
 
         def note(conn, msg):
-            if msg and msg.get("t") == "units":
+            t = msg.get("t") if isinstance(msg, dict) else None  # not all is a job's word
+            if t == "units":
                 self.told.append(("units", msg.get("process"), len(msg.get("units") or [])))
-            elif msg and msg.get("t") == "drop":
+            elif t == "drop":
                 self.told.append(("drop", msg.get("units") or msg.get("processes")))
             on(conn, msg)
 
@@ -8344,6 +8346,75 @@ class SwapBuilds(Swapping, WardenCase):
         code, rec, said = a()
         self.assertEqual(code, 0, said)
         self.assertEqual(rec["warnings"], [])
+
+
+@unittest.skipUnless(launchers.WORKS, "launchers are looked for on a 64-bit Windows")
+class LooksForLaunchers(WardenCase):
+    """Warden looks for the install manager's launchers, and a Drover in a process of its own only
+    while its job has one (lanebase/launchers.py)."""
+
+    # `python -m drover` that says how often its keeper looked.
+    COUNTS = (
+        "import sys\n"
+        "from lanebase.launchers import Keeper\n"
+        "n, look = [0], Keeper.look\n"
+        "def counted(self):\n"
+        "    n[0] += 1\n"
+        "    return look(self)\n"
+        "Keeper.look = counted\n"
+        "from drover.__main__ import main\n"
+        "code = main(sys.argv[1:])\n"
+        "print('looks', n[0])\n"
+        "sys.exit(code)\n"
+    )
+
+    def drover(self, *run):
+        """Run a job of the one unit `run`. Returns (its looks, its unit's record)."""
+        path = self.write("a", [{"name": "u", "plain": True, "run": list(run)}])
+        logs = os.path.join(self.dir, "logs-of-it")
+        done = subprocess.run(
+            [sys.executable, "-c", self.COUNTS, "run", path, "--logs", logs],
+            env=dict(os.environ, WARDEN_PIPE=self.pipe, PYTHONPATH=os.path.dirname(HERE)),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            timeout=120,
+        )
+        self.assertEqual(done.returncode, 0, done.stdout)
+        with open(os.path.join(logs, "result.json"), encoding="utf-8") as f:
+            (unit,) = json.load(f)["units"]
+        return int(done.stdout.split("looks ")[-1]), unit
+
+    def test_a_drover_with_no_launcher_of_its_own_rests(self):
+        # By itself it looks some ten times in two seconds.
+        looks, _ = self.drover(sys.executable, "-c", "import time; time.sleep(2)")
+        self.assertLessEqual(looks, 2)
+
+    def test_what_one_of_its_own_lets_out_is_put_back(self):
+        # As test_drover's `test_what_the_alias_starts_inside_a_unit_is_put_back_in_its_job`, but
+        # that the launcher is seen by Warden, in this process, and not by Drover.
+        from drover import launch
+
+        alias = os.path.join(
+            os.environ.get("LOCALAPPDATA", ""), "Microsoft", "WindowsApps", "python.exe"
+        )
+        if not launch._alias(alias):
+            self.skipTest("there is no alias of the install manager's `python` here")
+        burn = "import time\nwhile time.process_time() < 1.0: pass\n"
+        inner = (
+            "import subprocess, sys, time\n"
+            "time.sleep(0.6)\n"
+            "subprocess.run([sys.executable, '-c', %r])\n" % burn
+        )
+        outer = (
+            "import subprocess, sys, time\n"
+            "time.sleep(1)\n"
+            "subprocess.run(sys.argv[1:], check=True)\n"
+        )
+        looks, unit = self.drover(sys.executable, "-c", outer, alias, "-c", inner)
+        self.assertGreater(unit["cpu"], 0.5)
+        self.assertGreater(looks, 1)
 
 
 class SwapCommand(unittest.TestCase):

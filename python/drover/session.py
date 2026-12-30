@@ -17,6 +17,7 @@ import threading
 import time
 
 import lanebase
+from lanebase.launchers import KEEPER
 
 from . import jobfile
 from .builds import BUILDS
@@ -215,6 +216,7 @@ class Session:
     def end(self, step, stop_within):
         """The last step of the job: `bye`, unless Warden was lost."""
         r = self.run
+        KEEPER.rely_no_more(self)
         r.give_lock_files()  # before the tree, which another job takes at once
         r.dog.watch("taking leave of Warden", step + LAST_WORD)
         self.last_word()
@@ -259,6 +261,7 @@ class Session:
         return True
 
     def refused(self):
+        KEEPER.rely_no_more(self)
         self.link.close()
 
     def stopping(self, now):
@@ -301,6 +304,10 @@ class Session:
             "stop": True,
             # It can go to another Warden that takes over from this one.
             "moves": True,
+            # Warden is to look for the install manager's launchers, and to tell of each
+            # (lanebase/launchers.py). One that does not know this says nothing of it in its
+            # `welcome`, and the keeper goes on looking.
+            "launchers": True,
             # The parameters and the selection are for Warden's record of how long a unit
             # takes: one name can do other work under another parameter
             # (topics/history-store.md section 4). A Warden from before it passes them over.
@@ -374,6 +381,7 @@ class Session:
                 continue
             if t == "welcome":
                 self.t_welcome, self.returning = r.time.now(), False
+                self._who_looks(m)
                 self.waits_now(None)
                 self.job_id, r.width = m.get("id"), m.get("budget", r.width)
                 self.shared = m.get("lanes", r.width)
@@ -425,6 +433,13 @@ class Session:
             elif t == "stop":
                 return r.stopped_before(bool(m.get("now")), WARDEN_STOP)
 
+    def _who_looks(self, welcome):
+        """The Warden of this `welcome` looks for launchers, or this process goes on doing so."""
+        if welcome.get("launchers") is True:
+            KEEPER.rely(self)
+        else:
+            KEEPER.rely_no_more(self)
+
     def _went(self):
         """Whether the Warden this run found is stopping, or has gone, though it was not when the
         run looked: it was asked to stop between that look and this job's `hello` (review of
@@ -453,6 +468,7 @@ class Session:
         more: what waits to be said is said, the connection is closed, and the job looks for the
         other on the same pipe. What runs goes on. Nothing is on offer any more, anywhere."""
         r = self.run
+        KEEPER.rely_no_more(self)  # until another says that it looks
         self.say_done()
         self.moving = self.looked = r.time.now()
         if not self.returning:
@@ -557,12 +573,14 @@ class Session:
         if self.returning:
             self.leave()
             return False
+        KEEPER.rely_no_more(self)
         return True
 
     def back(self, m):
         """The `welcome` of the Warden that took over."""
         r = self.run
         self.returning = False
+        self._who_looks(m)
         self.sated_ok = bool(m.get("sated"))
         n = m.get("lanes")
         if isinstance(n, int) and not isinstance(n, bool) and n >= 1:
@@ -882,6 +900,9 @@ class Session:
         if t == "stop":
             # `drover stop` through Warden: as a `stop` line on Drover's standard input.
             r.on_stop(bool(m.get("now")), WARDEN_STOP)
+            return
+        if t == "launcher":
+            KEEPER.hear(m.get("pid"), m.get("parent"))
             return
         if t == "lacks":
             self.lacks = m.get("lanes") or 0

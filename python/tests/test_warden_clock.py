@@ -19,6 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
 
+from lanebase import launchers  # noqa: E402
 from virtual import Virtual  # noqa: E402
 from warden import answers, connections  # noqa: E402
 from warden import server as serving  # noqa: E402
@@ -185,6 +186,56 @@ class Back(Case):
         self.back(0, age=1.0)
         c = self.back(0, age=1.0)  # nor one that has come already
         self.assertIn("J-70 is not waited for", c.last("no")["why"])
+
+
+@unittest.skipUnless(launchers.WORKS, "launchers are looked for on a 64-bit Windows")
+class Launchers(Case):
+    """Warden looks for the install manager's launchers for the Drovers that ask."""
+
+    class Keeper:
+        def __init__(self):
+            self.tell, self.asked = None, 0
+
+        def listen(self, who, tell, fault):
+            self.tell = tell
+            self.asked += 1
+
+        def unlisten(self, who):
+            self.tell = None
+
+    def setUp(self):
+        super().setUp()
+        self.w.keeper = self.keeper = self.Keeper()
+
+    def test_those_that_ask_are_told_of_each_and_the_looking_ends_with_them(self):
+        old, _ = self.w.job("old")
+        self.assertIs(old.last("welcome")["launchers"], False)
+        self.assertIsNone(self.keeper.tell)
+        a, _ = self.w.job("a", launchers=True, moves=True)
+        b, _ = self.w.job("b", launchers=True)
+        self.assertIs(a.last("welcome")["launchers"], True)
+        self.keeper.tell(5, 4)
+        self.w.run(1)
+        for c in (a, b):
+            self.assertEqual(c.all("launcher"), [{"t": "launcher", "pid": 5, "parent": 4}])
+        self.assertEqual(old.all("launcher"), [])
+        self.w.say_to(a, t="bye")
+        self.assertIsNotNone(self.keeper.tell)
+        self.assertEqual(self.keeper.asked, 1)  # not for each job
+        self.w.say_to(b, t="bye")
+        self.assertIsNone(self.keeper.tell)
+
+    def test_moving_is_the_last_word(self):
+        a, _ = self.w.job("a", launchers=True, moves=True)
+        self.w.say_to(self.w.connect("w2"), t="replace", release="9.0.0", pid=1)
+        self.assertEqual(a.got[-1], {"t": "moving"})
+        self.keeper.tell(5, 4)
+        self.w._drain()
+        self.assertEqual(a.got[-1], {"t": "moving"})
+
+    def test_what_is_no_answer_is_refused(self):
+        a, _ = self.w.job("a", launchers=1)
+        self.assertIn("`launchers` is true or false, not 1", a.got[-1]["why"])
 
 
 class Grace(Case):

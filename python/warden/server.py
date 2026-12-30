@@ -42,7 +42,7 @@ import threading
 import time
 import traceback
 
-from lanebase import LANES, TIMING_LANES, ask, installed
+from lanebase import LANES, TIMING_LANES, ask, installed, launchers
 from lanebase import ports as portage
 from lanebase.win import (
     HIGH,
@@ -90,6 +90,14 @@ SILENCE_SHOWN = 60.0  # seconds of that silence after which it is shown, in the 
 CLOCK_GAP = 5.0  # a gap between two looks at the clock that is left out of every silence
 PART_WAIT = 0.02  # seconds between looks while an answer about the past is not sent whole
 DRAIN = 0.05  # seconds of messages after which the loop makes its pass, though more are there
+
+
+class Launcher:
+    """A launcher of the Python install manager's that the keeper saw, on its way from its thread to
+    the loop (lanebase/launchers.py)."""
+
+    def __init__(self, pid, parent):
+        self.pid, self.parent = pid, parent
 
 
 class Job:
@@ -160,6 +168,8 @@ class Job:
         # A stop on request (spec/job-file.md section 10): whether its Drover takes one from
         # Warden (since release 0.20.0), and how it stops, as its Drover last said.
         self.takes_stop = hello.get("stop") is True
+        # Its Drover leaves it to this Warden to look for launchers, and is told of each.
+        self.launchers = launchers.WORKS and hello.get("launchers") is True
         self.moves = hello.get("moves") is True  # its Drover can go to another Warden (`swap.py`)
         self.stopping = None  # None, "graceful" or "at once"
 
@@ -653,6 +663,9 @@ class Server:
             else None
         )
         self.answers = Answers(self.past, self.store, self.conns, self.q.put, self.clock)
+        # Who looks for launchers (lanebase/launchers.py), while a job wants them looked for.
+        self.keeper = launchers.KEEPER
+        self.looking = False  # it tells this Warden of them
         self._serving = None  # the thread that runs `serve`, while it does
         self.draining = False  # asked to stop: jobs under it finish, and no new one is taken
         self.swap = Swap(self)  # another Warden takes over from this one, or this one from it
@@ -757,6 +770,7 @@ class Server:
     def stop(self):
         self.q.put((None, "stop"))
         self.answers.stop()
+        self.keeper.unlisten(self)
         if self.causes is not None:
             self.causes.stop()
         self.conns.stop_listening()
@@ -1064,6 +1078,9 @@ class Server:
         if isinstance(msg, Snapshot):
             self._shown("what keeps the machine busy", self.past.cause, msg.what)
             return
+        if isinstance(msg, Launcher):
+            self._launcher(msg)
+            return
         if isinstance(msg, Earlier):
             self._shown("what earlier Wardens left", self._carry_on, msg)
             self.say(
@@ -1170,6 +1187,34 @@ class Server:
                         "at once" if msg.get("now") else "letting what runs finish",
                     )
                 )
+
+    def _launcher(self, seen):
+        """Tell the Drovers that leave the looking to this Warden. `moving` is the last word to
+        one that goes to another Warden, and from it on Drover looks by itself."""
+        if self.swap.to is not None:
+            return
+        for job in self.jobs.values():
+            if job.launchers and job.connected and job.welcomed:
+                self._send(job.conn, {"t": "launcher", "pid": seen.pid, "parent": seen.parent})
+
+    def _look_for_launchers(self):
+        """Have the keeper tell of launchers while a job wants it. It is asked only as that begins
+        and ends: each time the loop waits until a look is over."""
+        wanted = any(job.launchers for job in self.jobs.values())
+        if wanted == self.looking:
+            return
+        self.looking = wanted
+        if wanted:
+            self.keeper.listen(
+                self,
+                lambda pid, parent: self.q.put((None, Launcher(pid, parent))),
+                lambda e: self.say(
+                    "warden: FAULT in looking for launchers: %s: %s. Warden goes on, and it is "
+                    "not said again" % (type(e).__name__, e)
+                ),
+            )
+        else:
+            self.keeper.unlisten(self)
 
     def _stop(self, conn, msg):
         """`drover stop JOB` (spec/job-file.md section 10; the owner, 2026-12-13): the request
@@ -1422,6 +1467,7 @@ class Server:
             job.handle = self.procs.open(job.pid)
         self.jobs[job.id] = job
         self.by_conn[conn] = job
+        self._look_for_launchers()
         self._note(self.past.job, job.id, job.name, job.label, self.clock.at())
         if self.store is not None:
             # Its Drover's start is no part of this Warden's account if it began under another.
@@ -1617,6 +1663,7 @@ class Server:
                 "times": timing.of_job(self.times, job.key),
                 # For its units that name no wall limit. A Drover from before it ends none.
                 "wall": self.wall,
+                "launchers": job.launchers,
             },
         )
         self.say(
@@ -1844,6 +1891,7 @@ class Server:
         for q in job.declared:
             self.decl.get(q, {}).pop(job.id, None)
         if self.jobs.pop(job.id, None) is not None:
+            self._look_for_launchers()
             self._note(self.past.went, job.id, self.clock.at())
             if self.store is not None:
                 self._note(self.store.went, job.id, self.clock.at())
