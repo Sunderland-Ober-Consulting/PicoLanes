@@ -336,6 +336,39 @@ class Grace(Case):
         self.assertEqual(self.job_state("a")["lanes"], 2)
 
 
+class Used(Case):
+    """The CPU time a job's units have used, of those that run too (the owner, 2026-12-30)."""
+
+    def cpu(self):
+        return self.job_state("a")["cpu"]
+
+    def test_what_runs_counts_as_its_drover_last_said(self):
+        c, _ = self.w.job("a")
+        self.w.say_to(c, t="offer", units=[{"k": k, "unit": "u%d" % k} for k in (1, 2, 3)])
+        self.assertIsNone(self.cpu())
+        self.w.say_to(c, t="ping", key="p1", cpu=[[1, 4.0], [2, 0.5]])
+        self.assertEqual(self.cpu(), 4.5)
+        # One that ends is counted once, by what its `done` says.
+        self.w.say_to(c, t="done", k=1, result="pass", wall=6.0, cpu=5.0)
+        self.assertEqual(self.cpu(), 5.5)
+        self.w.say_to(c, t="void", k=2)
+        self.assertEqual(self.cpu(), 5.0)
+        # A `k` that no longer runs is not counted, and a ping with none leaves none.
+        self.w.say_to(c, t="ping", key="p2", cpu=[[1, 9.0], [3, 2.0]])
+        self.assertEqual(self.cpu(), 7.0)
+        self.w.say_to(c, t="ping", key="p3")
+        self.assertEqual(self.cpu(), 5.0)
+        self.assertEqual([m["key"] for m in c.all("pong")], ["p1", "p2", "p3"])
+
+    def test_a_ping_that_says_it_wrong_is_refused(self):
+        from warden import messages
+
+        for bad in ("x", {"1": 2.0}, [[1]], [[1, -1.0]], [["1", 2.0]], [[1, None]]):
+            self.assertIn("`cpu`", messages.problem({"t": "ping", "cpu": bad}), bad)
+        for good in ({}, {"cpu": None}, {"cpu": []}, {"cpu": [[1, 2.5]]}):
+            self.assertIsNone(messages.problem(dict({"t": "ping", "key": "p1"}, **good)))
+
+
 class Silence(Case):
     """A Drover that has pinged and then sends nothing, its connection whole: shown after
     `SILENCE_SHOWN` (or half its `silence`), ended after `silence` (design-server 8.2). From

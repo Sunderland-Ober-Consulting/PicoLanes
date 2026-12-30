@@ -576,6 +576,9 @@ accident, add one line "replaces the choice of DATE to ...".
   processor, and those with a session** (the same day). **Drover says which session started it** (the same day,
   "Build it"), since a shell that has exited cuts a job from its session. Chosen over
   the session's proposal of a sampler beside Warden, run for a day or two.
+- **A job's CPU time counts the units that run** (2026-12-30, "Let's do the status fix"): nine jobs of one long unit each showed
+  none, and looked idle. The session's choices: it goes with Drover's ping, each 5 s; it is the job's figure, and no unit's by
+  itself; and a unit inside WSL is left out until it ends.
 - **The brake's snapshots are compressed on disk, and stay for 30 days** (2026-12-30, "Build it"; the review of 0.33.0, WK-9).
   Chosen over keeping them for 14 or 7 days, and over leaving them as text at some 250 MB. The table of the grants, whose
   rows could be a third smaller, is left as it is: that is a step of its own, not asked for.

@@ -1090,6 +1090,25 @@ class CpuTime(CpuCase):
         said = [m.get("cpu") for _, m in out.warden.sent("done")]
         self.assertEqual(said, [1.5, 1.5], out.warden.got)
 
+    def test_warden_is_told_what_the_units_that_run_have_used(self):
+        # The owner, 2026-12-30: `status` gave no CPU time for a job of one long unit.
+        units = [{"name": "b"}, {"name": "c"}]
+        script = Script(units, secs=7.0, cpu=0.5)
+        out = self.go(
+            [self.proc("a"), self.proc("p", plain=False)],
+            {"a": Plan(12.0, cpu=1.0), "p": script},
+            warden=True,
+        )
+        self.assertEqual(out.code, 0, out.said)
+        of = {k: u for _, m in out.warden.sent("offer") for k, u in self.offered(m)}
+        said = [{of[k]: secs for k, secs in m.get("cpu") or ()} for _, m in out.warden.sent("ping")]
+        # At 5 and 10 s: `c` came after `b` in one copy, and its time is its own.
+        self.assertEqual(said, [{"a": 5.0, "p/b": 2.5}, {"a": 10.0, "p/c": 1.5}])
+
+    @staticmethod
+    def offered(m):
+        return [(u["k"], u["unit"]) for u in m["units"] if "unit" in u]
+
     def test_a_listed_unit_s_time_is_its_own_and_not_its_copy_s(self):
         units = [{"name": "a", "cpu": 2}, {"name": "b", "cpu": 2}, {"name": "c", "cpu": 2}]
         secs = {"a": 1.0, "b": 1.5, "c": 60.0}
@@ -1228,6 +1247,13 @@ class CpuTimeInsideWsl(CpuCase):
         self.assertEqual((out.code, out.units["a"]["cpu"]), (0, None), out.said)
         self.assertEqual(out.launcher.reader.asks, [1.0])
         self.assertAlmostEqual(out.said[-1][0], 1.0 + 5.0, delta=0.01)  # wslcpu.FIRST_WAIT
+
+    def test_warden_is_told_no_time_of_a_unit_that_runs_there(self):
+        # With no limit nothing is read before the end, and an old one would mislead.
+        out = self.go([self.proc("a")], {"a": Plan(6.0, cpu=1.0)}, warden=True)
+        self.assertEqual(out.code, 0, out.said)
+        self.assertEqual([m.get("cpu") for _, m in out.warden.sent("ping")], [None])
+        self.assertEqual([m["cpu"] for _, m in out.warden.sent("done")], [6.0])
 
     def test_with_no_limit_it_is_read_at_the_end_alone(self):
         out = self.go([self.proc("a")], {"a": Plan(5.0, cpu=1.0)}, script=self.slow())

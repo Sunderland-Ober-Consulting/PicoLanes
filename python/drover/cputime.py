@@ -85,6 +85,19 @@ class CpuTime:
             return None if now is None else max(0.0, now - u.base)
         return u.said
 
+    def by_grant(self, flying):
+        """What the present tries of the units in `flying` have used so far, as Warden is told:
+        [grant, CPU seconds] for each one whose time is known. A reading inside WSL is asked for
+        a limit's sake alone, and may be as old as the unit: none is said of those."""
+        out = []
+        for u in flying:
+            if u.grant is None or u.meter is not None and u.by.spec.host == "wsl":
+                continue
+            used = self.used(u)
+            if used is not None:
+                out.append([u.grant, round(used, 3)])
+        return out
+
     def over(self, u):
         """Whether a running unit is past its limit, and that is enforced."""
         limit = u.spec.cpu

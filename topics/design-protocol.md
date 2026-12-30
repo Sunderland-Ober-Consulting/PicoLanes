@@ -302,6 +302,10 @@ cannot start one and hand it over: a process never leaves the job object it was 
 - **`ping`** with a `key` is answered by `pong` with that `key`, on any connection (built).
   Every Drover pings every 5 s, with the keys `p1`, `p2` and so on, and waits out a silent
   Warden (rule 9). Drover takes any message of Warden's as its answer.
+  **Drover's `ping` has `cpu`** where something runs whose time it knows (the owner, 2026-12-30): a list of
+  [`k`, CPU seconds of the present try]. Warden counts it in the job's `cpu` until that `k` ends or the next
+  ping says otherwise, and `done` then says the whole. It costs no wake more, and an earlier Warden ignores it.
+  Units inside WSL are not in it: their time is read only for a limit's sake, and at their end.
 - **Not built: `predict`**, which was to return the recorded time and weight of every unit Warden
   knows for this project and job. There is no history.
 

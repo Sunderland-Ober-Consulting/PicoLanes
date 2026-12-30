@@ -296,6 +296,16 @@ def _done(msg):
     return None
 
 
+def _ping(msg):
+    said = msg.get("cpu")
+    if said is not None and not (
+        isinstance(said, list)
+        and all(isinstance(x, list) and len(x) == 2 and _key(x[0]) and _secs(x[1]) for x in said)
+    ):
+        return "`cpu` is a list of [`k`, seconds], not %s" % _shown(said)
+    return None
+
+
 def _withdraw(msg):
     k = msg.get("k")
     if k is not None and not (isinstance(k, list) and all(_key(x) for x in k)):
@@ -340,6 +350,7 @@ def _stop(msg):
 
 CHECKS = {
     "hello": _hello,
+    "ping": _ping,
     "stop": _stop,
     "stopping": _now,
     "offer": lambda m: _list_of(m, "units", _unit_in_offer),

@@ -4587,6 +4587,20 @@ class Units(WardenCase):
         self.assertEqual(code, 0, said)
         self.assertGreaterEqual(seen["jobs"][0]["cpu"], 0.4)
 
+    def test_the_cpu_time_of_a_unit_that_runs_reaches_warden(self):
+        # The owner, 2026-12-30: a job of one long unit had none until the unit ended.
+        import drover.run
+
+        burn = "import time\nt = time.time()\nwhile time.time() - t < 3: pass\n"
+        with mock.patch.object(drover.run, "PING_EVERY", 0.2):
+            seen, (code, rec, said) = self.watch(
+                "c",
+                [{"name": "burn", "plain": True, "run": [sys.executable, "-c", burn]}],
+                lambda j: j["running"] == ["burn"] and (j["cpu"] or 0) > 0.1,
+            )
+        self.assertEqual(code, 0, said)
+        self.assertEqual(seen["jobs"][0]["done"], 0)
+
     def test_a_drover_that_names_no_units_is_shown_as_before(self):
         hello = self.server._hello
 

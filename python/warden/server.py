@@ -165,6 +165,7 @@ class Job:
         self.listed = {}  # a unit's name -> what its process listed of it, in order
         self.over = {}  # a unit's name -> ("done", result) or ("dropped", why)
         self.cpu = None  # CPU seconds its units said in `done`, summed
+        self.cpu_now = {}  # and those of what runs, by its `k`, as the last ping said them
         # A stop on request (spec/job-file.md section 10): whether its Drover takes one from
         # Warden (since release 0.20.0), and how it stops, as its Drover last said.
         self.takes_stop = hello.get("stop") is True
@@ -1139,6 +1140,8 @@ class Server:
                 )
             self._send(conn, {"t": "draining", "jobs": len(self.jobs), "pid": os.getpid()})
         elif t == "ping":
+            if job is not None:
+                job.cpu_now = {k: secs for k, secs in msg.get("cpu") or () if k in job.units}
             self._send(conn, {"t": "pong", "key": msg.get("key")})
         elif t == "stop":
             self._stop(conn, msg)
@@ -1851,6 +1854,7 @@ class Server:
         else:
             self.d.void(job.id, k, self.now(), msg.get("ran"))
         job.units.pop(k, None)
+        job.cpu_now.pop(k, None)
 
     # ------------------------------------------------------------------ a job's end
 
@@ -2382,7 +2386,9 @@ class Server:
             "total": units["listed"] if units and units["final"] else job.total,
             "units": units,
             "expected": expected,
-            "cpu": None if job.cpu is None else round(job.cpu, 3),
+            "cpu": None
+            if job.cpu is None and not job.cpu_now
+            else round((job.cpu or 0.0) + sum(job.cpu_now.values()), 3),
             "wait": wait,
             "builds": {
                 b: {"out": dj.out(b), "most": most}

@@ -1027,7 +1027,10 @@ class Session:
                         c.t0 += out.gap
         r.clock.hold(out.hold)
         if out.ping:
-            self.link.send({"t": "ping", "key": out.ping})
+            # With it what runs has used so far: `done` says a unit's only as it ends, and a job
+            # of one long unit was shown with no CPU time (the owner, 2026-12-30).
+            used = r.cpu.by_grant(r.flight.values())
+            self.link.send(dict({"t": "ping", "key": out.ping}, **({"cpu": used} if used else {})))
         if out.end:
             r.lost = True
             return out.end

@@ -65,8 +65,9 @@ owner's decisions in `topics/owner-decisions.md`.
   `topics/history-store.md` section 8, item 11). It reaches the machine with the next release and its swap. No release before
   can read them, which is no matter since Wardens only move forward, so `--uninstall` is no clean way back once it has
   run: **copy `history.db` aside before that swap** (SQLite's backup; 1.2 s for 185 MB). Tested by the parts `Stored`, style, docs and waits.
-- **`status` gives no CPU time for a unit that runs** (seen 2026-12-30): Warden adds a unit's as it ends, so a job of one long
-  unit shows none and looks idle. Offered to the owner as a small mend, not chosen yet.
+- **Committed since 0.34.1, in both: a job's CPU time counts the units that run** (the owner, 2026-12-30, "Let's do the status
+  fix"; `topics/design-protocol.md`, "Questions and liveness"), each 5 s with Drover's ping. It needs a Drover and a Warden of the next release.
+  `spec/monitor.md` calls that release 0.34.2: change it there if it gets another number.
 - **Jobs are run sparingly for now** (the owner, 2026-12-30: "run job parts selectively, only to test/try what we directly work on. For
   now."): no whole run of the tests without the owner's word while this stands.
 - **The shared services keep no checkout, once each project's job files say so** (stride's request; the owner, 2026-12-30, "Do it now"):

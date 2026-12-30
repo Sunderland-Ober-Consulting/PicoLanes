@@ -116,7 +116,7 @@ Warden answers with one `state` message (section 4) and from then on sends `even
 | `offered` | How many units Warden could start now if lanes and resources allowed |
 | `units` | What the job has to run, by name (below); `null` for a job whose Drover names none |
 | `expected` | When the job is expected to end (section 4d); `null` for a job whose Drover names no units |
-| `cpu` | The CPU seconds the job's units have used, as they said when they ended; `null` if none has said |
+| `cpu` | The CPU seconds the job's units have used: those that ended, as they said then, and since release 0.34.2 those that run, as the job's Drover last said, every 5 s. A unit that runs inside WSL counts once it has ended. It falls when a unit's run is not to count. `null` if none has said |
 | `wait` | What the job waits for with nothing of its own running, or `null`: `for`, a resource's name, `lanes` or `timing lanes`; `holder`, the name of the job that holds it, or `null`; and, for a service, `why` |
 | `stuck` | The job's Drover says that nothing of the job can go on but by a grant |
 | `stopping` | Since version 0.20: `graceful` when the job's Drover stops on request and lets what runs finish, `at once` when it ends the job at once (job-file.md section 10); else `null`. Whichever way the stop was asked, on Drover's standard input or by `drover stop` |
