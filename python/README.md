@@ -127,7 +127,7 @@ python -m drover try --job all.job.json --process petest --order shuffle
   copy left. `try` drives one copy only: it reports the units left as not run, with a warning and
   no error.
 
-- **A ninja build** (`"tool": "ninja"`, Windows only) is one unit holding one lane, and `run` is
+- **A ninja build** (`"tool": "ninja"`; on Windows, and on Linux since release 0.34.3) is one unit holding one lane, and `run` is
   its jobserver: each further lane that no unit wants is a token the build may take, and tokens
   are taken back when units wait. The width changes only when an edge ends. A plain process
   with a `width` and `"follows": true` (since release 0.9.0, version 0.9) is given and

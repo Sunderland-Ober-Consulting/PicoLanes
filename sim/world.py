@@ -68,7 +68,7 @@ LOOK = 0.001  # ninja looks at the semaphore this long after it gave an ended ed
 
 
 class _Semaphore:
-    """A semaphore made of numbers, with the parts of `drover.builds.WinSemaphore` that a
+    """A semaphore made of numbers, with the parts of `drover.builds.Semaphore` that a
     `Jobserver` uses. The thread that waits for tokens is a count: while it wants some, a token
     given back is its at once, and is posted to Drover, which reads of it `READ` later."""
 

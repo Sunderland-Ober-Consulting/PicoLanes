@@ -4519,7 +4519,7 @@ NINJA = os.environ.get("DROVER_TEST_NINJA") or os.path.join(
 )
 
 
-@unittest.skipUnless(sys.platform == "win32", "the jobserver is a semaphore of Windows")
+@unittest.skipUnless(supported.NINJA.on(), "ninja's builds are followed on Windows and Linux")
 class Ninja(unittest.TestCase):
     """A ninja build under the runner: its width follows the lanes that the units leave it."""
 
@@ -4569,6 +4569,26 @@ class Ninja(unittest.TestCase):
         for _ in range(2):
             js.arrived()
         self.assertEqual((js.out, js.came, js.take(1), js.out), (1, 0, 1, 0))
+
+    @unittest.skipUnless(supported.place() == "linux", "the jobserver is a fifo on Linux")
+    def test_the_fifo_is_the_user_s_and_goes_with_the_build(self):
+        import stat
+
+        from drover.run import Jobserver
+
+        # MAKEFLAGS is split at spaces, and the run's folder may have some.
+        with mock.patch.dict(os.environ, {"TMPDIR": os.path.join(self.dir, "a b")}):
+            js = Jobserver(lambda word: None)
+        flags = js.environment()[1]["MAKEFLAGS"]
+        self.assertEqual(len(flags.split()), 1, flags)
+        path = flags.split("=fifo:")[1]
+        mode = os.stat(path).st_mode
+        self.assertTrue(stat.S_ISFIFO(mode))
+        self.assertEqual(stat.S_IMODE(mode), 0o600)
+        before = set(os.listdir("/proc/self/fd"))
+        js.close()
+        self.assertFalse(os.path.exists(path))
+        self.assertEqual(len(before - set(os.listdir("/proc/self/fd"))), 3)
 
     def test_the_wait_for_tokens_is_lowered_and_raised(self):
         import queue
@@ -5376,7 +5396,7 @@ class Follows(unittest.TestCase):
         self.assertEqual(a[a.index(7) :][1:2], [2], (a, lanes))  # told seven, and then two
         self.assertEqual(max(b), 6, (b, lanes))
 
-    @unittest.skipUnless(sys.platform == "win32", "ninja's builds are followed only on Windows")
+    @unittest.skipUnless(supported.NINJA.on(), "ninja's builds are followed on Windows and Linux")
     def test_one_that_follows_beside_a_build_comes_to_an_even_share(self):
         # Six lanes. The build has its five tokens from its start and the tool one lane; the
         # tool, which ends first, comes to three as the build's edges end.
@@ -5405,7 +5425,7 @@ class Follows(unittest.TestCase):
         built = [u for u in rec["units"] if u["name"] == "build"][0]["build"]
         self.assertEqual((built["edges"], built["widest"]), (80, 6), lanes)
 
-    @unittest.skipUnless(sys.platform == "win32", "ninja's builds are followed only on Windows")
+    @unittest.skipUnless(supported.NINJA.on(), "ninja's builds are followed on Windows and Linux")
     def test_a_build_in_one_long_edge_gives_the_tokens_it_passed_over(self):
         # Found by a trial (topics/following-width.md section 15). Eight lanes. The build has
         # seven tokens from its start and one edge, of four seconds: it takes none of them and
@@ -5435,7 +5455,7 @@ class Follows(unittest.TestCase):
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (self.said, lanes))
         self.assertEqual(max(self.told("tool")), 6, lanes)
 
-    @unittest.skipUnless(sys.platform == "win32", "ninja's builds are followed only on Windows")
+    @unittest.skipUnless(supported.NINJA.on(), "ninja's builds are followed on Windows and Linux")
     def test_a_build_whose_short_edges_are_over_is_not_taken_to_want_more(self):
         # Found by a trial with the real ninja (topics/following-width.md section 19). Eight
         # lanes. Seven edges of the build end at 0.3 s and one runs for four seconds. Its last

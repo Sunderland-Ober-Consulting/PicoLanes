@@ -1855,6 +1855,9 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   **It is reset to this
   checkout's `main` when it is behind** (2026-12-27, "Reset it to main"), its stale changes
   discarded: then the 0.29.0 bump. Chosen over a second clone beside it, and over a stash.
+- **A ninja build runs on Linux, by a fifo** (2026-12-31, "Let's tackle other work that we could start now", of a
+  list that named it; `topics/linux.md` section 5). How is the session's choice, not read by the owner yet: the
+  fifo lies in the folder of the user's locks, and one that a killed Drover leaves is not cleaned up.
 - **The licence is MIT** (2026-12-26, "MIT"), as in the owner's public projects; chosen
   over Apache 2.0.
 - **Warden's defaults are worked out from the machine's own core count** (2026-12-26): "Warden's

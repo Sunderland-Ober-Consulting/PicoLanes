@@ -421,6 +421,8 @@ under it:
 - The tokens granted with the build's own lane are in the semaphore before ninja is started, so its
   first edges run no narrower than it was granted.
 - A killed ninja does not return its tokens, so Drover makes a fresh semaphore for each build.
+- On Linux, since release 0.34.3, the semaphore is a fifo in `/tmp/drover-<uid>`, which goes with the
+  build: `MAKEFLAGS` names it as `--jobserver-auth=fifo:PATH`.
 
 Drover ends a build that ignores the jobserver, as a fault of the job. Ninja 1.12.1 ignores
 the jobserver and runs 18 wide, as does a newer one that a wrapper gives `-j`. A build is
@@ -437,7 +439,7 @@ What the runner does besides (approved provisionally):
   whatever `env` says. A wrapper that restores a saved environment loses both this and the progress.
 - A build by an older ninja is a plain process with a `width` and no `tool`.
 
-To settle: a ninja run inside WSL, where the jobserver is a fifo and nothing could be tried.
+To settle: a ninja run inside WSL from Windows, whose fifo a Drover on Windows cannot hold.
 
 A unit of a Droverish process that starts ninja itself, such as a smoke test that builds
 something, is not covered: it lists `w` for the width it uses.

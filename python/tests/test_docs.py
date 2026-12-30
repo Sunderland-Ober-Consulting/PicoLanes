@@ -68,7 +68,7 @@ class Platforms(unittest.TestCase):
                 self.assertEqual(supported.place(), own)
                 self.assertEqual(supported.place("windows"), own)  # a job file's default host
                 self.assertEqual(supported.place("wsl"), "wsl")
-                self.assertEqual(supported.NINJA.on("windows"), system == "win32")
+                self.assertEqual(supported.NINJA.on("windows"), system != "darwin")
                 self.assertEqual(supported.CPU.on("windows"), system != "darwin")
                 self.assertFalse(supported.NINJA.on("wsl"))
                 self.assertEqual(supported.INSIDE_WSL.on(), system == "win32")

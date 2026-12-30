@@ -10,6 +10,7 @@ The simulator drives `Builds` and `Jobserver` too (sim/world.py).
 
 import os
 import re
+import sys
 import threading
 
 # What a ninja build is told to start every status line with: edges finished, edges in all, edges
@@ -104,19 +105,86 @@ class Build:
         return None
 
 
-class WinSemaphore:
-    """The semaphore of one ninja build: a named semaphore of Windows, which ninja 1.13 opens by
-    the name it finds in MAKEFLAGS, and a thread that waits for the tokens ninja gives back. It
-    holds the handles and the thread and nothing else; what the tokens mean is `Jobserver`'s.
+class Semaphore:
+    """The semaphore of one ninja build, which ninja 1.13 opens by the `name` it finds in
+    MAKEFLAGS, and a thread that waits for the tokens ninja gives back. It holds what the system
+    gave it and the thread and nothing else; what the tokens mean is `Jobserver`'s.
 
     `want(n)` has the thread take up to `n` tokens as ninja gives them back, and post each to the
     runner's queue; `came` counts those it took that the runner has not yet read of. `still()`
     has it wait for nothing, and returns once it does: `came` is then exact. The simulator gives
-    a `Jobserver` a semaphore of its own with these same parts (sim/world.py)."""
+    a `Jobserver` a semaphore of its own with these same parts (sim/world.py).
+
+    What it is made of is the system's: `WinSemaphore` and `FifoSemaphore` say how it is made
+    (`_make`), how a token is put (`release`) and taken (`try_take`), how the thread waits for one
+    or to be woken (`_token`, `_wake`), and how all of it goes (`_unmake`)."""
+
+    def __init__(self, post):
+        self._make()
+        self._lock = threading.Condition()
+        self._want, self._stop, self._post = 0, False, post
+        self._idle = False  # the thread waits for no token
+        self.came = 0  # tokens the thread got and the runner has not yet read of
+        self._thread = threading.Thread(target=self._wait, daemon=True)
+        self._thread.start()
+
+    def _wait(self):
+        while True:
+            with self._lock:
+                while self._want <= 0 or self._stop:
+                    self._idle = True
+                    self._lock.notify_all()
+                    if self._stop:
+                        return
+                    self._lock.wait()
+                self._idle = False
+            if self._token():
+                with self._lock:
+                    self._want = max(0, self._want - 1)
+                    self.came += 1
+                self._post()
+
+    def still(self):
+        """Have the thread wait for nothing, and see that it does. Returns `came`."""
+        with self._lock:
+            self._want = 0
+            if not self._idle:
+                self._wake()
+                while not self._idle and self._thread.is_alive():
+                    self._lock.wait(1.0)
+            return self.came
+
+    def wanted(self):
+        """How many came, and how many the thread waits for: read together."""
+        with self._lock:
+            return self.came, self._want
+
+    def want(self, n):
+        with self._lock:
+            self._want = max(0, n)
+            self._lock.notify_all()
+
+    def read(self):
+        """The runner has read of a token that the thread got."""
+        with self._lock:
+            self.came -= 1
+
+    def close(self):
+        with self._lock:
+            self._stop = True
+            self._lock.notify_all()
+        self._wake()
+        self._thread.join(2)
+        if not self._thread.is_alive():
+            self._unmake()
+
+
+class WinSemaphore(Semaphore):
+    """A named semaphore of Windows."""
 
     INFINITE = 0xFFFFFFFF
 
-    def __init__(self, post):
+    def _make(self):
         import ctypes
 
         k = self._k = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -145,54 +213,13 @@ class WinSemaphore:
         if not self._sem or not self._evt:
             raise OSError("cannot make a semaphore for the build")
         self._both = (ctypes.c_void_p * 2)(self._evt, self._sem)
-        self._lock = threading.Condition()
-        self._want, self._stop, self._post = 0, False, post
-        self._idle = False  # the thread waits for no token
-        self.came = 0  # tokens the thread got and the runner has not yet read of
-        self._thread = threading.Thread(target=self._wait, daemon=True)
-        self._thread.start()
 
-    def _wait(self):
-        while True:
-            with self._lock:
-                while self._want <= 0 or self._stop:
-                    self._idle = True
-                    self._lock.notify_all()
-                    if self._stop:
-                        return
-                    self._lock.wait()
-                self._idle = False
-            # The event is looked at first, so once it is set no token is taken.
-            if self._k.WaitForMultipleObjects(2, self._both, False, self.INFINITE) == 1:
-                with self._lock:
-                    self._want = max(0, self._want - 1)
-                    self.came += 1
-                self._post()
+    def _token(self):
+        # The event is looked at first, so once it is set no token is taken.
+        return self._k.WaitForMultipleObjects(2, self._both, False, self.INFINITE) == 1
 
-    def still(self):
-        """Have the thread wait for nothing, and see that it does. Returns `came`."""
-        with self._lock:
-            self._want = 0
-            if not self._idle:
-                self._k.SetEvent(self._evt)
-                while not self._idle and self._thread.is_alive():
-                    self._lock.wait(1.0)
-            return self.came
-
-    def wanted(self):
-        """How many came, and how many the thread waits for: read together."""
-        with self._lock:
-            return self.came, self._want
-
-    def want(self, n):
-        with self._lock:
-            self._want = max(0, n)
-            self._lock.notify_all()
-
-    def read(self):
-        """The runner has read of a token that the thread got."""
-        with self._lock:
-            self.came -= 1
+    def _wake(self):
+        self._k.SetEvent(self._evt)
 
     def release(self, n):
         return bool(self._k.ReleaseSemaphore(self._sem, n, None))
@@ -200,15 +227,76 @@ class WinSemaphore:
     def try_take(self):
         return self._k.WaitForSingleObject(self._sem, 0) == 0
 
-    def close(self):
-        with self._lock:
-            self._stop = True
-            self._lock.notify_all()
-        self._k.SetEvent(self._evt)
-        self._thread.join(2)
-        if not self._thread.is_alive():
-            self._k.CloseHandle(self._sem)
-            self._k.CloseHandle(self._evt)
+    def _unmake(self):
+        self._k.CloseHandle(self._sem)
+        self._k.CloseHandle(self._evt)
+
+
+class FifoSemaphore(Semaphore):
+    """A fifo, for Linux: a token is a byte that lies in it (GNU make's jobserver, version 4.4,
+    `--jobserver-auth=fifo:PATH`). It is in the folder of the user's locks and not in the run's:
+    MAKEFLAGS is split at its spaces, which a path under TMPDIR may have."""
+
+    def _make(self):
+        from lanebase import posix
+
+        self._path = os.path.join(
+            posix.lock_folder(), "js-%d-%s" % (os.getpid(), os.urandom(6).hex())
+        )
+        self.name = "fifo:" + self._path
+        os.mkfifo(self._path, 0o600)
+        # Open for both, so that it opens with no ninja there, and what lies in it stays as one
+        # ninja closes it and the next opens it.
+        self._fifo = os.open(self._path, os.O_RDWR | os.O_NONBLOCK)
+        self._woken, self._waker = os.pipe()
+        os.set_blocking(self._woken, False)
+        os.set_blocking(self._waker, False)
+
+    def _token(self):
+        import select
+
+        poll = select.poll()
+        poll.register(self._woken, select.POLLIN)
+        poll.register(self._fifo, select.POLLIN)
+        while True:
+            ready = {fd for fd, _ in poll.poll()}
+            # The waker is looked at first, so once it is written to no token is taken.
+            if self._woken in ready:
+                os.read(self._woken, 4096)
+                return False
+            if self.try_take():  # else ninja was quicker
+                return True
+
+    def _wake(self):
+        try:
+            os.write(self._waker, b"!")
+        except BlockingIOError:
+            pass  # full of wakes that are not read yet
+
+    def release(self, n):
+        try:
+            return os.write(self._fifo, b"+" * n) == n
+        except BlockingIOError:
+            return False
+
+    def try_take(self):
+        try:
+            return len(os.read(self._fifo, 1)) == 1
+        except BlockingIOError:
+            return False
+
+    def _unmake(self):
+        for fd in (self._fifo, self._woken, self._waker):
+            os.close(fd)
+        try:
+            os.unlink(self._path)
+        except OSError:
+            pass
+
+
+def semaphore(post):
+    """The semaphore of a build on this system."""
+    return (WinSemaphore if sys.platform == "win32" else FifoSemaphore)(post)
 
 
 class Jobserver(Build):
@@ -226,10 +314,10 @@ class Jobserver(Build):
     cost a build one token more than was asked of it (found 2026-12-11, release 0.17.2). So
     `take` and `reclaim` first have the thread stand still (`_still`), and `came` is then exact.
 
-    `sem` is a `WinSemaphore` unless one is given (the simulator's)."""
+    `sem` is the system's (`semaphore`) unless one is given (the simulator's)."""
 
     def __init__(self, post, sem=None):
-        self.sem = sem if sem is not None else WinSemaphore(lambda: post(("token", self, None)))
+        self.sem = sem if sem is not None else semaphore(lambda: post(("token", self, None)))
         self.name = self.sem.name
         self.out = 0
         self.closed = False

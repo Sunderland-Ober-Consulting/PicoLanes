@@ -29,7 +29,7 @@ exit code, in `drover/report.py`.
 | 5.4, 5.5 Copies, unit size | Copies up to `copies`, with no reckoning of a start-up's worth. No grouping |
 | 5.6 Limits | Wall limits; CPU limits. Not: Warden's defaults, the limit from history, `on_timeout` |
 | 6.2, 6.3 Python, Node.js | `serve` in both; Node.js one unit at a time; `follow()` in Node.js. Not: the vitest gate |
-| 6.4 Ninja | Built, on Windows, alone and under Warden |
+| 6.4 Ninja | Built: on Windows, alone and under Warden; on Linux, alone |
 | 6.5, 6.6 Test libraries, cases | Not built. Cases come only from a process that speaks Droverish |
 | 7, 7a. WSL, Linux | Built otherwise: a `wsl.exe` for each process, no Linux Drover, no relay |
 
@@ -185,7 +185,7 @@ format. A failed run never has to be repeated verbosely to see what failed.
   5a).
 - **A command that is a batch file** (`npx`, `npm`) is started through `cmd.exe`; the checker
   refuses what cannot be quoted there.
-- **A ninja build** needs ninja 1.13 or later and is for Windows; the checker refuses `-j` in
+- **A ninja build** needs ninja 1.13 or later; the checker refuses `-j` in
   its command and a `width` beside `tool`.
 - **Before anything starts, Drover checks the whole file.** `python -m drover check` does only this.
 - **Selection is Drover's**, so it is the same in every project: `--only`, `--exclude`, `--list`,
@@ -443,8 +443,8 @@ resources) is not written; no project needs it. No pytest support: no project in
     width changes only when an edge ends, both ways.
   - **Under Warden** the tokens are Warden's grants, kept to a `level` (design-server 4.5).
     Drover also takes `CMAKE_BUILD_PARALLEL_LEVEL` out of the build's
-    environment. Windows only: inside WSL there is no jobserver (Ubuntu's ninja is 1.11.1), and
-    one there is an option for the future.
+    environment. On Windows, and in a run on Linux by a fifo (`topics/linux.md` section 5); a
+    process inside WSL started from Windows has no jobserver, an option for the future.
   - **A ninja that ignores the jobserver is ended**: when a status line shows two or more edges
     running before ninja has printed `ninja: Jobserver mode detected`, with exit code 2. One edge
     at a time is let through. **The ninja to use is Visual Studio 18's, 1.13.2.** A native C IDE

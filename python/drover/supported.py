@@ -67,10 +67,10 @@ PRIORITY = Part(
 NINJA = Part(
     row='`tool: "ninja"`',
     windows=True,
-    linux=False,
+    linux=True,
     wsl=False,
     other=False,
-    lacking="a ninja build is run by this runner on Windows only",
+    lacking="a ninja build is run by this runner on Windows and Linux only, not inside WSL",
 )
 LOCK = Part(
     row="`lock` on a tree request",

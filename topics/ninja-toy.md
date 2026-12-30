@@ -8,7 +8,8 @@ section 6a).
 
 In `python/drover/run.py` and `builds.py`, for a plain process marked `"tool": "ninja"`:
 
-- **A semaphore for each build.** The class `WinSemaphore`, for a `Jobserver`, makes a named semaphore with no tokens and
+- **A semaphore for each build.** The class `WinSemaphore`, for a `Jobserver`, makes (on Linux
+  `FifoSemaphore`) a named semaphore with no tokens and
   names it in `MAKEFLAGS` (`--jobserver-auth=<name>`, nothing else in the value). The name is new
   for every build, since a killed ninja does not return its tokens.
 - **One lane for the build itself**, the slot ninja always has. Every further lane is a token.
@@ -32,7 +33,8 @@ In `python/drover/run.py` and `builds.py`, for a plain process marked `"tool": "
   it a `-j`).
 - A build that passes having printed neither a status line, nor the jobserver line, nor
   `ninja: no work to do` gets a warning: it cannot be told whether it kept to its lanes.
-- A ninja build whose host is `wsl`, or a runner that is itself inside WSL, is refused.
+- A ninja build whose host is `wsl` is refused. A runner on Linux, inside WSL or not, is the build's
+  jobserver by a fifo (`linux.md` section 5).
 
 The runner writes `lanes.log` beside `result.json` for every job: a line for each unit's
 start and end and each movement of tokens, with the time and the lanes counted in use after it. A
@@ -88,6 +90,4 @@ therefore an empty file of its own, named for what it says.
 - **The units' side of "units first" has no limit.** A long queue of units keeps the build at one
   lane until it is empty.
 - **A token is not a lane for an LTCG link** (four threads by default).
-- **WSL** has no ninja of 1.13, and its make is 4.3, older than ninja's Linux jobserver needs:
-  untried.
 - **A real build** (compilers, a generator step, a link) has not been run under it.

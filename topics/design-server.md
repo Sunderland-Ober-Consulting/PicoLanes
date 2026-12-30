@@ -374,7 +374,7 @@ and are marked.
 
 ### 4.5 A ninja build
 
-**As built:** all of it, on Windows ([ninja-toy.md](ninja-toy.md) for the semaphore;
+**As built:** all of it, on Windows ([ninja-toy.md](ninja-toy.md) for the semaphore, [linux.md](linux.md) section 5 for a run on Linux;
 needs ninja 1.13 or later).
 Three things in the runner are not in this text's rules, and are listed after them. A process
 that follows the lanes (`"follows": true`; [following-width.md](following-width.md)) is a build

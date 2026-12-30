@@ -2,9 +2,10 @@
 
     fakeninja.py new|late|old|regen|slow EDGES SECONDS [LONG]
 
-`new` behaves as ninja 1.13 does under a jobserver, as measured on 2026-11-29: it opens the
-semaphore named in MAKEFLAGS, says so, keeps one slot of its own, takes a token for every further
-edge, looks for tokens only at its start and when an edge ends, and gives a token back as its edge
+`new` behaves as ninja 1.13 does under a jobserver, as measured on 2026-11-29 on Windows: it opens
+the semaphore named in MAKEFLAGS (on Linux a fifo, by ninja's documentation), says so, keeps one
+slot of its own, takes a token for every further edge, looks for tokens only at its start and when
+an edge ends, and gives a token back as its edge
 ends. `old` behaves as 1.12 does: it ignores the semaphore and starts every edge at once. Both
 print one status line per finished edge, in the form NINJA_STATUS asks for. `regen` is `new`
 after a pass that brings the manifest up to date, as CMake's build does (measured on ninja
@@ -40,6 +41,41 @@ import threading
 import time
 
 
+class WinTokens:
+    def __init__(self, name):
+        self.k = k = ctypes.WinDLL("kernel32")
+        k.OpenSemaphoreW.restype = ctypes.c_void_p
+        k.OpenSemaphoreW.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_wchar_p]
+        k.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+        k.ReleaseSemaphore.argtypes = [ctypes.c_void_p, ctypes.c_long, ctypes.c_void_p]
+        self.sem = k.OpenSemaphoreW(0x1F0003, False, name)
+        if not self.sem:
+            raise OSError("no such semaphore")
+
+    def take(self):
+        return self.k.WaitForSingleObject(self.sem, 0) == 0
+
+    def give(self):
+        self.k.ReleaseSemaphore(self.sem, 1, None)
+
+
+class FifoTokens:
+    def __init__(self, name):
+        if not name.startswith("fifo:"):
+            raise OSError("no fifo")
+        self.r = os.open(name[5:], os.O_RDONLY | os.O_NONBLOCK)
+        self.w = os.open(name[5:], os.O_WRONLY | os.O_NONBLOCK)
+
+    def take(self):
+        try:
+            return len(os.read(self.r, 1)) == 1
+        except BlockingIOError:
+            return False
+
+    def give(self):
+        os.write(self.w, b"+")
+
+
 def note(what, name):
     open(
         os.path.join(os.environ["DROVER_TEST_TIMES"], "%s %s %.3f" % (what, name, time.time())), "w"
@@ -68,12 +104,10 @@ def main():
         flags = os.environ.get("MAKEFLAGS", "")
         name = [w.split("=", 1)[1] for w in flags.split() if w.startswith("--jobserver-auth=")]
         if name:
-            k = ctypes.WinDLL("kernel32")
-            k.OpenSemaphoreW.restype = ctypes.c_void_p
-            k.OpenSemaphoreW.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_wchar_p]
-            k.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
-            k.ReleaseSemaphore.argtypes = [ctypes.c_void_p, ctypes.c_long, ctypes.c_void_p]
-            sem = k.OpenSemaphoreW(0x1F0003, False, name[0])
+            try:
+                sem = (WinTokens if sys.platform == "win32" else FifoTokens)(name[0])
+            except OSError:
+                pass
             if sem and late:
                 found = "ninja: Jobserver mode detected: " + flags
             elif sem:
@@ -104,7 +138,7 @@ def main():
                 pass
             elif not own_slot_used:
                 own_slot_used = True
-            elif k.WaitForSingleObject(sem, 0) == 0:
+            elif sem.take():
                 token = True
             else:
                 break
@@ -113,7 +147,7 @@ def main():
             running += 1
         i, token = ended.get()
         if token:
-            k.ReleaseSemaphore(sem, 1, None)
+            sem.give()
         elif sem:
             own_slot_used = False
         finished += 1

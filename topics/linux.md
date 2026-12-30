@@ -151,7 +151,28 @@ lowered by the next reading, as root only), and seven tests of `test_drover.Run`
 limits that were Windows only (`METERED`). All but the test of a pass stamped ahead, added after
 the plain run, failed on the code before, on a copy in the clone.
 
-## 5. Not yet put
+## 5. A ninja build, in no release yet
 
-- ninja's jobserver on Linux (a FIFO, ninja 1.13 or later); what `host: "wsl"` means there
-  (such a job file is refused); a service's `ready.pipe` there.
+Since 2026-12-31 (the owner: "Let's tackle other work that we could start now"), for release 0.34.3.
+
+- **The jobserver is a fifo** (`drover/builds.py`, `FifoSemaphore`), a token a byte that lies in it,
+  as GNU make 4.4 has it and ninja 1.13 reads it: `--jobserver-auth=fifo:PATH` in `MAKEFLAGS`. The
+  thread that waits for tokens is the one of Windows (`Semaphore`), which holds what the two share;
+  here it waits by `poll` on the fifo and on a pipe that wakes it. What the runner does with the
+  tokens is the same code on both.
+- **It is `js-<pid>-<random>` in `/tmp/drover-<uid>`,** the folder of the user's locks, 0600, and not
+  in the run's folder: `MAKEFLAGS` is split at its spaces, which a `TMPDIR` may have. It goes with
+  the build. A Drover ended by SIGKILL leaves it, a file of no size that nothing cleans up.
+- **Drover holds it open for reading and writing,** so that it opens with no ninja there, and the
+  tokens in it stay as one ninja closes it and the next opens it.
+- **Ubuntu 24.04's own ninja is 1.11.1,** which ignores a jobserver: its build is ended at two edges at
+  once, as on Windows. It is a plain process with a `width` until there is a newer one.
+
+**Tested** by `test_drover.Ninja` and the three tests of a build beside a tool that follows, on Linux as on
+Windows, with the stand-in ninja (`fixtures/fakeninja.py`), which opens the fifo as ninja's documentation
+says. **Not tried with a real ninja of 1.13 on Linux:** there is none in WSL
+here. `DROVER_TEST_NINJA` names one for the two tests that want it.
+
+## 6. Not yet put
+
+- What `host: "wsl"` means on Linux (such a job file is refused); a service's `ready.pipe` there.

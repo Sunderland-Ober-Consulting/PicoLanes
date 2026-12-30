@@ -48,8 +48,8 @@ owner's decisions in `topics/owner-decisions.md`.
    `python/tests/runs.csv` changed and not committed holds the lines of runs since the last
    commit: commit it (below, "In hand").
 2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. What could come is
-   under "In hand" and "Open"; none is chosen. Small ones that need no lanes to speak of:
-   the rows "later" of the review of 0.33.0. Held by the owner: a Linux Drover inside
+   under "In hand" and "Open"; none is chosen. The rate of short units is not minded at the moment (the owner,
+   2026-12-31; "later we may tackle it"). Held by the owner: a Linux Drover inside
    WSL as a client of the Windows Warden ("Not now", 2026-12-29). Each mend has a test that fails on
    the code before, run on a copy (`topics/testing.md`). Work is started only at the owner's word.
 3. For work on Lookout, Warden's messages or the history, read `topics/lookout.md` (sections 3, 9
@@ -58,6 +58,12 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## In hand
 
+- **Committed since 0.34.2, for a release 0.34.3 that is not made:** a ninja build on Linux (`topics/linux.md` section 5),
+  and the rows "later" of the review of 0.33.0: WK-6, WK-7 and DV-8 in the package, LK-4's test and LK-6 in Lookout. Run
+  on 2026-12-31: parts of the tests on Windows and in the WSL clone, `--sim` and Lookout's job; no whole run.
+  **Not tried: a real ninja of 1.13 on Linux,** since WSL here has 1.11.1. The release's row in `spec/CHANGES.md` is to be written with it.
+- **Choices of the session in these, not read by the owner yet:** the fifo's place, and that one a killed Drover leaves stays
+  (`topics/linux.md` section 5); that a reading of `/proc` fails only for lack of descriptors or memory, against the reviewer's advice (WK-7).
 - **In release 0.34.2:** a Drover's standard input ends in that Drover, in the spec (job-file.md section 10)
   and in Drover (`process.take_stdin`). How a pipe can be waited for on Windows, and why Drover
   goes on as it does, is in `topics/owner-decisions.md` ("A Drover's standard input ends in that Drover").
@@ -80,7 +86,7 @@ owner's decisions in `topics/owner-decisions.md`.
   Mended: LK-1 to LK-3, and WK-1 to WK-3, in release 0.33.1. WK-4 and WK-5 in 0.34.0. DV-1, DV-5 and DV-6 in
   0.34.1 (Drover's; the owner, 2026-12-30, "Fix those"). DV-2 to DV-4 and DV-7, the tests' own tools, after it ("Mend the test
   tools"). WK-8, WK-9 and LK-5 after that, at the
-  owner's word, in 0.34.2. Left are its rows "later".
+  owner's word, in 0.34.2. Its rows "later" since, in no release yet. None is left.
 - **Warden looks for the install manager's launchers in every Drover's place** (the owner, 2026-12-30, "Build it"; `topics/llvm-cache.md`
   section 8h), since release 0.34.1. An idle Drover used 0.15 of a processor and uses none now. It needs
   both: a Warden of the release, which the machine's is, and each project's pin moved to it. Measured on 2026-12-30 over 15 s:
@@ -136,8 +142,9 @@ owner's decisions in `topics/owner-decisions.md`.
   Warden is held by the owner. Telling those sessions of their load was offered, and the owner chose tests that are robust to load instead.
 - **The WSL clone** (`/root/lanes-trial`) is at the commit the last release check checked, `6e82cf0` by the check's record. The check resets
   it; reset it by hand before a Linux run of one's own.
-- **Not tried on real work:** the LLVM cache service at two threads and two lanes (`lease-v6-t2-1` and `-2`, since 0.25.1);
-  the install manager's `python` alias kept in a project's real job (since 0.24.4, `topics/llvm-cache.md` section 8h).
+- **The LLVM cache service at two threads and two lanes** (`lease-v6-t2-2`) was seen on 2026-12-31 held by two projects'
+  jobs at once, its two lanes counted. How well it served them was not looked at.
+- **Not tried on real work:** the install manager's `python` alias kept in a project's real job (since 0.24.4, `topics/llvm-cache.md` section 8h).
 
 - **One more project runs jobs under this machine's Warden, and stays unnamed here:** it is private (`WIP.md`, "What is never
   done"). It is told of releases since 2026-12-31. `drover status` shows it when it runs.
@@ -159,8 +166,8 @@ owner's decisions in `topics/owner-decisions.md`.
   `topics/owner-decisions.md`, "Making PicoLanes public"). Found in the survey: a launcher project's 48 job
   files need Drover (43 start services from `modules/Warden/services/`), so it has no path
   without it. The alone mode's locks, containment
-  and CPU time, Windows-only then, are built for Linux since (`topics/linux.md`); `tool: "ninja"`
-  is still Windows-only. **The history is filtered twice** (`git filter-repo` 2.47.0, 2026-12-26).
+  and CPU time, Windows-only then, are built for Linux since (`topics/linux.md`), and `tool: "ninja"`
+  since 2026-12-31, in no release yet. **The history is filtered twice** (`git filter-repo` 2.47.0, 2026-12-26).
   The first: the rules file is `WIP.md` throughout, a gitignored `CLAUDE.md` of the line `@WIP.md`
   forwards to it, and no commit message carries a Claude line. The second: 25 notes about other
   projects are in no commit, and names, paths and session names are replaced in every past version

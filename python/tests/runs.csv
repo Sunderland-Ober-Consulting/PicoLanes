@@ -194,3 +194,7 @@ when,platform,commit,dirty,kind,words,tests,ran,passed,failed,skipped,wall,verdi
 2026-12-31 00:26:40,windows,6b96ae0d5ae8,yes,part,--only tests/test_docs.*,937,15,15,0,0,8,PASS,,,,,,
 2026-12-31 00:27:18,windows,80966701d048,yes,part,--only tests/test_docs.*,937,15,15,0,0,9,PASS,,,,,,
 2026-12-31 00:28:15,windows,80966701d048,yes,part,--only tests/test_docs.*,937,15,15,0,0,5,PASS,,,,,,
+2026-12-31 00:51:37,windows,e8b4f6d5f60e,yes,part,--only tests/test_style.* --only tests/test_docs.* --only tests/test_drover.Ninja.* --only tests/test_drover_clock.CpuTimeInsideWsl.* --only *test_a_container_s_cpu_quota*,940,37,34,2,1,20,FAIL,test_docs.Platforms.test_each_part_s_row_names_the_places_it_is_done_in test_style.Style.test_the_linter_finds_no_mistake,,,,,
+2026-12-31 00:54:02,windows,e8b4f6d5f60e,yes,part,--only tests/test_style.* --only tests/test_docs.* --only tests/test_drover.Ninja.* --only tests/test_drover.Follows.* --only tests/test_drover_clock.* --only tests/test_suite.* --only *test_a_container_s_cpu_quota*,940,150,149,0,1,33,PASS,,,,,,
+2026-12-31 00:56:04,windows,e8b4f6d5f60e,yes,part,--only tests/test_style.* --only tests/test_docs.* --only tests/test_drover.Ninja.* --only tests/test_warden.Builds.*,940,37,36,0,1,25,PASS,,,,,,
+2026-12-31 00:57:23,windows,e8b4f6d5f60e,yes,part,--only tests/test_style.* --only tests/test_docs.* --only tests/test_release.*,940,35,35,0,0,5,PASS,,,,,,
