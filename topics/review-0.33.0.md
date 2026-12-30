@@ -57,7 +57,7 @@ Mended next (the owner, the same day: "Fix those"): **WK-4,** a reload that take
 are loaded as its records are, and `since` is right with `earlier`
 (`test_the_brake_s_snapshots_are_kept_on_disk`). The session read the code of WK-5 first: it is as reported.
 
-Then Drover's results in rare cases (the owner, the same day: "Fix those"), not in a release yet:
+Then Drover's results in rare cases (the owner, the same day: "Fix those"), in release 0.34.1:
 
 - **DV-1:** a repeated unit whose last try ends after a stop, before its Nth, is cut short like one that waited
   (`tries.settle`; `Repeat.test_a_unit_in_flight_at_a_stop_is_not_a_pass`).

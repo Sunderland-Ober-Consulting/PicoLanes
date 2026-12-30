@@ -233,7 +233,7 @@ samples); builds for win64; three or more builds at once.
   copy's job. The cost: one
   call each 0.2 s for the table of the machine's processes, some 15 ms of a processor, and the program
   of each new process read once.
-- **Warden looks for every Drover** (the owner, 2026-12-30, "Build it"; in no release yet). Each Drover
+- **Warden looks for every Drover** (the owner, 2026-12-30, "Build it"; since release 0.34.1). Each Drover
   looked by itself, its job idle or not, and in two lists: 0.151 of a processor each (four idle Drovers, 20 s; 0.000
   with the looking off), some 2 for the 13 that ran that evening. By the one call it was 0.047. Now a
   Drover whose Warden says that it looks does so itself once as its job begins, and after that only from

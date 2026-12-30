@@ -6,7 +6,7 @@ tests fail on timing, and long serial suites keep you waiting. PicoLanes shares 
 them: each run asks for processors and locks, gets them when they are free, and spreads its own
 work over what it was given.
 
-**Release 0.34.0**, tagged `spec-0.34.0`: version 0.34 of the specification. What each version
+**Release 0.34.1**, tagged `spec-0.34.1`: version 0.34 of the specification. What each version
 and release brought, and which Drover or Warden it needs, is in `spec/CHANGES.md`. A job file and
 a program written for an earlier version run unchanged, but for the rows marked "Older files"
 there: each version added fields and took nothing away. Below 1.0 a new minor version may break the last one; a patch never does.
@@ -46,7 +46,7 @@ A project takes this repository as a git submodule, or a plain clone, at a relea
 
 ```
 git submodule add https://github.com/Sunderland-Ober-Consulting/PicoLanes.git modules/PicoLanes
-git -C modules/PicoLanes checkout spec-0.34.0
+git -C modules/PicoLanes checkout spec-0.34.1
 ```
 
 Drover runs with the checkout's `python` folder on `PYTHONPATH`; `bin\drover.cmd` on Windows and

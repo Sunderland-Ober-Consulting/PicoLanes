@@ -7,9 +7,9 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## Where things stand
 
-- **The spec is at version 0.34; the newest release is `spec-0.34.0`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.34.0..` lists what is committed since:
-  as this was written, documents, and Drover's results in rare cases ("In hand").
+- **The spec is at version 0.34; the newest release is `spec-0.34.1`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.34.1..` lists what is committed since:
+  as this was written, documents alone.
 - **Pushed by the owner,** as read with `git ls-remote` on 2026-12-30 in the evening: every tag up to `spec-0.34.0`, and `main` at `0ae78aa`.
   `git log origin/main..` lists what is not pushed.
 - **The machine's Warden runs 0.34.0** (process 4452, since 2026-12-30 14:18, by `--replace` at the owner's word, under one job,
@@ -59,13 +59,13 @@ owner's decisions in `topics/owner-decisions.md`.
 - **To look at after some days of 0.33.1** (the machine's Warden since 2026-12-30 02:24): whether lanes kept for a wide unit stand idle less, now that a one-lane
   unit whose list expects nothing is let through by the history (the owner, 2026-12-30, "Use the history"; `dispatch.Offer.short`).
 - **The review of what changed, after 0.33.0** (2026-12-30, `topics/review-0.33.0.md`): 23 findings, none critical.
-  Mended: LK-1 to LK-3, and WK-1 to WK-3, in release 0.33.1. WK-4 and WK-5 in 0.34.0. DV-1, DV-5 and DV-6 after it, in no
-  release yet (Drover's; the owner, 2026-12-30, "Fix those"): the next one's row in `spec/CHANGES.md` is to name them. Its
+  Mended: LK-1 to LK-3, and WK-1 to WK-3, in release 0.33.1. WK-4 and WK-5 in 0.34.0. DV-1, DV-5 and DV-6 in
+  0.34.1 (Drover's; the owner, 2026-12-30, "Fix those"). Its
   table has the order the session proposes for the rest; the owner has not chosen what is next.
 - **Warden looks for the install manager's launchers in every Drover's place** (the owner, 2026-12-30, "Build it"; `topics/llvm-cache.md`
-  section 8h): committed, in no release yet. An idle Drover used 0.15 of a processor and uses none now. It needs
-  both: the machine's Warden swapped to the release (the owner's word), and each project's pin moved to it. The next release's row in
-  `spec/CHANGES.md` is to name it. To look at then: how often a real job has a launcher of its own, which is what the saving hangs on.
+  section 8h), since release 0.34.1. An idle Drover used 0.15 of a processor and uses none now. It needs
+  both: the machine's Warden swapped to the release (the owner's word), and each project's pin moved to it.
+  To look at then: how often a real job has a launcher of its own, which is what the saving hangs on.
 - **The session's choices not yet read by the owner:** those of these last three mends (`topics/owner-decisions.md`, "Of the review
   of 0.33.0"), those of the looking for launchers (there, "No process escapes a job"), and that `llvm-cache`'s declaration was changed as tbbroker's was.
 - **The session's choices of release 0.33.0 are read and settled** (the owner, 2026-12-30; `topics/owner-decisions.md`): two stand, three

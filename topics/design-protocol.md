@@ -339,7 +339,7 @@ cannot start one and hand it over: a process never leaves the job object it was 
   ([ports.md](ports.md)). `times` (since release 0.18.1) has the expected seconds of each of
   the job's units with a passing run on record, by name, for the order of its offers
   ([chain-order.md](chain-order.md)).
-- **`launcher`** (built, in no release yet), `{"t":"launcher","pid":1234,"parent":987}`: Warden saw a launcher of the
+- **`launcher`** (since release 0.34.1), `{"t":"launcher","pid":1234,"parent":987}`: Warden saw a launcher of the
   install manager's for the first time. It goes to every welcomed job whose `hello` asked for it, whoever
   started the launcher; Drover sees by the two numbers whether it is its own, and if so looks for itself
   until it has gone. `welcome` says `"launchers": true` where Warden does this. Without that, and
