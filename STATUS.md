@@ -10,11 +10,12 @@ owner's decisions in `topics/owner-decisions.md`.
 - **The spec is at version 0.33; the newest release is `spec-0.33.1`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.33.1..` lists what is committed since:
   as this was written, documents alone.
-- **Pushed by the owner,** as read with `git ls-remote` in the night of 2026-12-29: every tag up to
-  `spec-0.33.0` (tag object `aebc47f3a720`, on `03a0c8a`), and `main` at `b99acbb`. `git log origin/main..` lists
-  what is not pushed.
+- **Pushed by the owner,** as read with `git ls-remote` in the night of 2026-12-30: every tag up to
+  `spec-0.33.0` (tag object `aebc47f3a720`, on `03a0c8a`), and `main` at `6ddb64c`. **`spec-0.33.1` is not pushed yet** (tag object
+  `9b88a38ae030`, on `2af410b`). `git log origin/main..` lists what is not pushed.
 - **The machine's Warden runs 0.33.0** (process 50736, since 2026-12-29 23:34, by `--replace` at the
-  owner's word). Installed beside it are 0.31.1 and 0.32.0, the last three kept (`bin\warden.cmd
+  owner's word). Installed beside it are 0.32.0 and 0.33.1, the last three kept; the next run that finds Warden idle has it
+  replaced by 0.33.1, and a swap before that waits for the owner's word (`bin\warden.cmd
   --installed`; `topics/installed-warden.md`). It has the defaults for what its settings do not name: the brake (14, 13
   and 2 s) and `wall`, 2 hours. A swap under running jobs is `bin\warden.cmd --replace`, each use the
   owner's word (`topics/replace-under-jobs.md`): done thirteen times to 2026-12-29, with up to twelve
@@ -23,7 +24,9 @@ owner's decisions in `topics/owner-decisions.md`.
   stride, tbIDEAutomation, tbLauncher, twinBASIC-documentation and z80js; `spec-0.29.2` in VideoCreator and
   tbSkiaSVGInterop. Each has GitHub's URL for its submodule, so it gets a tag only once the owner has
   pushed it. Moving a pin is each project's, at the owner's word there.
-- **What the projects were told:** 0.33.0 and its push, on 2026-12-29, the default limit of 2 hours first:
+- **What the projects were told:** 0.33.1, on 2026-12-30, and that it is not on GitHub yet: PELoader-10, tbLauncher-10 and
+  tbIDEAutomation-10. z80js and tbdocs have more than one session open, and the owner has not said which to tell; stride had
+  none. Before that, 0.33.0 and its push, on 2026-12-29, the default limit of 2 hours first:
   stride-10, tbLauncher-10, PELoader-10, tbIDEAutomation-10, z80js-11 and tbdocs-11. Of the sessions z80js and
   tbdocs have open, the owner chose those two that day ("z80js-11 and tbdocs-11"). tbSkiaSVGInterop and VideoCreator
   had no session open, and have been told of nothing since 0.29.5. Whether a notice was read is not known, and a session's name

@@ -122,3 +122,6 @@ when,platform,commit,dirty,kind,words,tests,ran,passed,failed,skipped,wall,verdi
 2026-12-30 01:32:20,windows,c0587da96ea4,yes,part,--only tests/test_warden.Goodbye.* --only tests/test_style.* --only tests/test_docs.*,891,20,20,0,0,7,PASS,,,,,,
 2026-12-30 01:36:59,windows,c0587da96ea4,yes,whole,,891,891,857,0,34,272,PASS,,,,,,
 2026-12-30 01:39:01,windows,04ed7d8a8d20,yes,part,--only tests/test_style.* --only tests/test_docs.* --only tests/test_release.* --only tests/test_drover.WrittenFor.*,891,36,36,0,0,2,PASS,,,,,,
+2026-12-30 01:52:30,windows,2af410b3126d,no,whole,,891,891,863,0,28,801,PASS,,,,,,
+2026-12-30 01:59:36,windows,2af410b3126d,yes,whole,,891,891,863,0,28,425,PASS,,,,,,
+2026-12-30 02:05:19,windows,2af410b3126d,yes,part,--only tests/test_docs.* --only tests/test_release.*,891,32,32,0,0,10,PASS,,,,,,
