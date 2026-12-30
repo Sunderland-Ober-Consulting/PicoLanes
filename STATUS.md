@@ -50,6 +50,9 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## In hand
 
+- **Not released yet:** a one-lane unit whose list expects nothing is let through on a lane kept for a wide one by Warden's
+  history (the owner, 2026-12-30, "Use the history"; `dispatch.Offer.short`). It is Warden's alone, and this machine has it
+  only with a release, or a restart into one, at the owner's word. To look at then: whether lanes kept stand idle less.
 - **The review of what changed, after 0.33.0** (2026-12-30, `topics/review-0.33.0.md`): 23 findings, none critical.
   The three of Lookout that come first, LK-1 to LK-3, are mended. Its table has the order the session proposes for the
   rest; the owner has not chosen what is next.
@@ -121,13 +124,13 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## Open, none of it ordered
 
-- **Lanes kept for a wide unit stand idle where the lists say no `expect`** (the owner's question, 2026-12-30). A unit of one
-  lane may borrow one if it is expected to take 2 s at most (`lend_expect`), and dispatch goes by the list's `expect` alone,
-  not by Warden's history. Of the projects in the last 7 days' history, most list none. Seen on 2026-12-30 at 00:19:40:
-  5 lanes idle for 10 s before a unit of 6, with 19 units waiting that take 2 s or less by the history. To use the history there is
-  a change of dispatch that the owner left alone on 2026-12-13 ("What `expect` does in dispatch today is not changed by it").
-- **Drovers that share one open pipe as standard input** (seen in a trial, 2026-12-30): a second one did not get as far as its
-  first line until the first had ended, and with no standard input it did. Which process holds the pipe is not known.
+- **Windows' error dialogs in a run** (2026-12-30): Drover leaves Windows' error mode as it finds it. A run started from Explorer or by
+  `Start-Process` has the dialogs on, one from a session's shell has them off. With them on, a program that Windows refuses
+  to start stands in a dialog box until somebody closes it, and its unit holds its lanes until its wall limit: about ten stood on the
+  owner's desktop, from this repository's own test, which turns them off now. Drover could do so for every run; not decided.
+- **Drovers that share one open pipe as standard input** (seen in a trial, 2026-12-30): a second one does not get as far as its
+  first line until the first has ended. Drover reads that pipe for `stop` (spec/job-file.md section 10), and Windows most likely
+  holds up what else starts with it, as in release 0.26.2 (`spec/CHANGES.md`). With no standard input, or one each, it does not happen.
 - **PicoLanes made public, Drover to run alone on Linux** (the owner, 2026-12-26;
   `topics/owner-decisions.md`, "Making PicoLanes public"). Found in the survey: a launcher project's 48 job
   files need Drover (43 start services from `modules/Warden/services/`), so it has no path

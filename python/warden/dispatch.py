@@ -81,6 +81,7 @@ class Offer:
         backstop=0,
         timing=False,
         chain=0.0,
+        usual=None,
     ):
         self.k, self.job, self.seq, self.t_offer = k, job, seq, now
         # The seconds of the longest chain that waits on it, its own time included, as its
@@ -92,6 +93,8 @@ class Offer:
         self.w, self.width = w, width  # width is (least, most) for a tool
         self.needs = tuple((n, "place") if isinstance(n, str) else tuple(n) for n in needs)
         self.expect, self.sensitive, self.build = expect, sensitive, build
+        # The seconds it usually takes by Warden's history, or None. Only `short` goes by it.
+        self.usual = usual
         # A token offered with its build's own unit: the `k` of that unit's offer. It is granted
         # only once the unit is, and in that pass it goes out with the unit's `go`.
         self.of = of
@@ -105,6 +108,12 @@ class Offer:
         self.got = self.t_go = None  # lanes granted, and when
         self.charge = 0.0
         self.undo = None  # what a void puts back
+
+    def short(self, most):
+        """Whether it is expected to take `most` seconds or less: by its list, or by the history
+        where the list says nothing (the owner, 2026-12-30: "Use the history")."""
+        secs = self.usual if self.expect is None else self.expect
+        return secs is not None and secs <= most
 
     def __repr__(self):
         return "<%s %s/%s>" % (self.kind, self.job.id, self.k)
@@ -1141,9 +1150,7 @@ class Warden:
         def may(o):
             if o.kind == "token" and lend_only:
                 return 0
-            if lend_only and not (
-                o.kind == "unit" and o.w == 1 and o.expect is not None and o.expect <= s.lend_expect
-            ):
+            if lend_only and not (o.kind == "unit" and o.w == 1 and o.short(s.lend_expect)):
                 return 0
             return self._fits(o, share, free) if self.ready(o, stops) else 0
 

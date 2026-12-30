@@ -222,6 +222,13 @@ class Scenarios(unittest.TestCase):
         self.assertIsNotNone(w.started("wide", "lifecycle"))
         self.assertLess(w.started("wide", "lifecycle"), 2 + 5 + 4)
 
+    def test_a_wide_unit_beside_units_short_by_the_history_gets_its_lanes(self):
+        """As T1, whose units say their times: the bound on what is lent holds for these too."""
+        some = [Unit("s%d" % i, 0.5, expect=None, usual=0.5) for i in range(4000)]
+        w = self.run_world([Job("s", units=some), self.wide("wide", at=2)], until=60)
+        self.assertIsNotNone(w.started("wide", "lifecycle"))
+        self.assertLess(w.started("wide", "lifecycle"), 2 + 5 + 4)
+
     def test_R6_T1_a_tool_beside_short_units_gets_its_share(self):
         tool = Job("ca", at=2, units=[Unit("k32text", None, width=(1, 8), work=240, expect=None)])
         w = self.run_world([tiny(40000), tool], until=60)
@@ -1055,6 +1062,36 @@ class Stalls(unittest.TestCase):
         self.assertIsNotNone(d.keep)
         d.dispatch(4000.0)  # the machine slept
         self.assertLessEqual(d.bar_until, 4000.0 + d.s.keep_for)
+
+    def lent(self, **said):
+        """Whether a one-lane unit that says so much of its time is let through on a lane that is
+        kept for a unit of five."""
+        d = Warden(Settings())
+        for job in "alw":
+            d.hello(job, 0.0)
+        for i in range(12):
+            d.offer("a", 0.0, i)
+        d.dispatch(0.0)
+        d.offer("w", 1.0, 1, w=5)
+        for t in range(1, 7):
+            d.dispatch(float(t))
+        self.assertIsNotNone(d.keep)
+        d.done("a", 0, 7.0)
+        d.offer("l", 7.0, 1, **said)
+        d.dispatch(7.0)
+        self.assertEqual(len(d.keep["lent"]), len(d.jobs["l"].grants))
+        return bool(d.jobs["l"].grants)
+
+    def test_a_kept_lane_is_lent_by_the_history_where_the_list_says_nothing(self):
+        """The owner, 2026-12-30, "Use the history": five lanes stood free for 10 s before a unit
+        of six, with 19 units waiting that were short by the history alone."""
+        self.assertTrue(self.lent(usual=2.0))
+        self.assertFalse(self.lent(usual=2.1))
+        self.assertFalse(self.lent())
+        self.assertFalse(self.lent(usual=1.0, w=2))
+        # The list's word stands where there is one.
+        self.assertFalse(self.lent(expect=20.0, usual=1.0))
+        self.assertTrue(self.lent(expect=1.0, usual=20.0))
 
     def test_DI12_a_lost_job_s_lent_lanes_are_not_counted(self):
         d = Warden(Settings())

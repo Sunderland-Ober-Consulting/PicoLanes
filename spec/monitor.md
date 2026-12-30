@@ -526,7 +526,8 @@ each 10 s while it stays on.
 
 ## 9. Not in this version
 
-- **Any use of the expected times** but showing and the order within a job. `expect`
+- **Any use of the expected times** but showing, the order within a job, and who is let through on a lane
+  kept for a wide unit, where the unit's list expects nothing. `expect`
   in `go` and in a record is still what the unit's own list said, if it said.
 - **A request for the times by name.** A monitor has those of the units that wait or run,
   in the state.

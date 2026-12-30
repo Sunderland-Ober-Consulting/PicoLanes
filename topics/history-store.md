@@ -141,6 +141,7 @@ The design gives history five uses. They differ in what they can break.
 | Shown in the monitor, and in Drover's first line | nothing | yes |
 | The charge to the allowance at a `go`, in place of `expect` | who is served first | no |
 | The order of a job's offers, longest chains first | the order inside one job | yes, since release 0.18.1 (`chain-order.md`): the times go to Drover in `welcome` |
+| Who is let through on a lane kept for a wide unit | whether a kept lane stands idle | yes, where the unit's list says no `expect` (the owner, 2026-12-30: "Use the history"; `dispatch.Offer.short`) |
 | Grouping small cases into units | what a unit is | no |
 | A limit: a unit ended at many times its usual CPU time | a unit can be ended | no |
 

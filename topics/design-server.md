@@ -337,7 +337,9 @@ and are marked.
   - **It lapses at once** when the unit can no longer use it: its job is paused, the unit is
     withdrawn, or a resource it needs is held by a job for its whole run or is another job's turn.
   - **Short units are let through, until enough is kept.** While lanes are kept, steps 2 to 4 still
-    grant a unit of weight 1 whose expected time is known and is at most 2 s, on a kept lane. A lane
+    grant a unit of weight 1 whose expected time is known and is at most 2 s, on a kept lane: its list's
+    `expect`, or the middle of its last ten passing runs where the list says none (the owner,
+    2026-12-30: "Use the history"). A lane
     lent this way is still kept. Once the lanes kept, lent or not, are as many as the unit needs,
     nothing more is lent, and the unit starts when the lent ones are back, 2 s later at most. Without
     that bound every kept lane would be lent again at once and nothing ever kept.

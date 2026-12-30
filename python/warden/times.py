@@ -6,10 +6,12 @@ such name Warden keeps the wall times of its last passing runs; the expected tim
 middle one. A run that did not pass is not counted. It is all in memory; a Warden that keeps
 a history (`store.py`) begins with the times that the file has.
 
-Nothing here decides anything: the times are shown to a monitor and to `drover status`, and
-`dispatch.py` does not know of them (the owner, 2026-12-09: history is for monitoring and
-diagnostics only). A job is sent its units' times in `welcome`, for the order of its own
-offers by chain length (the owner, 2026-12-13; topics/chain-order.md).
+The times are shown to a monitor and to `drover status`. The owner first had history for
+monitoring and diagnostics only (2026-12-09), and has let two uses in since: a job is sent its
+units' times in `welcome`, for the order of its own offers by chain length (2026-12-13;
+topics/chain-order.md), and a unit whose list expects nothing is let through on a lane kept for a
+wide one if it is short by them (2026-12-30; `dispatch.Offer.short`). No more of `dispatch.py`
+goes by them.
 """
 
 import collections

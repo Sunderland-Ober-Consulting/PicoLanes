@@ -337,6 +337,7 @@ def episode(seed, feats):
         kind = rnd.choice(["unit"] * 6 + ["tool"] * 2 + ["build"])
         spec = {"kind": "unit", "w": 1, "_dur": rnd.choice([0.05, 0.5, 3, 20])}
         spec["expect"] = rnd.choice([None, spec["_dur"], 1.0])
+        spec["usual"] = spec["_dur"]
         if kind == "tool":
             least = rnd.randint(1, cap)
             spec.update(kind="tool", width=(least, rnd.randint(least, cap)))

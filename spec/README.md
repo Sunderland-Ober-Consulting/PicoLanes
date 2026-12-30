@@ -72,7 +72,7 @@ field that is not built is marked so in its row. Which release brought what is i
 | `priority` (section 6f) | On Windows, on Linux, and inside WSL for a user who is root; for another not, with a warning. On Linux by `nice`, since release 0.29.0 |
 | `tool: "ninja"` (section 6a) | On Windows. It needs ninja 1.13 or later. Refused on Linux and for a WSL process |
 | `follows` (section 6c) | On Windows; inside WSL not tried |
-| `expect` | The unit's expected time while Warden has no runs of it: for the order within the job, for the allowance, and for who is let through on a kept lane, which is only a unit expected to be short |
+| `expect` | The unit's expected time: for the order within the job while Warden has no runs of it, for the allowance, and for who is let through on a kept lane, which is only a unit expected to be short. For the last, a unit whose list says none goes by the middle of its last ten passing runs |
 | Jobs that each hold what another waits for (section 6) | Found under Warden. Alone they wait until their wait limits |
 | `system-load` (section 6d) | Under Warden. Alone no load is made, and Drover says so |
 | Shared services ([shared-services.md](shared-services.md)) | Two: `tbbroker` and `llvm-cache` |

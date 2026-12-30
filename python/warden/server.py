@@ -1649,7 +1649,8 @@ class Server:
             if why:
                 self._send(job.conn, {"t": "no", "k": k, "why": why})
                 continue
-            self.d.offer(job.id, self.now(), k, **spec)
+            usual = self.times.of(job.key + (u.get("unit"),))
+            self.d.offer(job.id, self.now(), k, usual=usual and usual[0], **spec)
             job.units[k] = u.get("unit", "?")
             self.d.begins(job.id, str(job.units[k]))  # a build's key is its unit's
             job.over.pop(job.units[k], None)  # offered again: it is not over
@@ -1781,8 +1782,8 @@ class Server:
                 job.over[job.units[k]] = ("done", msg.get("result"))
                 if msg.get("result") == "pass" and not slept:
                     # A passing run's wall time is kept by the unit's name, for its
-                    # expected time, unless the machine slept while it ran. Shown and used for
-                    # the order of a job's offers only: nothing in dispatch reads it.
+                    # expected time, unless the machine slept while it ran. Shown, used for the
+                    # order of a job's offers, and for who may have a kept lane (`Offer.usual`).
                     self.times.passed(job.key + (job.units[k],), msg.get("wall"))
             cpu = msg.get("cpu")
             if isinstance(cpu, (int, float)) and not isinstance(cpu, bool) and cpu >= 0:

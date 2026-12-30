@@ -1425,7 +1425,12 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
 - **Warden numbers the lanes** for drawing ("Lane numbering is approved"), and **Drover says a
   unit's CPU time in `done`.**
 - **History is used for monitoring and diagnostics only,** "for now": it changes nothing in
-  dispatch, in the order of offers or in a limit.
+  dispatch, in the order of offers or in a limit. *Two uses are let in since: the order of offers
+  (2026-12-13), and* **who is let through on a lane kept for a wide unit** (2026-12-30, "Use the
+  history"): a one-lane unit whose list says no `expect` may have it if the middle of its last ten passing runs
+  is 2 s or less. The list's word stands where there is one. Asked after five lanes stood idle for 10 s before
+  a unit of six, with 19 units waiting that were short by the history. Chosen over leaving it to the lists,
+  of which most projects' say nothing; a unit that runs longer than it usually does holds the wide one up.
 - **The store is SQLite:** "I hope that sqlite is a reasonable choice. We can change it later if
   we'd want to." The account of test cases is left out of this cut ("Yes, leave it out"): the
   store holds grants, and is laid out so that cases can be added. A build's row keeps the

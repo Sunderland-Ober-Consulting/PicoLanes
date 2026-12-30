@@ -65,6 +65,41 @@ class Case(unittest.TestCase):
         self.w.say_to(c, t="bye")
 
 
+class KeptLanes(Case):
+    """Who is let through on a lane kept for a wide unit, by Warden's own history (the owner,
+    2026-12-30: "Use the history"). The rule itself: `sim/test_scenarios.py`."""
+
+    def let_through(self, *walls, **said):
+        a, _ = self.w.job("a")
+        self.w.say_to(a, t="offer", units=[{"k": k, "unit": "a%d" % k} for k in range(4)])
+        self.assertEqual(len(self.granted(a)), 4)
+        wide, _ = self.w.job("wide")
+        self.w.say_to(wide, t="offer", units=[{"k": 1, "unit": "w", "w": 4}])
+        self.w.run(7.0)  # past the time that a wide unit waits before lanes are kept for it
+        small, _ = self.w.job("small")
+        (job,) = (j for j in self.w.jobs.values() if j.name.endswith(":small"))
+        for wall in walls:
+            self.w.times.passed(job.key + ("s",), wall)
+        self.w.times.passed(job.key + ("another",), 0.5)
+        self.w.say_to(a, t="done", k=0, result="pass", wall=7.0)
+        self.w.say_to(small, t="offer", units=[dict({"k": 1, "unit": "s"}, **said)])
+        self.w.run(0.5)
+        self.assertEqual(self.granted(wide), [])
+        return self.granted(small) == [1]
+
+    def test_a_unit_that_was_short_before_is(self):
+        self.assertTrue(self.let_through(0.5, 0.6, 9.0))  # the middle one of its runs counts
+
+    def test_a_unit_that_was_long_before_is_not(self):
+        self.assertFalse(self.let_through(9.0, 9.5, 0.5))
+
+    def test_a_unit_that_never_ran_is_not(self):
+        self.assertFalse(self.let_through())
+
+    def test_what_its_list_says_comes_first(self):
+        self.assertFalse(self.let_through(0.5, expect=20.0))
+
+
 class Back(Case):
     """A Warden that has its jobs from another waits for them (`swap.py`)."""
 

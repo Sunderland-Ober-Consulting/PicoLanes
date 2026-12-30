@@ -33,13 +33,16 @@ class Unit:
         work=None,
         uses=(),
         timing=False,
+        usual=None,
     ):
-        """`expect` is what Warden is told: "dur" for the true time, None for unknown, or a number.
+        """`expect` is what Warden is told: "dur" for the true time, None for unknown, or a number;
+        `usual` is what its history has.
         A tool has `width` (least, most) and `work` in lane-seconds; it then runs for work / width.
         `uses`: the services whose lanes count while it runs. `timing`: of that priority."""
         self.name, self.dur, self.w, self.needs = name, dur, w, needs
         self.uses, self.timing = tuple(uses), timing
         self.expect = dur if expect == "dur" else expect
+        self.usual = usual
         self.sensitive, self.width, self.work = sensitive, width, work
 
 
@@ -434,6 +437,7 @@ class World:
             width=unit.width,
             needs=unit.needs,
             expect=unit.expect,
+            usual=unit.usual,
             sensitive=unit.sensitive,
             timing=unit.timing,
             **more,
