@@ -508,6 +508,7 @@ accident, add one line "replaces the choice of DATE to ...".
   offered before them. The window of offers (twice the width) is to be chosen by chain length
   too. How units with no expected time are ordered is still to be put: 4.6 offers them first;
   the proposal put them after.
+  **The session's choices in it stand** (2026-12-31, "They stand"; `chain-order.md` section 3).
   **Kept in Warden** (2026-12-13, "A: in Warden"; `chain-order.md`): each offer carries its
   chain in seconds, and wherever Warden takes one of a job's offers it takes the longest chain
   first, then the oldest. Chosen over Drover alone withdrawing and offering again.

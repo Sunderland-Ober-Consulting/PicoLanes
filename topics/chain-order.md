@@ -58,7 +58,7 @@ unit became ready, not where it is listed.
    it").
 5. **Plain processes:** in the one order with the units ("Yes, one order").
 
-The session's, not yet read by the owner: the times sent in `welcome`, once; the chains worked
+The session's, which stand (the owner, 2026-12-31, "They stand"): the times sent in `welcome`, once; the chains worked
 out again only when units are listed or times come; a run alone ordered by `expect` alone; the
 sentence in `spec/job-file.md` section 4 that a job may not rely on the order.
 
