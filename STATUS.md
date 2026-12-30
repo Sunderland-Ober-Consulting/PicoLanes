@@ -7,8 +7,8 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## Where things stand
 
-- **The spec is at version 0.33; the newest release is `spec-0.33.0`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.33.0..` lists what is committed since:
+- **The spec is at version 0.33; the newest release is `spec-0.33.1`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.33.1..` lists what is committed since:
   as this was written, documents alone.
 - **Pushed by the owner,** as read with `git ls-remote` in the night of 2026-12-29: every tag up to
   `spec-0.33.0` (tag object `aebc47f3a720`, on `03a0c8a`), and `main` at `b99acbb`. `git log origin/main..` lists
@@ -50,13 +50,10 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## In hand
 
-- **Not released yet:** a one-lane unit whose list expects nothing is let through on a lane kept for a wide one by Warden's
-  history (the owner, 2026-12-30, "Use the history"; `dispatch.Offer.short`). It is Warden's alone, and this machine has it
-  only with a release, or a restart into one, at the owner's word. To look at then: whether lanes kept stand idle less.
-- **Not released yet either:** Drover turns Windows' error dialogs off for every run (the owner, 2026-12-30, "Turn them off";
-  `win.no_error_dialogs`). A project has it once its pin is at a release with it. A service that Warden starts is as it was.
+- **To look at once the machine's Warden is 0.33.1 or later:** whether lanes kept for a wide unit stand idle less, now that a one-lane
+  unit whose list expects nothing is let through by the history (the owner, 2026-12-30, "Use the history"; `dispatch.Offer.short`).
 - **The review of what changed, after 0.33.0** (2026-12-30, `topics/review-0.33.0.md`): 23 findings, none critical.
-  Mended: LK-1 to LK-3, and WK-1 to WK-3, which are Warden's and not released yet. Its table has the order the session proposes for the
+  Mended: LK-1 to LK-3, and WK-1 to WK-3, in release 0.33.1. Its table has the order the session proposes for the
   rest; the owner has not chosen what is next.
 - **The session's choices not yet read by the owner,** all of release 0.33.0: that a `wall` in a job's `limits`, whatever
   it is, turns the default limit off for its units; that a job keeps the default it was told as it began, through a swap and a
