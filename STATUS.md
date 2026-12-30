@@ -7,9 +7,8 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## Where things stand
 
-- **The spec is at version 0.34; the newest release is `spec-0.34.1`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.34.1..` lists what is committed since:
-  the tests' own tools, and what "In hand" names first.
+- **The spec is at version 0.34; the newest release is `spec-0.34.2`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.34.2..` lists what is committed since.
 - **Pushed by the owner,** as read with `git ls-remote` on 2026-12-30 late in the evening: every tag up to `spec-0.34.1`,
   and `main` at `1420a6c`.
   `git log origin/main..` lists what is not pushed.
@@ -57,17 +56,17 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## In hand
 
-- **Committed since 0.34.1, in no release yet:** a Drover's standard input ends in that Drover, in the spec (job-file.md section 10)
-  and in Drover (`process.take_stdin`). The next release's row in `spec/CHANGES.md` is to name both. The swap was tested by 52
-  tests on Windows, and not run on Linux. Neither calls for a release of its own. How a pipe can be waited for on Windows, and why Drover
+- **In release 0.34.2:** a Drover's standard input ends in that Drover, in the spec (job-file.md section 10)
+  and in Drover (`process.take_stdin`). The swap was tested by 52
+  tests on Windows, and not run on Linux. How a pipe can be waited for on Windows, and why Drover
   goes on as it does, is in `topics/owner-decisions.md` ("A Drover's standard input ends in that Drover").
-- **Committed since 0.34.1 too, and Warden's: the brake's snapshots are compressed on disk** (the owner, 2026-12-30, "Build it";
-  `topics/history-store.md` section 8, item 11). It reaches the machine with the next release and its swap. No release before
+- **In 0.34.2 too, and Warden's: the brake's snapshots are compressed on disk** (the owner, 2026-12-30, "Build it";
+  `topics/history-store.md` section 8, item 11). It reaches the machine with the first Warden of 0.34.2, which a run that finds the older one idle starts by itself once
+  0.34.2 is installed. No release before
   can read them, which is no matter since Wardens only move forward, so `--uninstall` is no clean way back once it has
-  run: **copy `history.db` aside before that swap** (SQLite's backup; 1.2 s for 185 MB). Tested by the parts `Stored`, style, docs and waits.
-- **Committed since 0.34.1, in both: a job's CPU time counts the units that run** (the owner, 2026-12-30, "Let's do the status
-  fix"; `topics/design-protocol.md`, "Questions and liveness"), each 5 s with Drover's ping. It needs a Drover and a Warden of the next release.
-  `spec/monitor.md` calls that release 0.34.2: change it there if it gets another number.
+  run: **copy `history.db` aside before installing it** (SQLite's backup; 1.2 s for 185 MB). Tested by the parts `Stored`, style, docs and waits.
+- **In 0.34.2, in both: a job's CPU time counts the units that run** (the owner, 2026-12-30, "Let's do the status
+  fix"; `topics/design-protocol.md`, "Questions and liveness"), each 5 s with Drover's ping. It needs a Drover and a Warden of that release.
 - **Jobs are run sparingly for now** (the owner, 2026-12-30: "run job parts selectively, only to test/try what we directly work on. For
   now."): no whole run of the tests without the owner's word while this stands.
 - **The shared services keep no checkout, once each project's job files say so** (stride's request; the owner, 2026-12-30, "Do it now"):
@@ -81,7 +80,7 @@ owner's decisions in `topics/owner-decisions.md`.
   Mended: LK-1 to LK-3, and WK-1 to WK-3, in release 0.33.1. WK-4 and WK-5 in 0.34.0. DV-1, DV-5 and DV-6 in
   0.34.1 (Drover's; the owner, 2026-12-30, "Fix those"). DV-2 to DV-4 and DV-7, the tests' own tools, after it ("Mend the test
   tools"). WK-8, WK-9 and LK-5 after that, at the
-  owner's word, in no release yet. Left are its rows "later".
+  owner's word, in 0.34.2. Left are its rows "later".
 - **No whole run has been done since the test tools were mended** (2026-12-30: "Run tests selectively", the machine's queue being
   long): `test_suite`, `test_impact`, `test_style`, `test_docs` and `test_release` pass. The next whole run is to be read
   with that in mind: it goes through `suite.py` as mended.
