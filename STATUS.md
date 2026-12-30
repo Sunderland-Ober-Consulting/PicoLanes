@@ -10,7 +10,7 @@ owner's decisions in `topics/owner-decisions.md`.
 - **The spec is at version 0.34; the newest release is `spec-0.34.1`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.34.1..` lists what is committed since:
   as this was written, documents alone.
-- **Pushed by the owner,** as read with `git ls-remote` on 2026-12-30 late in the evening: every tag up to `spec-0.34.1`, and `main` at `080f180`.
+- **Pushed by the owner,** as read with `git ls-remote` on 2026-12-30 late in the evening: every tag up to `spec-0.34.1`, and `main` at `080f180`; this checkout's record has it at `36fb749` since.
   `git log origin/main..` lists what is not pushed.
 - **The machine's Warden runs 0.34.1** (process 64652, since 2026-12-30 21:38, by `--replace` at the owner's word, under four jobs,
   in 4.6 s). Installed beside it are 0.33.1 and 0.34.0, the last three kept (`bin\warden.cmd
@@ -62,13 +62,16 @@ owner's decisions in `topics/owner-decisions.md`.
   unit whose list expects nothing is let through by the history (the owner, 2026-12-30, "Use the history"; `dispatch.Offer.short`).
 - **The review of what changed, after 0.33.0** (2026-12-30, `topics/review-0.33.0.md`): 23 findings, none critical.
   Mended: LK-1 to LK-3, and WK-1 to WK-3, in release 0.33.1. WK-4 and WK-5 in 0.34.0. DV-1, DV-5 and DV-6 in
-  0.34.1 (Drover's; the owner, 2026-12-30, "Fix those"). Its
-  table has the order the session proposes for the rest; the owner has not chosen what is next.
+  0.34.1 (Drover's; the owner, 2026-12-30, "Fix those"). DV-2 to DV-4 and DV-7, the tests' own tools, after it ("Mend the test
+  tools"). Left are its rows "later" and what is for the owner to decide.
+- **No whole run has been done since the test tools were mended** (2026-12-30: "Run tests selectively", the machine's queue being
+  long): `test_suite`, `test_impact`, `test_style`, `test_docs` and `test_release` pass. The next whole run is to be read
+  with that in mind: it goes through `suite.py` as mended.
 - **Warden looks for the install manager's launchers in every Drover's place** (the owner, 2026-12-30, "Build it"; `topics/llvm-cache.md`
   section 8h), since release 0.34.1. An idle Drover used 0.15 of a processor and uses none now. It needs
   both: a Warden of the release, which the machine's is, and each project's pin moved to it, which none is.
   To look at then: how often a real job has a launcher of its own, which is what the saving hangs on.
-- **The session's choices not yet read by the owner:** those of these last three mends (`topics/owner-decisions.md`, "Of the review
+- **The session's choices not yet read by the owner:** those of DV-1, DV-5 and DV-6 and of the test tools (`topics/owner-decisions.md`, "Of the review
   of 0.33.0"), those of the looking for launchers (there, "No process escapes a job"), and that `llvm-cache`'s declaration was changed as tbbroker's was.
 - **The session's choices of release 0.33.0 are read and settled** (the owner, 2026-12-30; `topics/owner-decisions.md`): two stand, three
   are changed, in release 0.34.0.
@@ -92,11 +95,12 @@ owner's decisions in `topics/owner-decisions.md`.
   turn it off for daily use. ~50% savings are good, but not good enough to warrant trusting it
   *yet*."; `topics/testing.md`, `topics/owner-decisions.md`). Daily runs are whole runs. One in
   which tests fail runs each again alone, and those that fail again by `--changed` against the
-  map of the last whole run that passed on a clean tree (`bootstrap/impact.json`, of `03a0c8a` now);
+  map of the last whole run that passed on a clean tree (`bootstrap/impact.json`, of `15c7c93` now);
   every run of the Python tests adds its line to `python/tests/runs.csv`, **which the session
   commits** with its next commit and before it ends a turn (`WIP.md`). **The line of
   2026-12-29 00:16:05 is not to be counted:** its `--changed` run was stopped by the session,
-  so that it says it found neither failure. Due about 2027-01-27: read `runs.csv` and put to the owner whether `--changed` chose
+  so that it says it found neither failure. **`dirty` may say `yes` wrongly up to 2026-12-30** (DV-4): a second whole run
+  on a commit counted `runs.csv` itself, and kept no map. Due about 2027-01-27: read `runs.csv` and put to the owner whether `--changed` chose
   and found each failure that was no fluke. What is known so far: over 24 commits it would run
   48% of the lane-seconds on average (0.1 to 15% for test-only, text and branch-local commits, 60%
   for a release, 56 to 87% for code every real run passes through); two recordings at one commit
@@ -139,8 +143,6 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## Open, none of it ordered
 
-- **A whole run of the tests stopped early crashes `suite.py`** (seen 2026-12-30): it runs again each test that did not pass, those never run
-  among them, and their names make a command line too long for Windows (`WinError 206`). The run adds no line to `runs.csv`.
 - **Drovers that share one open pipe as standard input** (seen in a trial, 2026-12-30): a second one does not get as far as its
   first line until the first has ended. Drover reads that pipe for `stop` (spec/job-file.md section 10), and Windows most likely
   holds up what else starts with it, as in release 0.26.2 (`spec/CHANGES.md`). With no standard input, or one each, it does not happen.

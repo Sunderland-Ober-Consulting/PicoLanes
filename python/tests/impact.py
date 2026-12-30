@@ -8,7 +8,10 @@ bootstrap/impact.json, of that commit. A run with `--changed` runs the tests tha
 changed since then (`select`):
 
 - a line changed or taken away inside a function picks the tests that ran its statement; lines
-  put in pick those that ran the statements on either side of them in that function;
+  put in, or put in the place of a comment, pick those that ran the statements on either side of
+  them in that function;
+- a line that no test ran is named as such, and where no test ran its function, that may run as the
+  file is imported: the statements outside functions that use it count as changed;
 - a statement changed outside any function picks, by the names it binds (an import, a
   constant), the tests that ran a function that uses one of them; one that binds none, the tests
   that ran anything of that file; one in a class body, those that ran anything of that class;
@@ -524,18 +527,45 @@ def _code(chooser, path, base, head, commit):
                 got |= chooser.of_line(path, m)
         return got
 
+    def picks(got, what):
+        """Take the tests `got`, and say for what; or that no test ran it."""
+        picked.update(got)
+        whys.append(what if got else what + ", which no test ran")
+
+    def imports(fn):
+        """If no test ran the function `fn`, the statements outside functions that use it."""
+        if chooser.ran(path, lambda q: q == fn[3]):
+            return []
+        last = fn[3].rsplit(".", 1)[-1]
+        mains = [
+            s
+            for s in new.statements
+            if isinstance(s[2], ast.If) and "__name__" in uses(s[2].test)[0]
+        ]
+        return [
+            s
+            for s in new.statements
+            if s[4] != "function"
+            and not hasattr(s[2], "body")
+            and any(last in names for names in uses(s[2]))
+            and not any(m[0] <= s[0] <= m[1] for m in mains)
+        ]
+
     old_lines = (old_source or "").splitlines()
     new_lines = (new_source or "").splitlines()
     for a, b, c, d in changes:
+        touched = set()  # the functions with a line of code changed or taken away here
         for n in range(a, a + b):
             if _blank(old_lines, n):
                 continue
-            if old.function(n) is not None:
+            fn = old.function(n)
+            if fn is not None:
+                touched.add(fn[3])
                 s = old.statement(n)
-                got = ran_lines(s[0], s[1])
-                if got:
-                    picked |= got
-                    whys.append("line %d (%s)" % (n, old.function(n)[3]))
+                if bound(s[2]) is None:
+                    continue  # a docstring, which does not run
+                picks(ran_lines(s[0], s[1]), "line %d (%s)" % (n, fn[3]))
+                outside.extend(imports(fn))
             elif old.statement(n) is not None:
                 outside.append(old.statement(n))
         for n in range(c, c + d):
@@ -544,11 +574,12 @@ def _code(chooser, path, base, head, commit):
             holders = new.holding(n)  # the smallest first
             kept = next((f for f in holders if old.named(f[3]) is not None), None)
             if kept is not None:
-                if b == 0:
-                    got = nearest(old.named(kept[3]), a)
-                    if got:
-                        picked |= got
-                        whys.append("lines put in after %d (%s)" % (a, kept[3]))
+                # Where code of the function gave way, that has picked. A comment or another
+                # function's line that did has picked nothing for this one.
+                if kept[3] not in touched:
+                    fn = old.named(kept[3])
+                    picks(nearest(fn, a), "lines put in after %d (%s)" % (a, kept[3]))
+                    outside.extend(imports(fn))
             elif holders:
                 top = new.statement(holders[-1][0])
                 if top[4].startswith("class "):
@@ -599,7 +630,7 @@ def _code(chooser, path, base, head, commit):
         if got:
             picked |= got
             whys.append("%d test(s) that start %s in another process" % (len(got), package))
-    return picked, whys
+    return picked, list(dict.fromkeys(whys))
 
 
 def mentions(name, test_files):

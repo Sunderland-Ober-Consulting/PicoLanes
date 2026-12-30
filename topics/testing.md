@@ -34,7 +34,8 @@ PicoLanes is in [bootstrap.md](bootstrap.md).
   again, taken for no fluke of the load, the tests `--changed` chooses against the map of the
   last whole run that passed, to see whether they find it; where `--changed` would run the whole
   suite, it is not run a third time. The run's verdict, its exit code and its last line, stay
-  the whole run's.
+  the whole run's. The tests a stopped run did not get to are counted, by Drover's `result.json`, and
+  not run again; one the second run did not get to either makes `again_failed` say `not-run`, if none failed again.
 - **Every run of the Python tests here adds its line to `python/tests/runs.csv`** (`suite.log`):
   when, the commit and whether the tree had changes, whole or a part, how many passed, failed and
   skipped, which failed, which failed again, and what `--changed` chose and found. **The session
@@ -45,7 +46,8 @@ PicoLanes is in [bootstrap.md](bootstrap.md).
   `bootstrap/impact.json`: the functions and lines each test ran, noted by `sys.monitoring` at
   no cost that could be measured. A changed line picks the tests that ran its statement, lines
   put in those that ran the lines either side, a statement outside functions those that ran a
-  function using a name it binds; a test the map does not know is run; `RULES` in `impact.py`
+  function using a name it binds; a line no test ran is named, and its function, if no test ran that,
+  picks by the statements outside functions that use it; a test the map does not know is run; `RULES` in `impact.py`
   says what a file outside the map picks (`lanes.py`, `suite.py`, `impact.py` and the jobs: the
   whole suite), else a file is found by its name in the tests' code, else the whole suite runs.
   It cannot see code a test runs in another process but by that name. `python

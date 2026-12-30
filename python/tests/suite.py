@@ -257,8 +257,9 @@ def main(words):
     return code
 
 
-def python_run(tag, python, env, words, tree, place, recording=False, changed=False):
-    """A run of the Python tests: (its exit code, its line for runs.csv)."""
+def python_run(tag, python, env, words, tree, place, recording=False, changed=False, only=None):
+    """A run of the Python tests, or of those named in `only`: (its exit code, its line for
+    runs.csv)."""
     tests = os.path.join(tree, "python", "tests")
     found = json.loads(
         subprocess.run(
@@ -274,13 +275,16 @@ def python_run(tag, python, env, words, tree, place, recording=False, changed=Fa
     more, clean = {}, is_clean()
     # A whole run that passes on a tree with no change outside its commit keeps the map of that
     # commit, which `--changed` compares with (impact.py).
-    part = any(w.split("=")[0] in ("--only", "--exclude", "--set") for w in words)
+    part = only is not None or selects(words)
     recording = recording or (clean and not changed and not part and tree == ROOT)
     if recording:
         more["LANES_TEST_MAP"] = "1"
-    chosen = pick(found, place) if changed else None
+    chosen = pick(found) if changed else only
     if chosen is not None:
+        # In a file: the names of a whole suite are too long for a command line on Windows.
         more["LANES_TEST_ONLY"] = os.path.join(place, "chosen.json")
+        with open(more["LANES_TEST_ONLY"], "w", encoding="utf-8") as f:
+            json.dump(chosen, f)
     print(
         "tests: %d tests%s, run by Drover of %s; all is kept in %s"
         % (
@@ -308,8 +312,20 @@ def python_run(tag, python, env, words, tree, place, recording=False, changed=Fa
         env=dict(env, PYTHONPATH=python, LANES_TEST_NOTES=notes, **more),
     ).returncode
     wall, record = time.time() - t0, {}
-    code = verdict(code, found, notes, words, wall, keep=tree == ROOT, record=record, chosen=chosen)
+    unrun = not_run(os.path.join(place, "logs"), found if chosen is None else chosen)
+    code = verdict(
+        code,
+        found,
+        notes,
+        words,
+        wall,
+        keep=tree == ROOT,
+        record=record,
+        chosen=chosen,
+        unrun=unrun,
+    )
     flags = (["--record"] if recording else []) + (["--changed"] if changed else [])
+    flags += [w for name in only or () for w in ("--only", "tests/" + name)]
     remember(record, "tests", tag, words + flags, tree, place, code, wall)
     if recording and code == 0:
         keep_map(found, notes, words, clean)
@@ -335,6 +351,27 @@ def python_run(tag, python, env, words, tree, place, recording=False, changed=Fa
         "failed_tests": " ".join(failed),
         "chosen": chosen,
         "found": found,
+        "unrun": sorted(unrun),
+    }
+
+
+def selects(words):
+    """Whether Drover's options in `words` select a part of the tests."""
+    return any(w.split("=")[0] in ("--only", "--exclude", "--set") for w in words)
+
+
+def not_run(logs, names):
+    """Which tests the job did not get to, as one that was stopped, and why: {test: why}. All of
+    `names` where Drover left no result.json. A test it ran and that left no note is not one."""
+    try:
+        with open(os.path.join(logs, "result.json"), encoding="utf-8") as f:
+            units = json.load(f)["units"]
+    except (OSError, ValueError, KeyError):
+        return dict.fromkeys(names, "Drover left no result.json")
+    return {
+        u["name"].split("/", 1)[-1]: u.get("why") or "Drover does not say why"
+        for u in units
+        if u["result"] is None and u.get("why") != "not selected"
     }
 
 
@@ -369,7 +406,8 @@ def is_clean():
     if said is None:
         return False
     mine = os.path.relpath(CSV, ROOT).replace(os.sep, "/")
-    return all(line[3:].strip() == mine for line in said.splitlines() if line.strip())
+    # Not by column: `git` strips what it returns, and so the first line's leading space.
+    return all(line.split(None, 1)[-1] == mine for line in said.splitlines() if line.strip())
 
 
 def log(line, path=CSV):
@@ -386,9 +424,10 @@ def log(line, path=CSV):
 
 
 def again(tag, python, env, runs, line, run=None):
-    """After a whole run in which tests failed: each is run again alone; those that fail again,
-    taken for no fluke of the load, are looked for by `--changed`, against the map of the last
-    whole run that passed (the owner, 2026-12-27). What that shows goes into `line`."""
+    """After a whole run in which tests failed (not those a stopped run did not get to): each is
+    run again alone; those that fail again, taken for no fluke of the load, are looked for by
+    `--changed`, against the map of the last whole run that passed (the owner, 2026-12-27). What
+    that shows goes into `line`."""
     run = run or python_run
     failed = line["failed_tests"].split()
 
@@ -396,12 +435,17 @@ def again(tag, python, env, runs, line, run=None):
         return os.path.join(runs, time.strftime("%Y%m%d-%H%M%S-") + str(os.getpid()))
 
     print("tests: %d test(s) did not pass: each is run again alone" % len(failed), flush=True)
-    words = [w for name in failed for w in ("--only", "tests/" + name)]
-    _, second = run(tag, python, env, words, ROOT, place())
+    _, second = run(tag, python, env, [], ROOT, place(), only=failed)
     still = sorted(set(failed) & set(second["failed_tests"].split()))
     line["again_failed"] = " ".join(still)
+    missed = set(failed) & set(second["unrun"])
+    if missed:
+        print("tests: %d of them were not run again" % len(missed), flush=True)
     if not still:
-        print("tests: each passed when run again", flush=True)
+        if missed:
+            line["again_failed"] = "not-run"
+        else:
+            print("tests: each passed when run again", flush=True)
         return
     import impact
 
@@ -433,9 +477,9 @@ def again(tag, python, env, runs, line, run=None):
     )
 
 
-def pick(found, place):
-    """The tests to run for what has changed since the map's commit (impact.py), written for
-    lanes.py to list; None, and the whole suite, where the map cannot say."""
+def pick(found):
+    """The tests to run for what has changed since the map's commit (impact.py); None, and the
+    whole suite, where the map cannot say."""
     import impact
 
     the_map = impact.load(PLACE)
@@ -448,8 +492,6 @@ def pick(found, place):
     if tests is None:
         print("tests: --changed: the whole suite")
         return None
-    with open(os.path.join(place, "chosen.json"), "w", encoding="utf-8") as f:
-        json.dump(tests, f)
     return tests
 
 
@@ -458,7 +500,7 @@ def keep_map(found, notes, words, clean):
     change in it, as the run began and as it ended, and every test left the functions it ran."""
     import impact
 
-    if any(w.split("=")[0] in ("--only", "--exclude", "--set") for w in words):
+    if selects(words):
         print("tests: --record: no map kept, for a part of the tests")
         return
     if not clean or not is_clean():
@@ -541,25 +583,30 @@ def judged(kind, code, logs, wall, record=None):
     return 0 if good else code or 1
 
 
-def verdict(code, found, notes, words, wall, keep=True, record=None, chosen=None):
+def verdict(code, found, notes, words, wall, keep=True, record=None, chosen=None, unrun=None):
     """Whether the Python tests passed: by Drover's word, and by each test's note. `record`, if
-    given, is filled with what the history keeps; `chosen`, the tests `--changed` ran, a part."""
+    given, is filled with what the history keeps; `chosen`, the tests that were to run, where they
+    are a part; `unrun`, those the job did not get to (`not_run`)."""
     got = {}
     for name in os.listdir(notes):
         if name.endswith(".json"):
             with open(os.path.join(notes, name)) as f:
                 note = json.load(f)
             got[note["test"]] = note
-    part = chosen is not None or any(
-        w.split("=")[0] in ("--only", "--exclude", "--set") for w in words
-    )
+    part = chosen is not None or selects(words)
     bad = sorted(n for n, v in got.items() if v["result"] not in ("pass", "skip"))
-    lost = [] if part else sorted(set(found) - set(got))
+    # Which tests Drover's own options select is not known here.
+    missing = set() if selects(words) else set(found if chosen is None else chosen) - set(got)
+    never = missing & set(unrun or ())
+    lost = sorted(missing - never)
     strange = sorted(set(got) - set(found))
     for n in bad:
         print("tests: %s  %s: %s" % (got[n]["result"], n, got[n]["msg"]))
     for n in lost:
         print("tests: %s was not run, or left no note" % n)
+    for why in sorted({unrun[n] for n in never}):
+        count = sum(unrun[n] == why for n in never)
+        print("tests: %d test(s) were not run: %s" % (count, why))
     for n in strange:
         print("tests: %s left a note, and unittest does not find it" % n)
     # For the order of the next run. A test that did not pass took as long as its fault. Another
@@ -575,7 +622,7 @@ def verdict(code, found, notes, words, wall, keep=True, record=None, chosen=None
         there = set(found)
         kept = {n: v for n, v in took.items() if n in there}
         put(path, json.dumps(kept, indent=0, sort_keys=True).encode())
-    good = not (code or bad or lost or strange) and bool(got)
+    good = not (code or bad or missing or strange) and bool(got)
     if not code and not good:
         print("tests: DROVER SAID THAT ALL PASSED, and the tests' own notes do not")
     skips = sum(v["result"] == "skip" for v in got.values())
@@ -588,6 +635,8 @@ def verdict(code, found, notes, words, wall, keep=True, record=None, chosen=None
             }
         if lost:
             record["lost"] = lost
+        if never:
+            record["unrun"] = len(never)
         if strange:
             record["strange"] = strange
     print(

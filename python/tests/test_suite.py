@@ -20,7 +20,7 @@ import suite
 
 
 class Verdict(unittest.TestCase):
-    def verdict(self, code, notes, found=("a", "b", "c"), words=()):
+    def verdict(self, code, notes, found=("a", "b", "c"), words=(), **more):
         """What is made of `notes`, {test: result}, with the exit code Drover gave."""
         with tempfile.TemporaryDirectory() as place:
             folder = os.path.join(place, "notes")
@@ -33,7 +33,7 @@ class Verdict(unittest.TestCase):
             try:
                 with contextlib.redirect_stdout(said):
                     return suite.verdict(
-                        code, list(found), folder, list(words), 1.0
+                        code, list(found), folder, list(words), 1.0, **more
                     ), said.getvalue()
             finally:
                 suite.PLACE = was
@@ -64,6 +64,38 @@ class Verdict(unittest.TestCase):
         code, said = self.verdict(0, {"a": "pass"}, words=["--only", "tests/a"])
         self.assertEqual((code, said.splitlines()[-1]), (0, "PASS, for the part that was run"))
         self.assertEqual(self.verdict(0, {}, words=["--only", "nothing"])[0], 1)
+
+    def test_a_chosen_test_that_left_no_note_is_missed(self):
+        code, said = self.verdict(0, {"a": "pass"}, chosen=["a", "b"])
+        self.assertEqual((code, said.splitlines()[-1]), (1, "FAIL"))
+        self.assertIn("b was not run", said)
+        self.assertNotIn("c was not run", said)
+        code, said = self.verdict(0, {"a": "pass", "b": "pass"}, chosen=["a", "b"])
+        self.assertEqual((code, said.splitlines()[-1]), (0, "PASS, for the part that was run"))
+
+    def test_the_tests_a_stopped_run_did_not_reach_are_counted_and_not_failed(self):
+        record = {}
+        unrun = {"b": "stopped on request", "c": "stopped on request"}
+        code, said = self.verdict(1, {"a": "pass"}, record=record, unrun=unrun)
+        self.assertEqual((code, said.splitlines()[-1]), (1, "FAIL"))
+        self.assertIn("2 test(s) were not run: stopped on request", said)
+        self.assertNotIn("lost", record)
+        self.assertEqual(record["unrun"], 2)
+
+    def test_what_was_not_run_is_read_from_drover_s_result(self):
+        with tempfile.TemporaryDirectory() as logs:
+            self.assertEqual(
+                suite.not_run(logs, ["a", "b"]), dict.fromkeys("ab", "Drover left no result.json")
+            )
+            units = [
+                {"name": "tests/a", "result": "pass", "why": None},
+                {"name": "tests/b", "result": None, "why": "stopped on request"},
+                {"name": "tests/c", "result": None, "why": "not selected"},
+                {"name": "tests/d", "result": "error", "why": None},
+            ]
+            with open(os.path.join(logs, "result.json"), "w") as f:
+                json.dump({"units": units}, f)
+            self.assertEqual(suite.not_run(logs, ["a", "b", "c", "d"]), {"b": "stopped on request"})
 
 
 class Judged(unittest.TestCase):
@@ -432,11 +464,17 @@ class RunsCsv(unittest.TestCase):
         self.assertEqual(list(rows[0]), list(suite.COLUMNS))
 
     def test_its_own_change_leaves_the_tree_clean(self):
-        with mock.patch.object(suite, "git", return_value=" M python/tests/runs.csv"):
-            self.assertTrue(suite.is_clean())
-        said = " M python/tests/runs.csv\n M python/drover/run.py"
-        with mock.patch.object(suite, "git", return_value=said):
-            self.assertFalse(suite.is_clean())
+        # What stands in is git's own output, which `suite.git` strips.
+        for said, clean in (
+            ("", True),
+            (" M python/tests/runs.csv\n", True),
+            (" M python/tests/runs.csv\n M python/drover/run.py\n", False),
+            (" M python/drover/run.py\n M python/tests/runs.csv\n", False),
+            ("?? python/tests/new.py\n", False),
+        ):
+            got = subprocess.CompletedProcess([], 0, said)
+            with mock.patch.object(suite.subprocess, "run", return_value=got):
+                self.assertEqual(suite.is_clean(), clean, said)
 
 
 class Again(unittest.TestCase):
@@ -452,20 +490,21 @@ class Again(unittest.TestCase):
             json.dump({"commit": "0123456789abcdef"}, f)
         self.calls = []
 
-    def runs(self, second, third=None, chosen=()):
-        """A stand-in for the runs: the tests that fail the second time and the third, and
-        what --changed chooses (None for the whole suite)."""
+    def runs(self, second, third=None, chosen=(), unrun=()):
+        """A stand-in for the runs: the tests that fail the second time and the third, what
+        --changed chooses (None for the whole suite), and what the second did not get to."""
         import impact
 
         patch = mock.patch.object(impact, "select", return_value=(chosen, []))
         patch.start()
         self.addCleanup(patch.stop)
 
-        def run(tag, python, env, words, tree, place, recording=False, changed=False):
-            self.calls.append(("changed" if changed else " ".join(words)))
+        def run(tag, python, env, words, tree, place, recording=False, changed=False, only=None):
+            self.assertEqual(words, [])  # names in a command line can be too many for Windows
+            self.calls.append("changed" if changed else only)
             if changed:
                 return 1, {"failed_tests": " ".join(third or ()), "chosen": chosen}
-            return 1, {"failed_tests": " ".join(second), "chosen": None}
+            return 1, {"failed_tests": " ".join(second), "chosen": only, "unrun": list(unrun)}
 
         return run
 
@@ -477,9 +516,14 @@ class Again(unittest.TestCase):
 
     def test_a_test_that_passes_alone_goes_no_further(self):
         line = self.again(["m.T.a", "m.T.b"], self.runs([]))
-        self.assertEqual(self.calls, ["--only tests/m.T.a --only tests/m.T.b"])
+        self.assertEqual(self.calls, [["m.T.a", "m.T.b"]])
         self.assertEqual(line["again_failed"], "")
         self.assertNotIn("changed_chose", line)
+
+    def test_a_test_the_second_run_did_not_get_to_is_not_said_to_have_passed(self):
+        line = self.again(["m.T.a", "m.T.b"], self.runs([], unrun=["m.T.b"]))
+        self.assertEqual(line["again_failed"], "not-run")
+        self.assertEqual(len(self.calls), 1)
 
     def test_one_that_fails_again_is_looked_for_by_changed(self):
         run = self.runs(["m.T.b"], third=["m.T.b"], chosen=["m.T.b", "m.T.c"])

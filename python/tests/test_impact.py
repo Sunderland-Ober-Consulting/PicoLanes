@@ -136,6 +136,39 @@ class Choosing(unittest.TestCase):
         self.write(M.replace('    return "small"', '    x = 0\n    return "small"'))
         self.assertEqual(self.chosen(), {BIG, SMALL, SPAWNS})
 
+    def test_a_statement_in_a_comment_s_place_picks_the_tests_either_side(self):
+        noted = M.replace('    return "small"', '    # nothing more\n    return "small"')
+        self.write(noted)
+        self.map["commit"] = self.commit("a comment")
+        path = "python/drover/m.py"
+        self.map["lines"][path]["10"] = self.map["lines"][path].pop("9")
+        for new in ("    x = 0\n", "    # x is dropped\n    x = 0\n"):
+            self.write(noted.replace("    # nothing more\n", new))
+            self.assertEqual(self.chosen(), {BIG, SMALL, SPAWNS}, new)
+
+    def test_a_changed_line_that_no_test_ran_is_named(self):
+        self.map["lines"]["python/drover/m.py"].pop("13")
+        self.write(M.replace("return os.sep", "return os.linesep"))
+        tests, whys = impact.select(self.map, self.found)
+        self.assertEqual(tests, [SPAWNS])
+        self.assertIn("line 13 (g), which no test ran", " ".join(whys))
+
+    def test_a_function_run_only_at_import_picks_what_uses_its_result(self):
+        self.write(M.replace("LIMIT = 3\n", "def _limit():\n    return 3\n\n\nLIMIT = _limit()\n"))
+        base = self.commit("a function for the constant")
+        path = "python/drover/m.py"
+        notes = [
+            {"test": BIG, "ran": [path + ":f"], "lines": {path: [[11, 12]]}},
+            {"test": G, "ran": [path + ":g"], "lines": {path: [[17, 17]]}},
+        ]
+        self.map, self.found = impact.build(notes, base), [BIG, G]
+        with open(os.path.join(self.dir, *path.split("/"))) as f:
+            source = f.read()
+        self.write(source.replace("return 3", "return 4"))
+        self.assertEqual(self.chosen(), {BIG})
+        self.write(source.replace("    return 3", "    os.getpid()\n    return 3"))
+        self.assertEqual(self.chosen(), {BIG})
+
     def test_a_constant_picks_the_tests_that_ran_a_function_using_it(self):
         self.write(M.replace("LIMIT = 3", "LIMIT = 4"))
         self.assertEqual(self.chosen(), {BIG, SMALL, SPAWNS})

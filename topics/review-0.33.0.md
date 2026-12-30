@@ -11,7 +11,7 @@ have a WK-1 of their own.
 command. One finding is `major` by the reviewer, WK-1, and it touches a line of the log, not a job. The split of
 `run.py` lost no behaviour that the reviewer found.
 
-**Left:** group 5 (DV-2 to DV-4 and DV-7, the tests' own tools), the rows "later", and what is for the owner to decide, below.
+**Left:** the rows "later", and what is for the owner to decide, below.
 
 The grouping and the order are the session's proposal. **Mended** (the owner, 2026-12-30: "Fix Lookout first"),
 each with a test that fails on the code before, but LK-3, which is in `window.c` and has none:
@@ -67,6 +67,19 @@ Then Drover's results in rare cases (the owner, the same day: "Fix those"), in r
 - **DV-5:** a job that has ended waits 5 s at most (`session.LAST_WORD`) for the welcome of the Warden that takes over, once its
   processes are over, if a `done` waits to be said
   (`Swaps.test_the_last_unit_of_a_job_that_ends_in_a_swap_is_in_the_history`, with real Wardens, and two on the set clock).
+
+Then the tests' own tools (the owner, the same day: "Mend the test tools"), in no release, since they are this repository's alone:
+
+- **DV-4:** `runs.csv` alone changed leaves the tree clean, whatever git's first column says; the test stands in for git
+  itself (`test_suite.RunsCsv.test_its_own_change_leaves_the_tree_clean`).
+- **DV-2:** lines put in the place of a comment, or of another function's line, pick as lines put in do
+  (`test_impact.Choosing.test_a_statement_in_a_comment_s_place_picks_the_tests_either_side`).
+- **DV-3:** a changed line that no test ran is named in what `--changed` says. Where no test ran its function, the statements
+  outside functions that use it count as changed, so that a constant made at import picks its users
+  (`test_a_changed_line_that_no_test_ran_is_named`, `test_a_function_run_only_at_import_picks_what_uses_its_result`).
+  A function reached at import only through another function is named and picks nothing.
+- **DV-7:** a chosen test that left no note fails the run
+  (`test_suite.Verdict.test_a_chosen_test_that_left_no_note_is_missed`).
 
 **For the owner to decide:**
 
