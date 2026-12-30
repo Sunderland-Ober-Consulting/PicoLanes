@@ -1893,7 +1893,7 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   an hour and looks hung. A line every SECONDS: elapsed, units done of those listed, the counts
   by result, lanes in use of the width, the longest-running unit in flight with its age; with
   `DROVER_PROGRESS` beside it; nothing printed without either. Alone and under Warden alike; a
-  `progress` object under `--echo json`. The session's shape, proposed and not yet read: the
+  `progress` object under `--echo json`. The session's shape stands (2026-12-29, "They all stand"): the
   name, the variable, the line's wording. Chosen over pointing the project at `--verbose`
   alone.
 - **The review of 0.29.0's open findings come next, the newcomers' documents first**

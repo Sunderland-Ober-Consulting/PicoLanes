@@ -36,7 +36,9 @@ and other sessions".
   or in a `cwd` names nothing: those are read before a copy has a port. `port` is a reserved
   parameter name. The checker refuses `port` on a WSL process.
 
-## 2. The session's choices, not yet read by the owner
+## 2. The session's choices
+
+They stand (the owner, 2026-12-13, `owner-decisions.md`, "The session's choices up to release 0.20.0 stand").
 
 - The names: `"port": true`, `DROVER_PORT`, `{port}`; `ports` in `hello`, `welcome` and the
   settings.
