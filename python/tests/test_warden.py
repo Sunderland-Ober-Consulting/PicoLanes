@@ -9747,7 +9747,10 @@ class Silence(unittest.TestCase):
         self.assertEqual(code, 0, said)
         hello = [m for m in self.warden.got if m.get("t") == "hello"]
         self.assertRegex(hello[0]["temp"] or "", "^J-", said)
+        # What is said before the job begins: on a full machine Warden may be a second late again
+        # while the unit runs, and that is said too.
         texts = [s for _, s in said]
+        texts = texts[: next(i for i, s in enumerate(texts) if "Warden found" in s)]
         self.assertEqual(len([s for s in texts if "has answered nothing for" in s]), 1, said)
         self.assertEqual(len([s for s in texts if "Warden answers, after" in s]), 1, said)
         self.assertEqual(len([w for w in rec["warnings"] if "is release 0.9.0" in w]), 1, rec)

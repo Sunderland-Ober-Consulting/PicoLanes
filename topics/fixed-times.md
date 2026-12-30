@@ -210,6 +210,14 @@ The ServiceLanes mend is not the one first proposed (the lanes in use above the 
 unit's go): those are Warden's count, which `lanes.log` does not hold, and the order of
 Drover's own lines says the same of `start` against `wait`.
 
+## Mended: one that a whole run met (2026-12-30)
+
+It fails on a copy of the code before under its forcing, and passes after (one forced run each).
+
+| Test | Failed | Forcing | Mend |
+|---|---|---|---|
+| `test_warden.Silence.test_a_warden_slow_to_say_its_state_is_waited_for` | Warden's silence was said twice, not once: a second time while the unit ran, over a second on a full machine, with pings 5 s apart | the unit runs 4 s, not 0.1 | only what is said before the job begins is counted |
+
 ## test_warden.py
 
 | Line | Test (short) | Margin | The assumption |
