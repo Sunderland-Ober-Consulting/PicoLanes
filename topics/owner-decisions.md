@@ -860,10 +860,10 @@ accident, add one line "replaces the choice of DATE to ...".
   in another session, which finds the newest install. Until then: "A python holder is a fine
   temporary workaround" for the broker, and its seven choices stand (2026-12-07).
 - **A shared service keeps no checkout that started it** (2026-12-30, "Do it now", on stride's request as it was put: `hold.py`
-  leaves the folder, at a new `version`). **Built otherwise, and not yet read by the owner:** the holder's `chdir` was
+  leaves the folder, at a new `version`). **Built otherwise, and it stands** (2026-12-31, "It stands"): the holder's `chdir` was
   tried and the folder was kept, by the Python install manager's launcher, which waits in it. So the declaration that projects copy
   says `"cwd": "/"` and gives the path through `{root}`; `hold.py` and the `version` are as they were, and no project waits
-  for another. `llvm-cache`'s says the same, which was not asked for (`shared-services.md` section 3.5). **The projects are
+  for another. `llvm-cache`'s says the same, which was not asked for and stands too, not tried with real processes (`shared-services.md` section 3.5). **The projects are
   told** (the same day, "Tell them"): those whose job files declare a shared service.
 - **Projects take the shared broker declaration, not their own** (2026-12-08): "Let the
   relevant session(s) know to not re-declare their own broker please."
