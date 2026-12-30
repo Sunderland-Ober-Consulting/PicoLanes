@@ -492,7 +492,7 @@ accident, add one line "replaces the choice of DATE to ...".
   whole run, the machine's queue being long ("Run tests selectively"). **The session's choices in it stand** (the same day, "They all stand"): the tests a
   stopped run did not get to are not run again and not named in `runs.csv`; `not-run` in its `again_failed`; and a
   function run only at import picks by what uses it, where the least was to name the line. **Of DV-1, DV-5 and DV-6, the session's choices stand** (2026-12-31, "They stand"): a job that ends in a swap waits 5 s at most for the
-  Warden that takes over (over 10 s, though one swap took 4.6 s); a unit cut short after a failed try is named, with that try's output; and in `spec/running.md`, `why`
+  Warden that takes over (chosen over 10 s, with the slowest swap at 4.6 s); a unit cut short after a failed try is named, with that try's output; and in `spec/running.md`, `why`
   beside the result of a failed try, and `tries` 0 only for a unit never started.
 
 ## Sharing the lanes
