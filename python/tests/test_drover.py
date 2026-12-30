@@ -4000,7 +4000,7 @@ class Run(unittest.TestCase):
 class TreeLock(unittest.TestCase):
     """The lock file a tree request names (`lockfile.py`; the owner, 2026-12-30, "Approve, build
     it"), against a tool of a project's own: `TOOL` locks the byte that spec/job-file.md says, as
-    such a tool does. Under Warden: `test_warden.TreeLock`."""
+    such a tool does. Under Warden: `test_warden.Resources` and `Swaps`; on Linux: `test_posix`."""
 
     TOOL = (
         "import json, msvcrt, os, sys\n"
@@ -4052,14 +4052,6 @@ class TreeLock(unittest.TestCase):
         f.seek(1 << 30)
         msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
         return f
-
-    @unittest.skipIf(sys.platform == "win32", "it is held on Windows")
-    def test_elsewhere_than_on_windows_the_job_is_refused(self):
-        code, rec = self.run_job(
-            [{"name": "a", "plain": True, "run": self.py("")}], header=self.header()
-        )
-        self.assertEqual((code, rec), (2, None), self.said)
-        self.assertIn("on Windows only", self.said[-1])
 
     @unittest.skipUnless(sys.platform == "win32", "the lock is Windows'")
     def test_a_job_shuts_a_tool_out_while_it_runs_and_says_who_it_is(self):

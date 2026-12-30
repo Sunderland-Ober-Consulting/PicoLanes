@@ -398,6 +398,20 @@ class Program(unittest.TestCase):
         self.assertEqual(len(left), 2, out)
         self.assertTrue(wait_for(lambda: not any(alive(x) for x in left)), out)
 
+    def test_a_tree_s_lock_file_is_refused_here(self):
+        # It is held on Windows only (the owner, 2026-12-30; topics/tree-lock-file.md).
+        path = self.job("open('ran', 'w').close()")
+        with open(path, encoding="utf-8") as f:
+            job = json.load(f)
+        job.update(version="0.34", needs=[{"tree": ".", "lock": "x.lock"}])
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(job, f)
+        p = self.drover(path)
+        out, _ = p.communicate(timeout=60)
+        self.assertEqual(p.returncode, 2, out)
+        self.assertIn("a tree's `lock` is held on Windows only", out)
+        self.assertFalse(os.path.exists(os.path.join(os.path.dirname(path), "x.lock")))
+
     def test_sigterm_ends_the_run_as_ctrl_c_does(self):
         p = self.drover(self.job(self.LEAVES, env={"LINGER": "60"}))
         self.assertTrue(wait_for(lambda: len(self.read_pids()) == 2, 30))

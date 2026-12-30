@@ -137,3 +137,5 @@ when,platform,commit,dirty,kind,words,tests,ran,passed,failed,skipped,wall,verdi
 2026-12-30 13:33:57,windows,6d075de53abc,yes,part,--only tests/test_docs.* --only tests/test_style.*,892,16,16,0,0,6,PASS,,,,,,
 2026-12-30 13:37:23,windows,6b16ba3bcfe6,yes,part,--only tests/test_drover.TreeLock.* --only tests/test_drover.JobFile.* --only tests/test_drover.Drive.* --only tests/test_warden.*lock_file* --only tests/test_style.* --only tests/test_docs.* --only tests/test_release.*,901,74,73,0,1,37,PASS,,,,,,
 2026-12-30 13:37:55,windows,6b16ba3bcfe6,yes,part,--only tests/test_style.* --only tests/test_docs.* --only tests/test_release.* --only tests/test_drover.TreeLock.*,901,41,40,0,1,16,PASS,,,,,,
+2026-12-30 13:53:13,windows,bbc3731a53ea,no,whole,,901,901,872,0,29,914,PASS,,,,,,
+2026-12-30 13:53:51,windows,bbc3731a53ea,yes,part,--only tests/test_style.* --only tests/test_docs.* --only tests/test_drover.TreeLock.*,901,22,22,0,0,7,PASS,,,,,,
