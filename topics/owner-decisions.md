@@ -620,6 +620,8 @@ accident, add one line "replaces the choice of DATE to ...".
   run and 10 minutes past it, dozens of runs that passed would have been ended. Built the same day: `wall` in
   `warden.json`; a `wall` in the job's `limits` stands in its place, and `null` there is no limit, version
   0.33 of the text.
+- **A `wall` in a job's `limits`, whatever it is, turns that default off for the job's units** (2026-12-30, "It stands"), a
+  number as well as `null`. Against the recommendation that only `null` does so.
 - **The default wait limit leaves out a wait for lanes alone** (2026-12-04): "Let's go for
   option 1." A `limits.wait` the job file names still covers every wait.
 - **A silent Warden is waited out** (2026-11-29): "Yes, wait it out". Drover pings every 5 s,
