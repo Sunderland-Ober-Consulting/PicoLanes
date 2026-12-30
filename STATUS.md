@@ -13,12 +13,12 @@ owner's decisions in `topics/owner-decisions.md`.
 - **Pushed by the owner,** as read with `git ls-remote` on 2026-12-30 late in the evening: every tag up to `spec-0.34.0`, and `main` at `15c7c93`,
   the commit of 0.34.1. **The tag `spec-0.34.1` is not:** no project can move to it before it is.
   `git log origin/main..` lists what is not pushed.
-- **The machine's Warden runs 0.34.0** (process 4452, since 2026-12-30 14:18, by `--replace` at the owner's word, under one job,
-  in 2.2 s). Installed beside it are 0.33.1 and 0.34.1, the last three kept: a run that finds Warden idle replaces it with 0.34.1 (`bin\warden.cmd
+- **The machine's Warden runs 0.34.1** (process 64652, since 2026-12-30 21:38, by `--replace` at the owner's word, under four jobs,
+  in 4.6 s). Installed beside it are 0.33.1 and 0.34.0, the last three kept (`bin\warden.cmd
   --installed`; `topics/installed-warden.md`). It has the defaults for what its settings do not name: the brake (14, 13
   and 2 s) and `wall`, 2 hours. A swap under running jobs is `bin\warden.cmd --replace`, each use the
-  owner's word (`topics/replace-under-jobs.md`): done fourteen times to 2026-12-30, with up to twelve
-  jobs, in 1.2 to 3.1 s.
+  owner's word (`topics/replace-under-jobs.md`): done fifteen times to 2026-12-30, with up to twelve
+  jobs, in 1.2 to 3.1 s but for the last.
 - **Where the projects' pins stand,** read in their last commits in the night of 2026-12-29: `spec-0.32.0` in PELoader,
   stride, tbIDEAutomation, tbLauncher, twinBASIC-documentation and z80js; `spec-0.29.2` in VideoCreator and
   tbSkiaSVGInterop. Each has GitHub's URL for its submodule, so it gets a tag only once the owner has
@@ -66,7 +66,7 @@ owner's decisions in `topics/owner-decisions.md`.
   table has the order the session proposes for the rest; the owner has not chosen what is next.
 - **Warden looks for the install manager's launchers in every Drover's place** (the owner, 2026-12-30, "Build it"; `topics/llvm-cache.md`
   section 8h), since release 0.34.1. An idle Drover used 0.15 of a processor and uses none now. It needs
-  both: the machine's Warden swapped to the release (the owner's word), and each project's pin moved to it.
+  both: a Warden of the release, which the machine's is, and each project's pin moved to it, which none is.
   To look at then: how often a real job has a launcher of its own, which is what the saving hangs on.
 - **The session's choices not yet read by the owner:** those of these last three mends (`topics/owner-decisions.md`, "Of the review
   of 0.33.0"), those of the looking for launchers (there, "No process escapes a job"), and that `llvm-cache`'s declaration was changed as tbbroker's was.
