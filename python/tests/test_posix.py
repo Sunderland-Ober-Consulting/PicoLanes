@@ -542,6 +542,43 @@ class Meters(unittest.TestCase):
             wait_for(lambda: os.getpriority(os.PRIO_PROCESS, p.pid) == 10, posix.EVERY * 4)
         )
 
+    def test_a_reading_that_fails_forgets_nothing(self):
+        # The review of 0.33.0, WK-7: out of descriptors for a moment, every session was taken
+        # for gone, so none was ended at Drover's exit, and its CPU time was counted twice.
+        import errno
+        from unittest import mock
+
+        p, meter = self.start(BURN % 0.5 + "print('done', flush=True)\ntime.sleep(60)\n")
+        self.assertEqual(p.stdout.readline().strip(), "done")
+        used, real = meter.seconds(), open
+        self.assertGreater(used, 0.4)
+
+        def none_left(path, *a, **kw):
+            if str(path).startswith("/proc/"):
+                raise OSError(errno.EMFILE, "Too many open files")
+            return real(path, *a, **kw)
+
+        def not_ours(path, *a, **kw):
+            if path == "/proc/1/stat":
+                raise PermissionError(errno.EPERM, "hidepid")
+            return real(path, *a, **kw)
+
+        failures = (
+            mock.patch.object(posix.os, "listdir", side_effect=OSError(errno.EMFILE, "none left")),
+            mock.patch.object(posix, "open", none_left, create=True),
+        )
+        for failure in failures:
+            with failure:
+                self.assertIsNone(posix.scan(fresh=0))
+                self.assertAlmostEqual(meter.seconds(), used, delta=0.1)
+                time.sleep(posix.EVERY * 3)  # the reader's own passes fail too
+                self.assertIn(p.pid, posix._groups)
+            time.sleep(posix.EVERY * 2)
+            self.assertAlmostEqual(meter.seconds(), used, delta=0.1)
+        # One that may not be looked at fails nothing.
+        with mock.patch.object(posix, "open", not_ours, create=True):
+            self.assertIn(p.pid, posix.scan(fresh=0).get(p.pid, {}))
+
     def test_a_reading_stamped_ahead_of_the_clock_is_not_taken(self):
         # A test's made-up clock was read for one: every reading after it, in one process of
         # every test, was that one's, and found nothing (the plain run, 2026-12-26).

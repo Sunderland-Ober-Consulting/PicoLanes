@@ -859,6 +859,13 @@ static void test_the_brake_in_the_larger_views(void)
     json_free(h);
     CHECK(near_to(past_series_mean(&s.past.busy, 929, 930), 14.5) && near_to(past_series_mean(&s.past.busy, 930.05, 930.15), 13));
     CHECK(past_series_mean(&s.past.busy, 940.3, 941.3) < 0 && near_to(past_series_mean(&s.past.busy, 941.5, 951), 12));
+    /* Two closer than 10 s, as when the machine's clock is set back, among samples that are here
+       already: the later begins where the earlier ends, and is not cut off there (LK-4). */
+    h = parse("{\"since\": 100, \"from\": 900, \"to\": 960, \"levels\": [[900, 4]], \"brakes\": [],"
+              " \"busy\": [[930, 14.5], [939.999, 13]], \"units\": []}");
+    past_answer(&s.past, h);
+    json_free(h);
+    CHECK(near_to(past_series_mean(&s.past.busy, 921, 929), 14.5) && near_to(past_series_mean(&s.past.busy, 931, 939), 13));
     /* Nor is there a gap before a sample that was here first: the one at 1000, from 990 on. */
     for (int i = 0; i < 2; i++) {
         h = parse(i ? "{\"from\": 965, \"to\": 990, \"levels\": [[965, 4]], \"busy\": [[989.8, 13]], \"units\": []}"

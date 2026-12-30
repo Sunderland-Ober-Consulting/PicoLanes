@@ -11,7 +11,7 @@ have a WK-1 of their own.
 command. One finding is `major` by the reviewer, WK-1, and it touches a line of the log, not a job. The split of
 `run.py` lost no behaviour that the reviewer found.
 
-**Left:** the rows "later", but for LK-5.
+**Left:** nothing. Not tried: a container under cgroup version 1 (WK-6), and a real mask with WSL (DV-8).
 
 The grouping and the order are the session's proposal. **Mended** (the owner, 2026-12-30: "Fix Lookout first"),
 each with a test that fails on the code before, but LK-3, which is in `window.c` and has none:
@@ -80,6 +80,23 @@ Then the tests' own tools (the owner, the same day: "Mend the test tools"), in n
   A function reached at import only through another function is named and picks nothing.
 - **DV-7:** a chosen test that left no note fails the run
   (`test_suite.Verdict.test_a_chosen_test_that_left_no_note_is_missed`).
+
+Then the rows "later" (the owner, 2026-12-31: "Let's tackle other work that we could start now"), for release
+0.34.3, but for Lookout's, which is in none:
+
+- **LK-4** was mended with LK-5: a sample is put after the one before it by time, not after the newest. A test of
+  two samples 9.999 s apart among newer ones holds it (`tests.c`), and fails on `past.c` before LK-5.
+- **WK-6:** version 1's groups are walked up to the root as version 2's are
+  (`test_a_container_s_cpu_quota_is_read_from_its_cgroups`). What a version 1 container shows is still not tried.
+- **WK-7:** a reading of `/proc` that fails says so, and the meters, `prune` and `reap` pass it over
+  (`test_posix.Meters.test_a_reading_that_fails_forgets_nothing`). **Not as the reviewer advised:** only a lack of descriptors
+  or memory fails it, not every error but "no such process", or under `hidepid`, which refuses other users'
+  processes, no reading would ever be whole.
+- **DV-8:** a limit inside WSL is looked at by the machine's processors
+  (`CpuTimeInsideWsl.test_a_mask_of_drover_s_does_not_put_off_the_next_look`). Not tried with a real mask.
+- **LK-6** was so: 1,600 by 900 dots took some 200 ms a paint, and half of them 100, on this machine under load, by a
+  program of `paint_dots` alone. A pattern brush in two passes takes 5 to 13 ms (`window.c`, `dots_brush`), and gave the same
+  pixels in 300 random rectangles at seven DPIs. It has no test, as nothing in `window.c` has.
 
 **For the owner to decide** (each is decided since):
 

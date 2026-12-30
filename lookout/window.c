@@ -375,24 +375,58 @@ static void paint_hatch(HDC dc, RECT r, COLORREF colour)
     DeleteObject(pen);
 }
 
+/* A brush of one step of the grid of dots, two colours deep: a dot is the text's colour and all
+   else the background's. It is made anew when the DPI changes. */
+static HBRUSH dots_brush(int step, int size)
+{
+    static HBRUSH brush;
+    static int made;
+    if (brush && made == step)
+        return brush;
+    BYTE bits[64 * 8];
+    int row = (step + 15) / 16 * 2;     /* bytes: a row begins on a word */
+    if (step > 64)
+        return NULL;
+    memset(bits, 0xFF, sizeof bits);
+    for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+            bits[y * row + x / 8] &= (BYTE)~(0x80 >> x % 8);
+    HBITMAP one = CreateBitmap(step, step, 1, 1, bits);
+    if (brush)
+        DeleteObject(brush);
+    brush = CreatePatternBrush(one);
+    made = step;
+    DeleteObject(one);
+    return brush;
+}
+
 /* A dot of the line's width at each point of a grid, inside a frame if there is one. The grid is the
    window's, not the shape's, so that the dots of neighbouring shapes line up. A dot is cut off at
-   the shape's edge, and the next shape has the rest of it. */
+   the shape's edge, and the next shape has the rest of it. One call for each dot took some 200 ms
+   for a maximised view, while the machine is busiest (the review of 0.33.0, LK-6): so a brush
+   cuts the dots out in black, and then puts their colour there. */
 static void paint_dots(HDC dc, RECT r, COLORREF colour, bool framed)
 {
     int step = max(3, MulDiv(4, our.dpi, 96)), size = line_width();
-    SetDCBrushColor(dc, colour);
-    HBRUSH brush = GetStockObject(DC_BRUSH);
     if (framed) {
-        FrameRect(dc, &r, brush);
+        SetDCBrushColor(dc, colour);
+        FrameRect(dc, &r, GetStockObject(DC_BRUSH));
         InflateRect(&r, -size, -size);
     }
-    for (int y = r.top / step * step; y < r.bottom; y += step)
-        for (int x = r.left / step * step; x < r.right; x += step) {
-            RECT dot = { x, y, x + size, y + size }, seen;
-            if (IntersectRect(&seen, &dot, &r))
-                FillRect(dc, &seen, brush);
-        }
+    HBRUSH dots = dots_brush(step, size);
+    if (!dots || r.right <= r.left || r.bottom <= r.top)
+        return;
+    const DWORD AND_PATTERN = 0x00A000C9, OR_PATTERN = 0x00FA0089;      /* DPa and DPo */
+    int kept = SaveDC(dc);
+    SelectObject(dc, dots);
+    SetBrushOrgEx(dc, 0, 0, NULL);
+    SetTextColor(dc, RGB(0, 0, 0));
+    SetBkColor(dc, RGB(255, 255, 255));
+    PatBlt(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, AND_PATTERN);
+    SetTextColor(dc, colour);
+    SetBkColor(dc, RGB(0, 0, 0));
+    PatBlt(dc, r.left, r.top, r.right - r.left, r.bottom - r.top, OR_PATTERN);
+    RestoreDC(dc, kept);
 }
 
 static void paint_shape(HDC dc, const shape *s)

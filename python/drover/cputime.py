@@ -262,9 +262,10 @@ class CpuTime:
         return copy.meter.settled(self.now())
 
     @staticmethod
-    def _soonest(t, left):
-        """The soonest after `t` that `left` CPU seconds can be used, every processor at work."""
-        return t + max(LEAST, left / lanebase.PROCESSORS)
+    def _soonest(t, left, processors=None):
+        """The soonest after `t` that `left` CPU seconds can be used, every processor at work: of
+        those this process may use, which hold what it starts too, or of `processors`."""
+        return t + max(LEAST, left / (processors or lanebase.PROCESSORS))
 
     def _inside(self):
         """The copies that are not over whose CPU time is read inside WSL."""
@@ -290,4 +291,5 @@ class CpuTime:
         ]
         if self.limit:
             left.append(self.limit - (self.total() or 0.0))
-        return self._soonest(copy.meter.at, min(left)) if left else None
+        # This process's affinity mask does not hold what runs there (the review of 0.33.0, DV-8).
+        return self._soonest(copy.meter.at, min(left), lanebase.MACHINE) if left else None

@@ -2539,6 +2539,15 @@ class Defaults(unittest.TestCase):
         put("cpu,cpuacct/docker/abc/cpu.cfs_quota_us", "200000\n")
         put("cpu,cpuacct/docker/abc/cpu.cfs_period_us", "100000\n")
         self.assertEqual(posix.quota_count(root, os.path.join(root, "own")), 2)
+        # A container that is told its path on the host, where its own group is the root it sees
+        # (the review of 0.33.0, WK-6); a group between the two holds it to less.
+        put("own", "4:cpu,cpuacct:/host/docker/def\n")
+        put("cpu,cpuacct/cpu.cfs_quota_us", "400000\n")
+        put("cpu,cpuacct/cpu.cfs_period_us", "100000\n")
+        self.assertEqual(posix.quota_count(root, os.path.join(root, "own")), 4)
+        put("cpu,cpuacct/host/cpu.cfs_quota_us", "300000\n")
+        put("cpu,cpuacct/host/cpu.cfs_period_us", "100000\n")
+        self.assertEqual(posix.quota_count(root, os.path.join(root, "own")), 3)
         put("own", "0::/\n")
         os.remove(os.path.join(root, "cpu.max"))
         self.assertIsNone(posix.quota_count(root, os.path.join(root, "own")))

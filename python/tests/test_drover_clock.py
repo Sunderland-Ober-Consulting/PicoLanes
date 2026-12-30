@@ -1230,6 +1230,16 @@ class CpuTimeInsideWsl(CpuCase):
         self.assertGreater(a["cpu"], 2.0)
         self.assertLess(a["cpu"], 2.5)
 
+    def test_a_mask_of_drover_s_does_not_put_off_the_next_look(self):
+        # The review of 0.33.0, DV-8: with a mask of 2 of 16 processors the limit was looked at
+        # after 4 s, when a unit on all 16, which the mask does not hold, had used 64.
+        with mock.patch.multiple(lanebase, PROCESSORS=2, MACHINE=16):
+            out = self.go([self.proc("a", defaults={"cpu": 8})], {"a": Plan(60.0, cpu=16.0)})
+        a = out.units["a"]
+        self.assertEqual((out.code, a["result"]), (1, "error"), out.said)
+        self.assertEqual(a["msg"], "it reached its CPU limit of 8 s and was ended")
+        self.assertLess(a["cpu"], 10.0)
+
     def test_a_unit_s_end_waits_for_the_time_it_used(self):
         plans = {True: Plan(0.03, cpu=100.0), False: Script(["u"], secs=0.03, cpu=100.0)}
         for plain, plan in plans.items():

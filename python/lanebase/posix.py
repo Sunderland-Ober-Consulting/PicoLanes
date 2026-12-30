@@ -6,6 +6,7 @@ Standard library only.
 """
 
 import atexit
+import errno
 import os
 import signal
 import stat
@@ -50,10 +51,21 @@ def _read(path):
         return None
 
 
+def _and_above(path):
+    """A cgroup's path below its root, then that of every group above it, the root's "" last."""
+    rel = path.strip("/")
+    while rel:
+        yield rel
+        rel = os.path.dirname(rel)
+    yield ""
+
+
 def quota_count(root="/sys/fs/cgroup", own="/proc/self/cgroup"):
     """The processors this process's cgroups allow, the least of their CPU quotas, as a container's
-    `--cpus` sets them; None for no limit, or none that can be read. Version 2: `cpu.max` of its
-    group and of every group above it. Version 1: the `cpu` controller's quota of its group."""
+    `--cpus` sets them; None for no limit, or none that can be read. By its group and every group
+    above it: version 2's `cpu.max`, version 1's quota of the `cpu` controller. A container of
+    version 1 may be told its path on the host, which it does not have, while its own group is the
+    root it sees (the review of 0.33.0, WK-6)."""
     text = _read(own)
     if text is None:
         return None
@@ -61,23 +73,16 @@ def quota_count(root="/sys/fs/cgroup", own="/proc/self/cgroup"):
     for line in text.splitlines():
         hierarchy, controllers, path = line.split(":", 2)
         if hierarchy == "0" and controllers == "":
-            rel = path.strip("/")
-            while True:
+            for rel in _and_above(path):
                 limit = _read(os.path.join(root, rel, "cpu.max"))
-                n = cpu_max(limit) if limit else None
-                if n:
-                    found.append(n)
-                if not rel:
-                    break
-                rel = os.path.dirname(rel)
+                found.append(cpu_max(limit) if limit else None)
         elif "cpu" in controllers.split(","):
-            folder = os.path.join(root, controllers, path.strip("/"))
-            quota = _read(os.path.join(folder, "cpu.cfs_quota_us"))
-            period = _read(os.path.join(folder, "cpu.cfs_period_us"))
-            n = cfs_quota(quota, period) if quota and period else None
-            if n:
-                found.append(n)
-    return min(found) if found else None
+            for rel in _and_above(path):
+                folder = os.path.join(root, controllers, rel)
+                quota = _read(os.path.join(folder, "cpu.cfs_quota_us"))
+                period = _read(os.path.join(folder, "cpu.cfs_period_us"))
+                found.append(cfs_quota(quota, period) if quota and period else None)
+    return min((n for n in found if n), default=None)
 
 
 def user_folder(base):
@@ -231,7 +236,9 @@ def end_group(popen, sig=KILL):
         me = os.getpid()
         for _ in range(ROUNDS if sig == KILL else 1):
             others = [
-                pid for pid in scan(fresh=0).get(popen.pid, {}) if pid != me and _running(pid)
+                pid
+                for pid in (scan(fresh=0) or {}).get(popen.pid, {})
+                if pid != me and _running(pid)
             ]
             if not others:
                 break
@@ -357,6 +364,8 @@ LOW = 10  # the nice of a process that runs below normal, as on Windows (the own
 EVERY = 0.5  # seconds between two readings of every copy's session (the owner, 2026-12-26)
 TICK = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
 
+SHORT = (errno.EMFILE, errno.ENFILE, errno.ENOMEM)  # what this process or the system ran out of
+
 _scan_lock = threading.Lock()
 _scanned = (float("-inf"), {}, [])
 
@@ -364,13 +373,16 @@ _scanned = (float("-inf"), {}, [])
 def scan(fresh=0.02):
     """What /proc shows of every process, by session: {session: {pid: (ticks, ppid, nice)}},
     `ticks` its own CPU time, user and system. From a pass at most `fresh` seconds old: the
-    loop asks for several copies at once."""
+    loop asks for several copies at once. None where the pass failed (`reading`)."""
     return reading(fresh)[1]
 
 
 def reading(fresh=0.02):
     """`scan`'s pass, as (when it began by `time.monotonic`, what it found, (pid, session) of this
-    process's children that it found zombies), the three of one pass."""
+    process's children that it found zombies), the three of one pass. What it found is None if this
+    process was out of descriptors or memory: what such a pass lacks may be running, and is not
+    to be taken for gone (the review of 0.33.0, WK-7). A process that may not be looked at, as
+    where /proc is mounted with `hidepid`, is left out and fails nothing."""
     import time
 
     global _scanned
@@ -383,14 +395,16 @@ def reading(fresh=0.02):
         try:
             names = os.listdir("/proc")
         except OSError:
-            names = []
+            return now, None, []
         for name in names:
             if not name.isdigit():
                 continue
             try:
                 with open("/proc/%s/stat" % name, "rb") as f:
                     text = f.read()
-            except OSError:
+            except OSError as e:
+                if e.errno in SHORT:
+                    return now, None, []
                 continue
             # pid (comm) state ppid pgrp session ... utime stime cutime cstime priority nice
             rest = text[text.rfind(b")") + 2 :].split()
@@ -452,8 +466,10 @@ class ProcMeter:
             lower_threads(pid, level)
 
     def read(self, fresh=0.02):
-        if self.sid is not None:
-            self.take(scan(fresh).get(self.sid, {}))
+        """Read the session, or keep the figures as they are where /proc could not be read."""
+        got = scan(fresh) if self.sid is not None else None
+        if got is not None:
+            self.take(got.get(self.sid, {}))
 
     def seconds(self):
         """CPU seconds the tree has used so far."""
@@ -520,6 +536,8 @@ class Reader:
                     cls._thread = None
                     return
             at, got, zombies = reading(fresh=0)
+            if got is None:
+                continue  # the next one may be whole
             for m in meters:
                 if m.sid is not None:
                     m.take(got.get(m.sid, {}))
