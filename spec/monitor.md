@@ -443,7 +443,7 @@ hours (section 8c). What is older is on disk (section 8d). A monitor asks for a 
 - A Warden that keeps no history starts with an empty record in memory, and `since` is its
   start. **One that keeps a history** (section 8d) **starts with what its file has of the
   two hours before**: the records of earlier Wardens that ended in them,
-  each with its `warden`, and the budget's levels, with nothing between two Wardens. They are
+  each with its `warden`, their snapshots of section 8e in the same way, and the budget's levels, with nothing between two Wardens. They are
   given to every monitor, whether it says `earlier` or not. `since` is then two hours before
   the start, or when the file begins, if that is later. A file that cannot be read leaves the
   record empty, as before.

@@ -153,7 +153,7 @@ class Answers:
             conn, head, recs, levels, step, now, earlier, rows = asked
             try:
                 if head["what"] == "causes":
-                    self.conns.send(conn, self._earlier_causes(head), keep=True)
+                    self.conns.send(conn, self._earlier_causes(head, now), keep=True)
                     continue
                 if earlier:
                     recs, levels = (
@@ -208,21 +208,27 @@ class Answers:
             [v for v in was if v[0] < first] + levels,
         )
 
-    def _earlier_causes(self, head):
+    def _earlier_causes(self, head, now):
         """The snapshots on disk before those in memory. A file that cannot be read leaves what is
         in memory."""
         try:
-            old = storing.causes(
+            old, since = storing.causes(
                 self.store.path,
                 head["from"],
                 head["to"],
                 self.store.warden,
                 head["since"],
                 history.CAUSES,
+                self.store.days,
+                now,
             )
         except (storing.sqlite3.Error, OSError):
             return head
-        head["causes"] = (old + head["causes"])[-history.CAUSES :]
+        if since is not None:
+            head["since"] = min(since, head["since"])
+        # An earlier Warden's of the last two hours are in memory too, and all of them on disk.
+        own = [c for c in head["causes"] if "warden" not in c]
+        head["causes"] = (old + own)[-history.CAUSES :]
         return head
 
     def _rows(self, recs, rows):

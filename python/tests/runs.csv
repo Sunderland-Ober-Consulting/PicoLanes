@@ -132,3 +132,5 @@ when,platform,commit,dirty,kind,words,tests,ran,passed,failed,skipped,wall,verdi
 2026-12-30 12:40:04,windows,f2f7d43b63e4,yes,part,--only tests/test_warden.SwapCommand.test_the_command_replaces_a_warden_under_a_job_and_its_service --only tests/test_warden.Goodbye.* --only tests/test_style.* --only tests/test_docs.*,891,21,21,0,0,74,PASS,,,,,,
 2026-12-30 13:15:21,windows,f2f7d43b63e4,yes,whole,,891,891,857,0,34,2111,PASS,,,,,,
 2026-12-30 13:16:10,windows,f2f7d43b63e4,yes,part,--only tests/test_docs.* --only tests/test_release.*,891,32,32,0,0,27,PASS,,,,,,
+2026-12-30 13:18:45,windows,e79d51ec406b,yes,part,--only tests/test_warden_clock.Brake.* --only tests/test_warden.Stored.* --only tests/test_warden_clock.CarriesOn.* --only tests/test_style.* --only tests/test_docs.*,892,62,62,0,0,61,PASS,,,,,,
+2026-12-30 13:33:18,windows,e79d51ec406b,yes,whole,,892,892,858,0,34,843,PASS,,,,,,

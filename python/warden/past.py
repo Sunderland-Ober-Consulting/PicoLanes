@@ -107,16 +107,18 @@ class Past:
         if row is not None:
             row["went"] = at
 
-    def load(self, recs, levels, since, jobs=None):
+    def load(self, recs, levels, since, jobs=None, causes=()):
         """What earlier Wardens left in the store (`store.recent`), before anything of this
         one's: records that have ended, each with its `warden`, the budget's levels, and from
-        when they are whole; and the rows of their jobs (`store.jobs`). They are this Warden's
-        record from then on, for every monitor."""
+        when they are whole; the rows of their jobs (`store.jobs`); and their snapshots of what kept
+        the machine busy (`store.causes`). They are this Warden's record from then on, for every
+        monitor."""
         recs = sorted(recs, key=lambda r: r["to"])
         self.closed[:0] = recs
         self.ends[:0] = [r["to"] for r in recs]
         self.levels[:0] = [v for v in levels if v[0] < self.began]
         self.since = min(self.since, since)
+        self.causes[:0] = causes
         for key, row in (jobs or {}).items():
             self.jobs.setdefault(key, row)
 

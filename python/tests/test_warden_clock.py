@@ -1226,6 +1226,24 @@ class Brake(Case):
         self.assertEqual(self.brake()["held"], 0)
         self.assertTrue(any("the brake is off: 1" in line for line in self.w.lines), self.w.lines)
 
+    def test_a_state_right_after_a_reload_that_takes_the_brake_away(self):
+        # Before the next pass it was a fault, which cost who asked its connection (the review
+        # of 0.33.0, WK-4).
+        c, _ = self.w.job("a")
+        self.meter.busy = 15.0
+        self.w.run(2.5)
+        self.offer(c, 1)
+        self.assertTrue(self.brake()["on"])
+        self.assertIn("held back by the brake", self.job_state("a")["wait"]["why"])
+        self.w.settings_path = "warden.json"
+        now = dict(serving.DEFAULTS)
+        now.update(budget=4, grace=self.w.grace, silence=self.w.silence, brake=None)
+        with mock.patch.object(serving, "read_settings", lambda path: (now, [])):
+            self.assertTrue(self.w._reload()["ok"])
+        self.assertIsNone(self.brake())
+        self.w.run(0.5)
+        self.assertEqual(self.granted(c), [1])
+
     def test_a_job_the_brake_holds_back_is_told_so(self):
         # The review of 0.29.0, DE-1's rest (the owner, 2026-12-27, "Say it"): it was told it
         # waited for lanes, with lanes free and nothing of the brake. It still waits for lanes,

@@ -699,13 +699,13 @@ def read(path, start, end, warden, since, days=None, now=None):
         db.close()
 
 
-def causes(path, start, end, warden, since, most):
+def causes(path, start, end, warden, since, most, days=None, now=None):
     """The last `most` snapshots of what kept the machine busy between `start` and `end`, in
     order, but for those that Warden number `warden` has in memory, which are from `since` on; an
-    earlier Warden's say which, as its records do. For a thread that is not the dispatcher's."""
+    earlier Warden's say which, as its records do. And from when the file has anything, or None."""
     db = _reader(path)
     try:
-        out = []
+        first, out = _first(db, days, now), []
         for n, what in db.execute(
             "select warden, what from cause where at >= ? and at <= ? "
             "and (warden != ? or at < ?) order by at desc limit ?",
@@ -715,7 +715,7 @@ def causes(path, start, end, warden, since, most):
             if n != warden:
                 got["warden"] = n
             out.append(got)
-        return out[::-1]
+        return out[::-1], first
     finally:
         db.close()
 

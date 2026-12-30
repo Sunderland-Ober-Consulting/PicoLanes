@@ -54,7 +54,7 @@ owner's decisions in `topics/owner-decisions.md`.
 - **To look at after some days of 0.33.1** (the machine's Warden since 2026-12-30 02:24): whether lanes kept for a wide unit stand idle less, now that a one-lane
   unit whose list expects nothing is let through by the history (the owner, 2026-12-30, "Use the history"; `dispatch.Offer.short`).
 - **The review of what changed, after 0.33.0** (2026-12-30, `topics/review-0.33.0.md`): 23 findings, none critical.
-  Mended: LK-1 to LK-3, and WK-1 to WK-3, in release 0.33.1. Its table has the order the session proposes for the
+  Mended: LK-1 to LK-3, and WK-1 to WK-3, in release 0.33.1. WK-4 and WK-5 are mended since, and not released. Its table has the order the session proposes for the
   rest; the owner has not chosen what is next.
 - **The session's choices of release 0.33.0 are read and settled** (the owner, 2026-12-30; `topics/owner-decisions.md`): two stand, three
   are changed, in commits after 0.33.1 and in no release yet.

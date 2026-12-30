@@ -710,7 +710,11 @@ class Server:
                 store.days,
             )
             keys = {(r["warden"], r["job"]) for r in recs if "job" in r}
-            loaded = (recs, levels, since, storing.jobs(store.path, keys))
+            began = self.past.began
+            causes, _ = storing.causes(
+                store.path, since, began, store.warden, began, self.past.most
+            )
+            loaded = (recs, levels, since, storing.jobs(store.path, keys), causes)
         except Exception as e:  # no reason for Warden not to go on
             self.say(
                 "warden: the history %s could not be read for the last %d minutes: "
@@ -863,6 +867,10 @@ class Server:
             )
             self.brake.setting = s["brake"]
             self.brake.reset()
+            if s["brake"] is None:
+                # At once, and not at the next pass: a state asked for before it would say by a
+                # setting that is gone what holds a job back (the review of 0.33.0, WK-4).
+                self.d.braked = False
         if (s["history"] is None) != (self.store is None):
             notes.append(
                 "`history` is changed in the file; that takes effect when Warden is next started"

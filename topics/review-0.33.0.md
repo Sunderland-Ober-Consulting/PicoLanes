@@ -50,6 +50,11 @@ Then Warden's log (the owner, the same day: "Fix Warden's log"), in `goodbye.py`
 | later | LK-6 | The dots are painted one by one, while the machine is busiest | - (suspected) |
 | later | WK-6, WK-7, DV-8 | Linux and WSL: a quota under cgroup v1, a reading of `/proc` that fails, a mask with WSL | - (in part suspected) |
 
+Mended next (the owner, the same day: "Fix those"): **WK-4,** a reload that takes the brake away lets go of the lanes at once
+(`test_a_state_right_after_a_reload_that_takes_the_brake_away`), and **WK-5,** an earlier Warden's snapshots of the last two hours
+are loaded as its records are, and `since` is right with `earlier`
+(`test_the_brake_s_snapshots_are_kept_on_disk`). The session read the code of WK-5 first: it is as reported.
+
 **For the owner to decide:**
 
 - **LK-5** stretches a sample over a little more than the 10 s that `spec/monitor.md` 8a names.

@@ -5994,9 +5994,19 @@ class Stored(WardenCase):
         self.again()
         t1 = at()
         self.server.past.cause(dict(mine, at=t1))
-        self.assertEqual(len(self.ask("causes", start=t0 - 1)["causes"]), 1)
-        got = self.ask("causes", start=t0 - 1, earlier=True)["causes"]
-        self.assertEqual([(c["at"], c.get("warden")) for c in got], [(t0, 1), (t1, None)])
+        # An earlier Warden's last two hours go to every monitor, once (the review of 0.33.0, WK-5).
+        both = [(t0, 1), (t1, None)]
+        for earlier in (False, True):
+            got = self.ask("causes", start=t0 - 1, earlier=earlier)
+            self.assertEqual([(c["at"], c.get("warden")) for c in got["causes"]], both)
+            self.assertLessEqual(got["since"], t0)
+        # What memory has let go of is on disk, and `since` says so.
+        self.server.past.since = t1
+        got = self.ask("causes", start=t0 - 1)
+        self.assertEqual(([c["at"] for c in got["causes"]], got["since"]), ([t1], t1))
+        got = self.ask("causes", start=t0 - 1, earlier=True)
+        self.assertEqual([(c["at"], c.get("warden")) for c in got["causes"]], both)
+        self.assertLessEqual(got["since"], t0)
         self.assertEqual(self.ask("causes", start=t0 - 9, end=t0 - 5, earlier=True)["causes"], [])
 
     def test_an_earlier_wardens_jobs_have_their_rows_from_the_file(self):
