@@ -245,6 +245,10 @@ accident, add one line "replaces the choice of DATE to ...".
   `design-protocol.md` section 1. **A run under an older Warden is still warned and not refused**
   (the same day, "Approve and commit"): no field needs a Warden newer than 0.20, so a refusal would
   stop only runs that work.
+- **The running Warden moves forward, never backward** (2026-12-30, on how the history is laid out): "there are
+  no older Wardens. We can assume that the running Warden versions move forward, never backward." So the
+  history need not stay readable or writable by an earlier release. **The tests' bootstrap release may be moved for it**
+  if that is needed: "Wardens are stable and newer versions aren't any less trustworthy I think."
 - **The history says how long work waited** (2026-12-19, the review of 0.21.2, DS-9: "Start DS-9"): a
   unit's time on offer and a job's steps before its first unit. It is the scheduler's own delay, and
   not a measure of whether the machine stays usable, which the owner keeps ("let me be the usability
