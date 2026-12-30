@@ -6,6 +6,7 @@ Each test starts a Warden of its own, on a pipe of its own name, so none touches
 is running on this machine.
 """
 
+import ctypes
 import json
 import os
 import queue
@@ -8877,6 +8878,12 @@ class Builds(WardenCase):
         # A file that is there and is no program: Windows refuses it after Warden's `go`, which
         # named tokens that no build ever had. They end with the unit, at Warden and in
         # Drover's record alike (`Account`), while `beside` runs.
+        # Windows says so in a dialog box, and waits for it to be closed, in a run started from
+        # Explorer or by Start-Process: one stood on the owner's desktop for each (2026-12-30).
+        kernel = ctypes.WinDLL("kernel32")
+        mode = kernel.GetErrorMode()
+        self.addCleanup(kernel.SetErrorMode, mode)
+        kernel.SetErrorMode(mode | 1)  # SEM_FAILCRITICALERRORS: what is started has it too
         bad = os.path.join(self.dir, "ninja.exe")
         with open(bad, "w") as f:
             f.write("no program")
