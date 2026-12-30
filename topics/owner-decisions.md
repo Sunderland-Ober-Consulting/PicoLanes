@@ -191,7 +191,7 @@ accident, add one line "replaces the choice of DATE to ...".
   "Build it" on the messages as proposed). What looks is one module for both, `lanebase/launchers.py` ("The process looking could
   hopefully be a Python module shared between Drover and Warden"). `--alone` keeps its own look: it is mostly used by itself on
   CI, where the cost does not add up. The oldest Warden provided for stays 0.20, though the owner offered to
-  raise it: Drover keeps its own look anyway. **The session's choices, not yet read:** Warden sends each new launcher to every job
+  raise it: Drover keeps its own look anyway. **The session's choices in it stand** (2026-12-31, "They stand"): Warden sends each new launcher to every job
   that asks, and not only to the one it belongs to; `moving` stays the last word; a 32-bit Python no longer
   looks at all.
 - **Seven small points of the spec** from a project's study (2026-11-29): "Yes, all seven".
