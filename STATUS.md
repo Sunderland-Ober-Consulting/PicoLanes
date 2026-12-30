@@ -53,6 +53,8 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## In hand
 
+- **Jobs are run sparingly for now** (the owner, 2026-12-30: "run job parts selectively, only to test/try what we directly work on. For
+  now."): no whole run of the tests without the owner's word while this stands.
 - **The shared services keep no checkout, once each project's job files say so** (stride's request; the owner, 2026-12-30, "Do it now"):
   the declarations in `spec/shared-services.md` have `"cwd": "/"` and the path through `{root}`, at the same `version`. Until every
   project has copied them anew, the checkout of one that has not is kept when its job starts the service. Told on 2026-12-30:
@@ -143,9 +145,15 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## Open, none of it ordered
 
-- **Drovers that share one open pipe as standard input** (seen in a trial, 2026-12-30): a second one does not get as far as its
-  first line until the first has ended. Drover reads that pipe for `stop` (spec/job-file.md section 10), and Windows most likely
-  holds up what else starts with it, as in release 0.26.2 (`spec/CHANGES.md`). With no standard input, or one each, it does not happen.
+- **A Drover that waits for `stop` on a shared pipe keeps other programs from starting** (seen 2026-12-30; looked into the same day,
+  the owner: "Look into it"). What starts with the same open pipe as its standard input stands still until the Drover ends:
+  every Python, before its first line, so a second Drover too, and `git`; not `cmd`, `node` or PowerShell. Shown under a trial Warden: two
+  jobs of 3 s begun 1 s apart, the second's first line at 4.6 s, after the first's end; with no standard input at 1.4 s. **The cause:** `Stops._read`
+  (`drover/arrive.py`) waits in a blocking read, which holds the pipe for every process that has it; some looks at a pipe, `PeekNamedPipe`
+  among them, then wait for that read. **What mends it, tried on a copy, not built:** look with `PeekNamedPipe` four
+  times a second and read only what is there. The second's first line came at 1.6 s, a `stop` still worked (exit code 5), and a look costs 4 us. A `stop`
+  on a shared pipe reaches one of the Drovers, whichever reads it, before and after. Two that look at the same moment could both go to read,
+  and one then waits as today. The mend is in the Drover that waits, so it helps a project once its pin has it.
 - **PicoLanes made public, Drover to run alone on Linux** (the owner, 2026-12-26;
   `topics/owner-decisions.md`, "Making PicoLanes public"). Found in the survey: a launcher project's 48 job
   files need Drover (43 start services from `modules/Warden/services/`), so it has no path
