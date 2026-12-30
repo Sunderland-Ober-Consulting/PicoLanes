@@ -155,7 +155,12 @@ owner's decisions in `topics/owner-decisions.md`.
   on a shared pipe reaches one of the Drovers, whichever reads it, before and after. Two that look at the same moment could both go to read,
   and one then waits as today. The mend is in the Drover that waits, so it helps a project once its pin has it.
   **The spec forbids the sharing since** (job-file.md section 10; the owner, 2026-12-30), in no release yet: the next one's row in
-  `spec/CHANGES.md` is to name it. Whether the mend is built too, for a program that inherits the pipe by accident, the owner has not said.
+  `spec/CHANGES.md` is to name it. **Built since, in no release yet: Drover's half of it** (the owner, 2026-12-30: "We'll definitely build
+  the swap"): Drover keeps its input on a duplicate that no child inherits, and has an empty one in its place
+  (`process.take_stdin`), so that nothing Drover starts gets the pipe. It does not help what the caller starts on the same pipe, for
+  which the mend above stands open; the session proposes to leave it out. **Waiting with no look and no hold** needs a pipe
+  opened for overlapped I/O, which is its maker's choice: probed the same day, an inherited one cannot be reopened so (error 231),
+  waiting on its handle returns at once, `PIPE_NOWAIT` is polling too, and Windows refuses an event for it (`FSCTL_PIPE_ASSIGN_EVENT`).
 - **PicoLanes made public, Drover to run alone on Linux** (the owner, 2026-12-26;
   `topics/owner-decisions.md`, "Making PicoLanes public"). Found in the survey: a launcher project's 48 job
   files need Drover (43 start services from `modules/Warden/services/`), so it has no path

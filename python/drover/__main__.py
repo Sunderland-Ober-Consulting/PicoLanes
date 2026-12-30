@@ -32,6 +32,7 @@ from lanebase import win
 from . import jobfile, launch
 from .drive import TICKS, drive
 from .match import matches
+from .process import take_stdin
 from .run import run as run_job
 
 ANSWER = 10.0  # seconds `status` waits for Warden's answer
@@ -242,9 +243,10 @@ def cmd_run(a):
 
         return list_job(a.jobfile, _params(a.param), a.only, a.exclude, a.set)
     # Drover's own standard input is read for `stop` lines (the owner, 2026-12-13): whoever
-    # started the run may stop it, gracefully and then at once.
+    # started the run may stop it, gracefully and then at once. It ends here: nothing that Drover
+    # starts gets it (the owner, 2026-12-30).
     try:
-        stop_input = os.dup(0)
+        stop_input = take_stdin()
     except OSError:  # no standard input at all
         stop_input = None
     posix = _as_program()

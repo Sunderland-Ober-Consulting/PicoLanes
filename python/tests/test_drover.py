@@ -1452,6 +1452,29 @@ class Run(unittest.TestCase):
         self.assertEqual((code, rec), (5, None), self.said)
         self.assertIn("stopped on request before the job began", self.said[-1])
 
+    def test_drover_s_standard_input_ends_in_drover(self):
+        # What Drover starts and forgets to give an input gets an empty one, and not the pipe
+        # that is read for `stop` (the owner, 2026-12-30).
+        code = (
+            "import os, subprocess, sys\n"
+            "import drover.__main__ as m\n"
+            "def run_job(*a, stop_input=None, **k):\n"
+            "    child = 'import sys; print(len(sys.stdin.read()))'\n"
+            "    got = subprocess.run([sys.executable, '-c', child], stdout=subprocess.PIPE)\n"
+            "    print(int(got.stdout), os.get_inheritable(stop_input), os.read(stop_input, 9))\n"
+            "    return 0\n"
+            "m.run_job = run_job\n"
+            "sys.exit(m.main(['run', 'x.job.json']))\n"
+        )
+        got = subprocess.run(
+            [sys.executable, "-c", code],
+            input=b"stop\n",
+            stdout=subprocess.PIPE,
+            cwd=os.path.dirname(HERE),
+            timeout=30,
+        )
+        self.assertEqual((got.returncode, got.stdout.split()), (0, [b"0", b"False", b"b'stop\\n'"]))
+
     def test_stop_lines_that_a_job_did_not_take_are_kept_for_the_next(self):
         # A run looks for a Warden anew when the one it found goes before it takes the job.
         import queue

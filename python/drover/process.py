@@ -242,15 +242,16 @@ class _Emitter:
             self._raw.flush()
 
 
-def _take_stdin():
-    """Keep the real standard input for ourselves and leave an empty one in its place."""
+def take_stdin():
+    """Keep the real standard input for ourselves and leave an empty one in its place. Returns its
+    descriptor, which no child inherits."""
     private = os.dup(0)
     null = os.open(os.devnull, os.O_RDONLY)
     try:
         os.dup2(null, 0)
     finally:
         os.close(null)
-    return os.fdopen(private, "rb")
+    return private
 
 
 # The version a program's list is written for: the lowest that has all it sends, so that an older
@@ -361,7 +362,7 @@ def serve(units, run, stdin=None, stdout=None, slots=1, children=False):
                 stream.reconfigure(encoding="utf-8", errors="backslashreplace")
         tracker = _Tracker(sys.stdout)
         sys.stdout = tracker
-        stdin = _take_stdin()
+        stdin = os.fdopen(take_stdin(), "rb")
         stdout = tracker.buffer
     emit = _Emitter(stdout, tracker)
     pool = local = None
