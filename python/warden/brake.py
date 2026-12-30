@@ -18,18 +18,23 @@ import lanebase
 PROCESSORS = lanebase.MACHINE
 
 
-def default(budget=None, processors=None):
+def default(budget=None, processors=None, machine=None):
     """The brake of a settings file that names none: at the budget and the overdraft, one above
     the budget at least and never past the processors, let go one below that, over 2 s (owner,
     2026-12-26, "Budget+overdraft", the review of 0.29.0, DE-1 and WK-3; 14 and 13 on 16 as
     "14 of 16, 2s" of 2026-12-20). `budget` is the settings' own, `processors` those Warden may
-    use (`lanebase.PROCESSORS`). None where one above the budget would pass the processors."""
+    use (`lanebase.PROCESSORS`). None where one above the budget would pass the processors.
+
+    The meter counts every processor of the `machine`. Under an affinity mask those outside it are
+    added to both marks, so that work there alone holds nothing back (owner, 2026-12-30)."""
     p = lanebase.PROCESSORS if processors is None else processors
+    if machine is None:
+        machine = PROCESSORS if processors is None else p
     b = lanebase.budget(p) if budget is None else budget
     if b + 1 > p:
         return None
     over = min(lanebase.overdraft(p), p - b)  # as `warden.dispatch.Settings.overdraft`
-    at = min(max(b + over, b + 1), p)
+    at = min(max(b + over, b + 1), p) + machine - p
     return {"at": at, "below": at - 1, "after": 2.0}
 
 

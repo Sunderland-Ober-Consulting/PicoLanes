@@ -51,7 +51,8 @@ with measured load as a brake.
 without it, or none, has the brake of its budget (owner, 2026-12-26, "Budget+overdraft"; the
 review of 0.29.0, DE-1 and WK-3): at the budget and the overdraft, one above the budget at least
 and never past the processors Warden may use, let go one below that, over 2 s. 14 and 13 on 16,
-7 and 6 on 8, 4 and 3 on 4, none on 1. It was two short of all the processors and three, which
+7 and 6 on 8, 4 and 3 on 4, none on 1. Under an affinity mask both marks are higher by the processors
+outside it, since the load is the whole machine's (the owner, 2026-12-30). It was two short of all the processors and three, which
 on 8 engaged on a job's own budget and on 4 could stay on. Only a Warden that reads its settings,
 the usual pipe's, whether the file is there or not, has a brake: one started with options, as
 the tests and the trials start theirs, has none, so that a full machine cannot hold back a

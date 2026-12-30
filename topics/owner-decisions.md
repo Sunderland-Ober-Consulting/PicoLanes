@@ -381,7 +381,9 @@ accident, add one line "replaces the choice of DATE to ...".
   usable count for a run alone only, the session's recommendation, and over leaving it. With the
   session's choices ("Approve and commit"): a file that names `budget` and no `brake` has the
   brake of that budget; the meter keeps the machine's scale, so `at` is checked against the
-  machine's processors and the words say them; on Windows a machine of more than one processor
+  machine's processors and the words say them (**since 2026-12-30 the default's marks are higher by the processors outside a mask,**
+  "Raise the marks", the review of 0.33.0, WK-8: 15 and 14 for 8 of 16. Chosen over a meter of the mask's processors
+  alone, and over leaving it); on Windows a machine of more than one processor
   group goes by the machine's count, and the job objects' CPU rates are not read.
 - **The review's item 7, the first steps of the factoring plan** (2026-12-27, "Start item 7").
   **Its step 0, SW-1's fault, is a commit of its own** ("Approve and commit"): `run` reports as

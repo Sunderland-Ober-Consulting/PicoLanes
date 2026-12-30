@@ -48,7 +48,7 @@ owner's decisions in `topics/owner-decisions.md`.
    commit: commit it (below, "In hand").
 2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. What could come is
    under "In hand" and "Open"; none is chosen. Small ones that need no lanes to speak of: the session's choices the owner has not read, and
-   of the review of 0.33.0 what is for the owner to decide (WK-8, then LK-5) and the rows "later". Held by the owner: a Linux Drover inside
+   of the review of 0.33.0 what is for the owner to decide (LK-5) and the rows "later". Held by the owner: a Linux Drover inside
    WSL as a client of the Windows Warden ("Not now", 2026-12-29). Each mend has a test that fails on
    the code before, run on a copy (`topics/testing.md`). Work is started only at the owner's word.
 3. For work on Lookout, Warden's messages or the history, read `topics/lookout.md` (sections 3, 9

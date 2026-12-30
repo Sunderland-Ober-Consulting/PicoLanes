@@ -2490,6 +2490,19 @@ class Defaults(unittest.TestCase):
         self.assertEqual(braking.default(budget=5, processors=16), at(7))
         self.assertIsNone(braking.default(budget=16, processors=16))
 
+    def test_the_default_brake_under_a_mask_leaves_room_for_the_other_processors(self):
+        # The review of 0.33.0, WK-8 (owner, 2026-12-30, "Raise the marks"): the load is the
+        # machine's, so work on the processors outside the mask alone held back every start.
+        got = braking.default(processors=8, machine=16)
+        self.assertEqual(got, {"at": 15, "below": 14, "after": 2.0})
+        with mock.patch.object(braking, "PROCESSORS", 16):
+            self.assertIsNone(braking.check(got))
+            with mock.patch.object(lanebase, "PROCESSORS", 8):
+                self.assertEqual(braking.default(), got)
+                self.assertEqual(braking.default(3)["at"], 12)
+            with mock.patch.object(lanebase, "PROCESSORS", 1):
+                self.assertIsNone(braking.default())
+
     def test_the_processors_are_those_this_process_may_use(self):
         # The review of 0.29.0, DE-3 and LX-6 (owner, 2026-12-26, "Usable everywhere").
         self.assertEqual(lanebase.usable(16), 16)
