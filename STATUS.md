@@ -86,8 +86,7 @@ owner's decisions in `topics/owner-decisions.md`.
   both: a Warden of the release, which the machine's is, and each project's pin moved to it. Measured on 2026-12-30 over 15 s:
   z80js's six Drovers of 0.33.0 used 0.21 to 0.23 of a processor each, PELoader's of 0.34.1 0.008.
   To look at then: how often a real job has a launcher of its own, which is what the saving hangs on.
-- **The session's choices not yet read by the owner:** those of DV-1, DV-5 and DV-6 (`topics/owner-decisions.md`, "Of the review
-  of 0.33.0"), those of the looking for launchers (there, "No process escapes a job"), and that `llvm-cache`'s declaration was changed as tbbroker's was.
+- **The session's choices not yet read by the owner:** those of the looking for launchers (`topics/owner-decisions.md`, "No process escapes a job"), and that `llvm-cache`'s declaration was changed as tbbroker's was.
 - **To look at after the owner's next logoff or shutdown:** `warden.log` is to have `process N ends: Windows logs the user
   off`, or `shuts down or starts again`. It is tested by Windows' message sent to Warden's window, and a real one
   was not tried. Without the line, the next Warden's first lines say that the one before `ended without a word`.
