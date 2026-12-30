@@ -5848,7 +5848,39 @@ class Goodbye(unittest.TestCase):
         send(listener.window, END, 1, LOGOFF)
         send(listener.window, END, 1, 0)
         self.assertEqual(said, ["Windows logs the user off", "Windows shuts down or starts again"])
-        send(listener.window, 0x10, 0, 0)  # WM_CLOSE
+
+    def test_an_installer_s_request_is_not_the_end(self):
+        # Windows' Restart Manager, for a program that wants a file Warden has open, sends the
+        # words of a shutdown with a flag, and may close the window (the review of 0.33.0, WK-3).
+        import ctypes
+
+        from warden.goodbye import CLOSE, CLOSEAPP, END, LOGOFF, QUERY, Listener
+
+        said = []
+        listener = Listener(said.append)
+        self.assertTrue(listener.ready.wait(10))
+        send = ctypes.WinDLL("user32").SendMessageW
+        send.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t]
+        self.assertEqual(send(listener.window, QUERY, 0, CLOSEAPP), 0)
+        send(listener.window, END, 1, CLOSEAPP)
+        send(listener.window, CLOSE, 0, 0)
+        self.assertEqual(said, [])
+        send(listener.window, END, 1, LOGOFF)  # which is still heard
+        self.assertEqual(said, ["Windows logs the user off"])
+
+    def test_a_silent_end_after_days_is_noted(self):
+        # The start was looked for in the log's last megabyte, some two days of a busy
+        # Warden (the review of 0.33.0, WK-1).
+        t1, t2 = "2026-12-20 08:00:00", "2026-12-28 00:31:59"
+        line = "2026-12-24 12:00:00 warden: the brake is on: 14.2 of 16 processors busy \u00e9"
+        lines = [self.BEGAN % (t1, 498)] + [line] * 40000 + [t2 + " warden: the brake is off"]
+        old = [self.BEGAN % ("2026-12-19 08:00:00", 497)] + [line] * 20000
+        self.assertGreater(sum(map(len, lines)), 2 << 20)
+        got = self.before(*old, *lines)
+        self.assertIn("process 498, ended without a word", got)
+        self.assertTrue(got.endswith(t2), got)
+        self.assertIsNone(self.before(*old, *lines, t2 + " warden: process 498 ends: x"))
+        self.assertIsNone(self.before(*[line] * 20000))  # no Warden began in it
 
     def test_a_silent_end_is_noted_and_no_other(self):
         t1, t2 = "2026-12-28 00:31:05", "2026-12-28 00:31:59"
@@ -5869,9 +5901,19 @@ class Goodbye(unittest.TestCase):
             " warden: process 498 ends: Windows logs the user off, with 2 job(s) under it",
             " warden: process 498 was ended by --abort, with 0 job(s) under it",
             " warden: CRASHED in the loop: ValueError: x. Its traceback follows, in y",
-            " warden: asked to stop: 0 job(s) under it finish first, and no new job is taken",
+            " warden: CRASHED in the thread monitor-3: ValueError: x. Its traceback follows, in y",
         ):
             self.assertIsNone(self.before(began, line, t2 + last, start), last)
+        # Words that end nothing, or another process (the review of 0.33.0, WK-2). A Warden from
+        # before 0.33 says no more than these as it ends.
+        for last in (
+            " warden: asked to stop: 1 job(s) under it finish first, and no new job is taken",
+            " warden: CRASHED in the swap: ValueError: x. Its traceback follows, in y",
+            " warden: process 497 was ended by --abort, with 0 job(s) under it",
+        ):
+            self.assertIn("process 498", self.before(began, t2 + last, line, start) or "", last)
+            older = began.replace("0.33.0", "0.32.0")
+            self.assertIsNone(self.before(older, t2 + last, line, start), last)
         # Another's word is not its own, and what was said before it began does not count.
         other = t2 + " warden: process 497 ends: it was asked to, or another has taken over"
         self.assertIn("process 498", self.before(began, other))

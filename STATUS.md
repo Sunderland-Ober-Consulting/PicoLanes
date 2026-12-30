@@ -56,7 +56,7 @@ owner's decisions in `topics/owner-decisions.md`.
 - **Not released yet either:** Drover turns Windows' error dialogs off for every run (the owner, 2026-12-30, "Turn them off";
   `win.no_error_dialogs`). A project has it once its pin is at a release with it. A service that Warden starts is as it was.
 - **The review of what changed, after 0.33.0** (2026-12-30, `topics/review-0.33.0.md`): 23 findings, none critical.
-  The three of Lookout that come first, LK-1 to LK-3, are mended. Its table has the order the session proposes for the
+  Mended: LK-1 to LK-3, and WK-1 to WK-3, which are Warden's and not released yet. Its table has the order the session proposes for the
   rest; the owner has not chosen what is next.
 - **The session's choices not yet read by the owner,** all of release 0.33.0: that a `wall` in a job's `limits`, whatever
   it is, turns the default limit off for its units; that a job keeps the default it was told as it began, through a swap and a

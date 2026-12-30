@@ -12,19 +12,21 @@ import re
 import threading
 import time
 
-QUERY, END = 0x11, 0x16  # WM_QUERYENDSESSION, WM_ENDSESSION
+CLOSE, QUERY, END = 0x10, 0x11, 0x16  # WM_CLOSE, WM_QUERYENDSESSION, WM_ENDSESSION
 LOGOFF = 0x80000000  # ENDSESSION_LOGOFF, in the message's lParam
-TAIL = 1 << 20  # bytes of a log's end that are looked through
+CLOSEAPP = 0x1  # ENDSESSION_CLOSEAPP: an installer wants a file, and Windows goes on
+TAIL = 1 << 20  # bytes of a log's end that are looked through first
 
 BEGAN = re.compile(
-    r"warden: release \S+, running from .*?, process (\d+) (?:listening|has taken over)"
+    r"warden: release (\d+)\.(\d+)\S*, running from .*?, "
+    r"process (\d+) (?:listening|has taken over)"
 )
-# How a Warden says that it ends. The second row is of releases before `ENDS`.
+# How a Warden says that it ends. One that is asked to stop may go on for hours, and one that
+# crashes in a swap was only to take over: neither is the end of the one that listens.
 ENDS = "warden: process %d ends: %s"
-SAID = (
-    r"warden: process %d ends: ",
-    r"warden: (?:CRASHED in|asked to stop)|by --abort, with",
-)
+SAID = r"warden: process %d (?:ends: |was ended by --abort)|warden: CRASHED in the (?:loop|thread)"
+# Those before 0.33 have no `ENDS`: all that they say is taken for it.
+SAID_BEFORE = r"warden: (?:CRASHED in|asked to stop)|by --abort, with"
 
 
 def words(flags):
@@ -85,6 +87,10 @@ class Listener:
         user.DispatchMessageW.argtypes = [ctypes.POINTER(w.MSG)]
 
         def call(window, message, wparam, lparam):
+            if message == CLOSE:
+                return 0  # the window stays, or no later logoff would be heard
+            if message in (QUERY, END) and lparam & 0xFFFFFFFF == CLOSEAPP:
+                return 0  # Windows' Restart Manager, for an installer: Warden goes on
             if message == QUERY:
                 return 1  # it may end
             if message == END:
@@ -125,24 +131,39 @@ def started():
     return time.time() - ticks() / 1000.0
 
 
+def _since_began(path):
+    """The lines at the end of the log, back to one with which a Warden began, or all of them. One
+    that is up for days writes megabytes."""
+    size = TAIL
+    with open(path, "rb") as f:
+        whole = f.seek(0, os.SEEK_END)
+        while True:
+            f.seek(max(0, whole - size))
+            text = f.read(size).decode("utf-8", "replace")
+            if size >= whole:
+                return text.splitlines()
+            text = text.partition("\n")[2]  # the first line is cut
+            if BEGAN.search(text):
+                return text.splitlines()
+            size *= 4
+
+
 def before(path, boot=started):
     """What there is to say of the Warden before, by the log at `path`: None if it said how it
     ended, or if there was none. To be asked before the new one writes to it."""
     try:
-        with open(path, "rb") as f:
-            f.seek(0, os.SEEK_END)
-            f.seek(max(0, f.tell() - TAIL))
-            lines = f.read().decode("utf-8", "replace").splitlines()
+        lines = _since_began(path)
     except OSError:
         return None
-    pid = last = None
+    pid = last = said = None
     ended = False
     for line in lines:
         got = BEGAN.search(line)
         if got:
-            pid, last, ended = int(got[1]), line[:19], False
+            pid, last, ended = int(got[3]), line[:19], False
+            said = SAID % pid if (int(got[1]), int(got[2])) >= (0, 33) else SAID_BEFORE
         elif pid is not None and "warden: start, " not in line:  # those are the next one's
-            ended = ended or bool(re.search(SAID[0] % pid, line) or re.search(SAID[1], line))
+            ended = ended or bool(re.search(said, line))
             last = line[:19] if re.match(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d ", line) else last
     if pid is None or ended:
         return None

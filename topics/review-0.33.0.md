@@ -20,6 +20,13 @@ each with a test that fails on the code before, but LK-3, which is in `window.c`
   that is narrower than the dots' spacing now shows few dots or none.
 - **LK-3:** a change of view forgets where the old plot was.
 
+Then Warden's log (the owner, the same day: "Fix Warden's log"), in `goodbye.py`, tests in `test_warden.Goodbye`:
+
+- **WK-1:** the log is read back to the line with which the last Warden began, however far.
+- **WK-2:** of a Warden since 0.33, only its own `ends`, its `--abort` and a crash in its loop or a thread
+  count as its end. The older rule stands for one from before.
+- **WK-3:** an installer's request is refused and not logged, and `WM_CLOSE` leaves the window. That one reaches it is still not tried.
+
 "Checked" is what the session did itself: `code`, it read the code cited; `probe`, it ran the reviewer's probe again;
 `seen`, there is more. A dash: the reviewer's word alone.
 
