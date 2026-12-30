@@ -626,6 +626,8 @@ accident, add one line "replaces the choice of DATE to ...".
   reload with another. Chosen over following the setting, which would need a message more.
 - **A Warden started with options, a trial's or a test's, has the 2 hours too** (2026-12-30, "Give trials it too"). Replaces
   the session's choice that it has none, as it has no brake, and is against its recommendation.
+- **A unit ended at that default says what to do** (2026-12-30, "Use the new wording"): "it ran for 7200 s, the limit for a unit
+  that names none, and was ended; if it needs longer, give it a `wall` of its own". It said that Warden's settings gave the limit.
 - **The default wait limit leaves out a wait for lanes alone** (2026-12-04): "Let's go for
   option 1." A `limits.wait` the job file names still covers every wait.
 - **A silent Warden is waited out** (2026-11-29): "Yes, wait it out". Drover pings every 5 s,

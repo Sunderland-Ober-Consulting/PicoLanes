@@ -1909,8 +1909,8 @@ class Runner(BuildPolicy):
                 msg = "it reached its wall limit of %g s and was ended" % wall
                 if u.spec.wall is None:
                     msg = (
-                        "it names no wall limit, reached the %g s that Warden's settings give "
-                        "such a unit, and was ended" % wall
+                        "it ran for %g s, the limit for a unit that names none, and was ended; if "
+                        "it needs longer, give it a `wall` of its own" % wall
                     )
             elif self.cpu.over(u):
                 u.limit = "cpu"

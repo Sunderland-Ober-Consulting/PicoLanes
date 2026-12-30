@@ -5807,7 +5807,7 @@ class DefaultWall(WardenCase):
         self.assertEqual(code, 1, said)
         got = {u["name"]: u for u in rec["units"]}
         self.assertEqual((got["slow"]["result"], got["quick"]["result"]), ("error", "pass"))
-        self.assertIn("names no wall limit, reached the 1 s that Warden's", got["slow"]["msg"])
+        self.assertIn("it ran for 1 s, the limit for a unit that names none", got["slow"]["msg"])
         # A unit's own limit, and a job's, whatever it is, stand in its place.
         for more, header in (({"defaults": {"wall": 30}}, {}), ({}, {"limits": {"wall": 30}})):
             code, _, said = self.job("b", [self.stamp("s", 2.0, **more)], **header)

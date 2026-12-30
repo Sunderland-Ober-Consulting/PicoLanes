@@ -128,3 +128,4 @@ when,platform,commit,dirty,kind,words,tests,ran,passed,failed,skipped,wall,verdi
 2026-12-30 12:13:52,windows,17365742509f,yes,part,--only tests/test_docs.* --only tests/test_release.*,891,32,32,0,0,3,PASS,,,,,,
 2026-12-30 12:16:30,windows,79ea30506c0d,yes,part,--only tests/test_docs.*,891,14,14,0,0,4,PASS,,,,,,
 2026-12-30 12:35:06,windows,c0e6ec7ffc43,yes,part,--only tests/test_warden.SwapCommand.test_the_command_replaces_a_warden_under_a_job_and_its_service --only tests/test_style.* --only tests/test_docs.*,891,17,17,0,0,328,PASS,,,,,,
+2026-12-30 12:37:50,windows,52f7d87730ec,yes,part,--only tests/test_warden.DefaultWall.* --only tests/test_style.* --only tests/test_docs.*,891,18,18,0,0,18,PASS,,,,,,
