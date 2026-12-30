@@ -114,3 +114,7 @@ when,platform,commit,dirty,kind,words,tests,ran,passed,failed,skipped,wall,verdi
 2026-12-30 01:04:59,windows,6ddb64c0ad7e,yes,part,--only tests/test_warden.Builds.test_a_build_that_cannot_be_started*,888,1,1,0,0,123,PASS,,,,,,
 2026-12-30 01:09:17,windows,6ddb64c0ad7e,yes,part,--only tests/test_warden.Builds.test_a_build_that_cannot_be_started* --only tests/test_warden.Builds.test_a_builds_first_tokens* --only tests/test_warden.Builds.test_status_names*,888,3,3,0,0,144,PASS,,,,,,
 2026-12-30 01:12:25,windows,6ddb64c0ad7e,yes,part,--only tests/test_warden.Builds.* --only tests/test_warden_clock.* --only tests/test_style.* --only tests/test_docs.*,888,96,96,0,0,62,PASS,,,,,,
+2026-12-30 01:14:31,windows,a9057e6de8e0,yes,part,--only tests/test_drover.Run.test_a_run_shows_no_error_dialogs --only tests/test_style.* --only tests/test_docs.* --only tests/test_release.* --only tests/test_drover.CommandLine.*,889,37,37,0,0,16,PASS,,,,,,
+2026-12-30 01:29:35,windows,a9057e6de8e0,yes,whole,,889,889,854,1,34,895,FAIL,test_warden.Silence.test_a_warden_slow_to_say_its_state_is_waited_for,,,,,
+2026-12-30 01:30:22,windows,a9057e6de8e0,yes,part,--only tests/test_warden.Silence.* --only tests/test_style.* --only tests/test_docs.*,889,26,26,0,0,12,PASS,,,,,,
+2026-12-30 01:30:37,windows,a9057e6de8e0,yes,part,--only tests/test_docs.* --only tests/test_style.*,889,16,16,0,0,4,PASS,,,,,,

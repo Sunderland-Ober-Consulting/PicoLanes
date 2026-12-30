@@ -1543,6 +1543,38 @@ class Run(unittest.TestCase):
         self.assertEqual((code, rec["counts"]["pass"]), (0, 1))
         self.assertFalse(os.path.exists(os.path.join(tempfile.gettempdir(), "drover", "J-none")))
 
+    @unittest.skipUnless(os.name == "nt", "the dialogs are Windows'")
+    def test_a_run_shows_no_error_dialogs(self):
+        # Drover started with the dialogs on, as from Explorer. No program is refused or crashes
+        # here: a failure of this test puts no box on anybody's desktop.
+        out = os.path.join(self.dir, "mode")
+        code = (
+            "import ctypes, sys;"
+            "open(sys.argv[1], 'w').write(str(ctypes.windll.kernel32.GetErrorMode()))"
+        )
+        path = os.path.join(self.dir, "dialogs.json")
+        job = {
+            "project": "t",
+            "job": "dialogs",
+            "version": "0.1",
+            "processes": [{"name": "a", "plain": True, "run": self.py(code) + [out]}],
+        }
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(job, f)
+        logs = os.path.join(self.dir, "logs-dialogs")
+        got = subprocess.run(
+            [sys.executable, "-m", "drover", "run", "--alone", "--logs", logs, path],
+            env=dict(os.environ, PYTHONPATH=os.path.dirname(HERE)),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            creationflags=0x04000000,  # CREATE_DEFAULT_ERROR_MODE: the dialogs on
+            timeout=60,
+        )
+        self.assertEqual(got.returncode, 0, got.stdout)
+        with open(out, encoding="utf-8") as f:
+            self.assertEqual(int(f.read()) & 3, 3)
+
     @unittest.skipUnless(os.name == "nt", "mspdbsrv.exe is MSVC's, on Windows")
     def test_every_run_has_an_mspdbsrv_endpoint_of_its_own(self):
         name = "_MSPDBSRV_ENDPOINT_"

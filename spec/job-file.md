@@ -890,6 +890,10 @@ Where its output is kept, and what the run leaves: [running.md](running.md) sect
     `MAKEFLAGS` (section 6a); the build then shares the default server again, with no error.
   - A job that builds with two versions of the MSVC toolset has to name an endpoint for each:
     a newer `cl` on an older toolset's server fails with C1902.
+- **Windows' error dialogs turned off,** whoever starts the run: a program that Windows cannot start
+  fails at once, and one that crashes ends, where either could wait in a dialog box, holding its lanes, until
+  somebody closed it. What a process starts inherits it, and a program may turn them on for itself. Windows
+  may then keep no crash report either. Not for a service, which Warden starts.
 - Below-normal priority, unless its priority is `timing` (section 6f) or the process or unit is
   `sensitive`. **Not yet for a unit:** a
   `sensitive` process runs at normal priority, and a `sensitive` unit of another process

@@ -53,6 +53,8 @@ owner's decisions in `topics/owner-decisions.md`.
 - **Not released yet:** a one-lane unit whose list expects nothing is let through on a lane kept for a wide one by Warden's
   history (the owner, 2026-12-30, "Use the history"; `dispatch.Offer.short`). It is Warden's alone, and this machine has it
   only with a release, or a restart into one, at the owner's word. To look at then: whether lanes kept stand idle less.
+- **Not released yet either:** Drover turns Windows' error dialogs off for every run (the owner, 2026-12-30, "Turn them off";
+  `win.no_error_dialogs`). A project has it once its pin is at a release with it. A service that Warden starts is as it was.
 - **The review of what changed, after 0.33.0** (2026-12-30, `topics/review-0.33.0.md`): 23 findings, none critical.
   The three of Lookout that come first, LK-1 to LK-3, are mended. Its table has the order the session proposes for the
   rest; the owner has not chosen what is next.
@@ -124,10 +126,6 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## Open, none of it ordered
 
-- **Windows' error dialogs in a run** (2026-12-30): Drover leaves Windows' error mode as it finds it. A run started from Explorer or by
-  `Start-Process` has the dialogs on, one from a session's shell has them off. With them on, a program that Windows refuses
-  to start stands in a dialog box until somebody closes it, and its unit holds its lanes until its wall limit: about ten stood on the
-  owner's desktop, from this repository's own test, which turns them off now. Drover could do so for every run; not decided.
 - **Drovers that share one open pipe as standard input** (seen in a trial, 2026-12-30): a second one does not get as far as its
   first line until the first has ended. Drover reads that pipe for `stop` (spec/job-file.md section 10), and Windows most likely
   holds up what else starts with it, as in release 0.26.2 (`spec/CHANGES.md`). With no standard input, or one each, it does not happen.

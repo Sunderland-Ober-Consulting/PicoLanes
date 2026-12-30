@@ -494,6 +494,16 @@ def resume(popen):
 _ROOM = 1 << 20  # bytes for the table of processes, as last needed
 
 
+def no_error_dialogs():
+    """Have Windows show no dialog box for a program it cannot start or that crashes, for this
+    process and all that it starts: the start fails and the crash ends it, where each would wait
+    for somebody to close the box. Whether they are shown is taken from who started this process."""
+    if os.name == "nt":
+        k = kernel()
+        # SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX
+        k.SetErrorMode(k.GetErrorMode() | 0x0001 | 0x0002)
+
+
 def process_table():
     """{pid: (made, CPU seconds, its parent's pid, its program's name)} of every process now, by
     one call that opens none of them; {} if it cannot be had. `made` is in the system's steps of

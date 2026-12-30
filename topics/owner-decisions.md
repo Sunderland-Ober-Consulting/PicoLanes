@@ -595,6 +595,10 @@ accident, add one line "replaces the choice of DATE to ...".
 
 ## Limits and waits
 
+- **Drover turns Windows' error dialogs off for every run** (2026-12-30, "Turn them off"), whoever starts it: a program that
+  Windows refused to start stood in a dialog box, about ten times on the owner's desktop, and its unit held its lanes
+  until the box was closed. Chosen over leaving the setting as the run finds it. The session's choice: the dialog of
+  a crash goes with it, and services that Warden starts are left as they are.
 - **CPU-time and wall-time limits, separate** (2026-11-28); a unit with all defaults takes its
   limits from the job's. A unit may be ended on history's evidence when it uses many times its
   usual CPU time: "A failed unit can always be forced to have longer timeout" (2026-11-28).

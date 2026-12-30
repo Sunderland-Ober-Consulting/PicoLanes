@@ -27,6 +27,8 @@ import json
 import os
 import sys
 
+from lanebase import win
+
 from . import jobfile, launch
 from .drive import TICKS, drive
 from .match import matches
@@ -585,6 +587,9 @@ def main(argv=None):
     # Python buffers standard output in blocks when it is a pipe (release 0.19.1).
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(errors="backslashreplace", line_buffering=True)
+    # A unit in a dialog box would hold its lanes until somebody closes it (the owner, 2026-12-30:
+    # "Turn them off").
+    win.no_error_dialogs()
     return a.fn(a)
 
 
