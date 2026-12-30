@@ -27,7 +27,8 @@ owner's decisions in `topics/owner-decisions.md`.
   and tbLauncher's `spec-0.33.1`. Each has GitHub's URL for its submodule, so it gets a tag only once the owner has
   pushed it. Moving a pin is each project's, at the owner's word there.
 - **What the projects were told:** 0.34.2, on 2026-12-31, before its tag was pushed: stride-10, PELoader-10, tbLauncher-10,
-  tbIDEAutomation-10 and z80js-11. 0.34.1, on 2026-12-30, before its tag was pushed: stride-10, PELoader-10, tbLauncher-10,
+  tbIDEAutomation-10 and z80js-11; they do not know from here that the tag is on GitHub since. After the push, with that said: z80js-10 and the
+  project no file here names, both told of every release from now on (the owner, 2026-12-31). 0.34.1, on 2026-12-30, before its tag was pushed: stride-10, PELoader-10, tbLauncher-10,
   tbIDEAutomation-10 and z80js-11. The owner has them not told
   that the tag is on GitHub now, and z80js-10 not told of the release (2026-12-30, "No, leave it" to each). 0.34.0, and then the push of its tag, on 2026-12-30: stride-10, whose request the lock file
   was, at length, and PELoader-10, tbLauncher-10, tbIDEAutomation-10 and z80js-11. tbdocs had no session open: it knows of 0.33.1, and not
@@ -144,7 +145,7 @@ owner's decisions in `topics/owner-decisions.md`.
   the install manager's `python` alias kept in a project's real job (since 0.24.4, `topics/llvm-cache.md` section 8h).
 
 - **Asked of the owner, not answered** (2026-12-30): one more project runs jobs under this machine's Warden and no file here names it.
-  Is it to be told of releases, and may its name be in this public repository? `drover status` shows it when it runs.
+  May its name be in this public repository? It is told of releases since 2026-12-31. `drover status` shows it when it runs.
 
 ## To look at once they have been used for some days
 
