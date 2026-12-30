@@ -10,10 +10,11 @@ owner's decisions in `topics/owner-decisions.md`.
 - **The spec is at version 0.34; the newest release is `spec-0.34.1`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.34.1..` lists what is committed since:
   as this was written, documents alone.
-- **Pushed by the owner,** as read with `git ls-remote` on 2026-12-30 in the evening: every tag up to `spec-0.34.0`, and `main` at `0ae78aa`.
+- **Pushed by the owner,** as read with `git ls-remote` on 2026-12-30 late in the evening: every tag up to `spec-0.34.0`, and `main` at `15c7c93`,
+  the commit of 0.34.1. **The tag `spec-0.34.1` is not:** no project can move to it before it is.
   `git log origin/main..` lists what is not pushed.
 - **The machine's Warden runs 0.34.0** (process 4452, since 2026-12-30 14:18, by `--replace` at the owner's word, under one job,
-  in 2.2 s). Installed beside it are 0.33.0 and 0.33.1, the last three kept (`bin\warden.cmd
+  in 2.2 s). Installed beside it are 0.33.1 and 0.34.1, the last three kept: a run that finds Warden idle replaces it with 0.34.1 (`bin\warden.cmd
   --installed`; `topics/installed-warden.md`). It has the defaults for what its settings do not name: the brake (14, 13
   and 2 s) and `wall`, 2 hours. A swap under running jobs is `bin\warden.cmd --replace`, each use the
   owner's word (`topics/replace-under-jobs.md`): done fourteen times to 2026-12-30, with up to twelve
@@ -22,9 +23,10 @@ owner's decisions in `topics/owner-decisions.md`.
   stride, tbIDEAutomation, tbLauncher, twinBASIC-documentation and z80js; `spec-0.29.2` in VideoCreator and
   tbSkiaSVGInterop. Each has GitHub's URL for its submodule, so it gets a tag only once the owner has
   pushed it. Moving a pin is each project's, at the owner's word there.
-- **What the projects were told:** 0.34.0, and then the push of its tag, on 2026-12-30: stride-10, whose request the lock file
+- **What the projects were told:** 0.34.1, on 2026-12-30, with its tag not pushed yet: stride-10, PELoader-10, tbLauncher-10,
+  tbIDEAutomation-10 and z80js-11. Whether z80js-10, which has most of the jobs, is to be told too is asked of the owner. 0.34.0, and then the push of its tag, on 2026-12-30: stride-10, whose request the lock file
   was, at length, and PELoader-10, tbLauncher-10, tbIDEAutomation-10 and z80js-11. tbdocs had no session open: it knows of 0.33.1, and not
-  of that one's push, nor of 0.34.0. Before that, 0.33.0 and its push, on 2026-12-29, the default limit of 2 hours first:
+  of that one's push, nor of 0.34.0 or 0.34.1. Before that, 0.33.0 and its push, on 2026-12-29, the default limit of 2 hours first:
   stride-10, tbLauncher-10, PELoader-10, tbIDEAutomation-10, z80js-11 and tbdocs-11. Of the sessions z80js and
   tbdocs have open, the owner chose those two that day ("z80js-11 and tbdocs-11"). tbSkiaSVGInterop and VideoCreator
   had no session open, and have been told of nothing since 0.29.5. Whether a notice was read is not known, and a session's name
@@ -134,6 +136,8 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## Open, none of it ordered
 
+- **A whole run of the tests stopped early crashes `suite.py`** (seen 2026-12-30): it runs again each test that did not pass, those never run
+  among them, and their names make a command line too long for Windows (`WinError 206`). The run adds no line to `runs.csv`.
 - **Drovers that share one open pipe as standard input** (seen in a trial, 2026-12-30): a second one does not get as far as its
   first line until the first has ended. Drover reads that pipe for `stop` (spec/job-file.md section 10), and Windows most likely
   holds up what else starts with it, as in release 0.26.2 (`spec/CHANGES.md`). With no standard input, or one each, it does not happen.

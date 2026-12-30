@@ -1184,7 +1184,7 @@ accident, add one line "replaces the choice of DATE to ...".
   (the `tearDown` checks), TE8 (two releases against each other), TE4 (a clock the tests
   control in `run.py`), SP-11 (the documents, after the owner's view of the layout), then
   TE6's lint and TE11's flake history. **TE8 runs the tree against every release from a
-  floor** (2026-12-14, "Every tag from a floor"): a file names the oldest release supported,
+  floor** (2026-12-14, "Every tag from a floor"; the floor left at 0.21.13, the release that runs the tests, 2026-12-30, "Agreed"): a file names the oldest release supported,
   and every tag since it is run both ways with the tree (its Warden under the tree's Drover,
   the tree's Warden under its Drover); chosen over a hand-kept list of the pinned releases.
   **TE9 and TE8 are committed with no release** (2026-12-14, "Commit, no release"): they change
