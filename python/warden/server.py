@@ -281,7 +281,11 @@ def serve_logged(server, log, die=os._exit):
     goodbye.Listener(windows)
     try:
         server.serve()
-        ends("it was asked to, or another has taken over")
+        # Which it was (the owner, 2026-12-30, "Say which").
+        if server.swap.over:
+            ends("another Warden has taken over")
+        else:
+            ends("it was asked to stop, and no job is left under it")
     except KeyboardInterrupt:
         ends("it was stopped by Ctrl+C, and every job connected to it ends")
     except Exception:

@@ -775,6 +775,8 @@ accident, add one line "replaces the choice of DATE to ...".
   logoff/shutdown (2)"): it logs a logoff or a shutdown of Windows as it is told of one; and one that starts
   and finds no line of the one before it for how that ended notes so, with its process, when it last wrote, and whether
   Windows has started again since. Put as either; both chosen. Built the same day (`python/warden/goodbye.py`).
+  **The lines' words stand, and the line of a stop and of a swap says which it was** (2026-12-30, "Say which"): "it was asked to stop,
+  and no job is left under it" or "another Warden has taken over", which one line said of both.
 - **The session's choices since release 0.30 stand** (2026-12-29, "They all stand"): when Warden looks at the
   processes and takes a snapshot, the menu's place and words, and any point of a braked column of the chart; the
   rule and the words for a unit that may hang; `{python}`'s wording and limits; `--progress`'s name, variable, line and

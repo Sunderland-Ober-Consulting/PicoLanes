@@ -5915,7 +5915,7 @@ class Goodbye(unittest.TestCase):
             older = began.replace("0.33.0", "0.32.0")
             self.assertIsNone(self.before(older, t2 + last, line, start), last)
         # Another's word is not its own, and what was said before it began does not count.
-        other = t2 + " warden: process 497 ends: it was asked to, or another has taken over"
+        other = t2 + " warden: process 497 ends: another Warden has taken over"
         self.assertIn("process 498", self.before(began, other))
         self.assertIn("process 498", self.before(t1 + " warden: asked to stop: 0", began))
         self.assertIsNone(self.before(start))
@@ -8344,6 +8344,9 @@ class SwapCommand(unittest.TestCase):
             self.assertNotEqual(now["pid"], was["pid"])
             self.assertFalse(alive(was["pid"]))
             self.assertTrue(alive(was["services"][0]["pid"]))
+            with open(root + ".log", encoding="utf-8") as f:
+                end = "process %d ends: another Warden has taken over" % was["pid"]
+                self.assertIn(end, f.read())
             for what in ("budget", "temp", "log"):
                 self.assertEqual(now[what], was[what])
             self.assertEqual(now["services"][0]["pid"], was["services"][0]["pid"])
@@ -8358,6 +8361,9 @@ class SwapCommand(unittest.TestCase):
             code, text = self.warden("--stop")
         self.assertEqual(code, 0, text)
         self.assertFalse(ask_state(self.pipe))
+        with open(root + ".log", encoding="utf-8") as f:
+            end = "process %d ends: it was asked to stop, and no job is left" % now["pid"]
+            self.assertIn(end, f.read())
 
     def priority(self, pid):
         import ctypes
