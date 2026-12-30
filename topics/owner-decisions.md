@@ -483,7 +483,7 @@ accident, add one line "replaces the choice of DATE to ...".
 - **Of the review of 0.33.0, Lookout's findings first, then Warden's log, then WK-4 and WK-5, then DV-1, DV-5 and DV-6, then the test tools**
   (2026-12-30, "Fix Lookout first", "Fix Warden's log", "Fix those", "Fix those", "Mend the test tools"; `review-0.33.0.md` says what
   each mend is). The last, with the crash of `suite.py` after a stopped run, was checked by selected tests and no
-  whole run, the machine's queue being long ("Run tests selectively"). **Of its choices, not yet read by the owner:** the tests a
+  whole run, the machine's queue being long ("Run tests selectively"). **The session's choices in it stand** (the same day, "They all stand"): the tests a
   stopped run did not get to are not run again and not named in `runs.csv`; `not-run` in its `again_failed`; and a
   function run only at import picks by what uses it, where the least was to name the line. **Of DV-1, DV-5 and DV-6, the session's choices are not yet read:** a job that ends in a swap waits 5 s at most for the
   Warden that takes over; a unit cut short after a failed try is named, with that try's output; and in `spec/running.md`, `why`

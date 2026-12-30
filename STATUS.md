@@ -71,7 +71,7 @@ owner's decisions in `topics/owner-decisions.md`.
   section 8h), since release 0.34.1. An idle Drover used 0.15 of a processor and uses none now. It needs
   both: a Warden of the release, which the machine's is, and each project's pin moved to it, which none is.
   To look at then: how often a real job has a launcher of its own, which is what the saving hangs on.
-- **The session's choices not yet read by the owner:** those of DV-1, DV-5 and DV-6 and of the test tools (`topics/owner-decisions.md`, "Of the review
+- **The session's choices not yet read by the owner:** those of DV-1, DV-5 and DV-6 (`topics/owner-decisions.md`, "Of the review
   of 0.33.0"), those of the looking for launchers (there, "No process escapes a job"), and that `llvm-cache`'s declaration was changed as tbbroker's was.
 - **The session's choices of release 0.33.0 are read and settled** (the owner, 2026-12-30; `topics/owner-decisions.md`): two stand, three
   are changed, in release 0.34.0.
