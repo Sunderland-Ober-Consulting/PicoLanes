@@ -1289,7 +1289,8 @@ accident, add one line "replaces the choice of DATE to ...".
   add it to our spec"): it is given to no second Drover and no other program, `spec/job-file.md` section 10. Put
   after the finding that a Drover's wait for `stop` keeps what shares the pipe from starting. **Drover keeps to it
   too** (the same day, "We'll definitely build the swap"): it reads a duplicate that no child inherits, and its standard
-  input is empty from then on.
+  input is empty from then on. **The rule's wording stands, with two things added** (2026-12-31, "Add the line"): that a run
+  typed at a terminal is as it should be, and PowerShell's way to an empty input, tried in PowerShell 5.1.
   **Drover goes on waiting in a blocking read** (the same day, "Drop it"): on Windows that read holds the pipe, and a Python or
   a `git` that the caller starts on the same one stands still until the Drover ends. Chosen over looking four times a second
   with `PeekNamedPipe` and reading what is there, tried on a copy, which is a poll for the whole run against what the spec

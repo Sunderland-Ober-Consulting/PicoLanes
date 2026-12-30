@@ -1002,7 +1002,9 @@ and a line `stop` there asks for a stop:
   input of its own, or an empty one, and gives the same one to nothing else, neither to a second
   Drover nor to any other program. A program inherits its parent's standard input unless told
   otherwise, so a script that starts a run beside other programs says so for the run: `stdin=subprocess.DEVNULL`
-  in Python, `stdio: ["ignore", ...]` in Node.js, `< NUL` in a batch file, `< /dev/null` in a shell. Of
+  in Python, `stdio: ["ignore", ...]` in Node.js, `< NUL` in a batch file, `< /dev/null` in a shell,
+  `$null | python -m drover run ...` in PowerShell. A run typed at a terminal is as it should be: the
+  shell waits for it, and reads nothing meanwhile. Of
   two Drovers on one input, a `stop` reaches whichever reads it first. And on Windows, while a
   Drover waits for a `stop` on a pipe, some programs started with that pipe as their standard input,
   Python and git among them, stand still before their first line until that Drover has ended.
