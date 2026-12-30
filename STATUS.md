@@ -51,6 +51,9 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## In hand
 
+- **A proposal waits for the owner:** a lock file that a job's `tree` need names and Drover holds (`topics/tree-lock-file.md`), asked for by
+  stride's session on 2026-12-30 (its FW-OR-51; "Design it"). Nothing is built. stride-10 is to be told of the decision; it keeps its
+  `checkout-lock` service until then.
 - **To look at after some days of 0.33.1** (the machine's Warden since 2026-12-30 02:24): whether lanes kept for a wide unit stand idle less, now that a one-lane
   unit whose list expects nothing is let through by the history (the owner, 2026-12-30, "Use the history"; `dispatch.Offer.short`).
 - **The review of what changed, after 0.33.0** (2026-12-30, `topics/review-0.33.0.md`): 23 findings, none critical.
