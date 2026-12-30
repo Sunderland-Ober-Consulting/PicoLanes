@@ -490,7 +490,7 @@ class Launcher:
         err = ReadPipe.new()
         if err is None:
             raise OSError("no pipe could be made for its standard error")
-        # What leaves it through the install manager's launcher is put back (lanebase/win.py).
+        # What leaves it through the install manager's launcher is put back (lanebase/launchers.py).
         meter = cpu.tree_meter() if proc.spec.host != "wsl" else None
         if meter and WINDOWS:
             flags |= cpu.SUSPENDED

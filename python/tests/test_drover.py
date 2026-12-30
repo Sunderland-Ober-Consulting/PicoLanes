@@ -4177,31 +4177,60 @@ class TreeLock(unittest.TestCase):
 
 
 class Strays(unittest.TestCase):
-    """What is put back in a job that the install manager's launcher let leave (lanebase/win.py)."""
+    """What is put back in a job that the install manager's launcher let leave
+    (lanebase/launchers.py)."""
+
+    @staticmethod
+    def table(parents, began):
+        """What `win.process_table` gives."""
+        return {pid: (began[pid], 0.0, parent, "x.exe") for pid, parent in parents.items()}
 
     def test_the_launcher_s_tree_is_followed_and_only_what_is_outside_is_taken(self):
-        from lanebase.win import strays
+        from lanebase.launchers import strays
 
         # 10, a launcher in the job, started 11 (out), which started 12 (out) and 13 (in);
         # 13 started 14 (out). 20 is in the job and no launcher: its child 21 is not followed.
         # 15 has 11's number as its parent but began before 11: another process's child.
         parents = {10: 1, 11: 10, 12: 11, 13: 11, 14: 13, 15: 11, 20: 1, 21: 20, 0: 0}
-        began = {10: 1.0, 11: 2.0, 12: 3.0, 13: 3.0, 14: 4.0, 15: 0.5, 20: 1.0, 21: 2.0, 0: 0}
-        got = strays(parents, {10, 13, 20}, [10], began.get)
+        began = {10: 10, 11: 20, 12: 30, 13: 30, 14: 40, 15: 5, 20: 10, 21: 20, 0: 0}
+        got = strays(self.table(parents, began), {10, 13, 20}, [10])
         self.assertEqual(sorted(got), [11, 12, 14])
         # A launcher that a process in the job started is outside it, as is what it starts: 30,
         # started by 20, and 31. 40's parent is not in the job; 50 has 20's number as its parent
         # but began before it.
         parents.update({30: 20, 31: 30, 40: 1, 41: 40, 50: 20})
-        began.update({30: 5.0, 31: 6.0, 40: 5.0, 41: 6.0, 50: 0.5})
-        got = strays(parents, {10, 13, 20}, [10, 30, 40, 50], began.get)
+        began.update({30: 50, 31: 60, 40: 50, 41: 60, 50: 5})
+        got = strays(self.table(parents, began), {10, 13, 20}, [10, 30, 40, 50])
         self.assertEqual(sorted(got), [11, 12, 14, 30, 31])
-        # A start that cannot be read is not followed.
-        self.assertEqual(strays(parents, {10, 20}, [10, 30], lambda pid: None), [])
+
+    def test_a_program_is_read_once_and_again_where_its_number_has_passed_on(self):
+        from lanebase.launchers import LAUNCHERS, Look
+
+        one = "C:\\Program Files" + LAUNCHERS[0].upper() + "Manager_1\\python.exe"
+        paths, read, table = {5: "C:\\x.exe", 6: one, 7: None}, [], {}
+
+        def image(pid):
+            read.append(pid)
+            return paths[pid]
+
+        look = Look(lambda: table, image)
+        table = self.table({5: 1, 6: 5, 7: 1}, {5: 1, 6: 2, 7: 3})
+        self.assertEqual(look(), (table, [6]))
+        self.assertEqual(look()[1], [6])
+        self.assertEqual(sorted(read), [5, 6, 7])
+        # A table that could not be had forgets nothing.
+        table = {}
+        self.assertEqual(look(), ({}, []))
+        # 5 ended between two looks, and a launcher has its number.
+        table = self.table({5: 1, 6: 5}, {5: 9, 6: 2})
+        paths[5] = one
+        self.assertEqual(sorted(look()[1]), [5, 6])
+        self.assertEqual(sorted(read), [5, 5, 6, 7])
 
     @unittest.skipUnless(os.name == "nt", "job objects are Windows'")
     def test_a_job_that_is_not_kept_is_not_watched(self):
-        from lanebase.win import KEEPER, JobObject
+        from lanebase.launchers import KEEPER
+        from lanebase.win import JobObject
 
         plain, kept = JobObject.new(), JobObject.new(keep=True)
         try:

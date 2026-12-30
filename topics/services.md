@@ -96,7 +96,7 @@ server, tbbroker) under trial Wardens and in a project's jobs.
 interpreter the install manager's alias stands for, and what it starts is in the job. Where the
 service's own program starts the alias, its launcher and interpreter are outside every job;
 what the interpreter starts is put back in the service's job within moments, and the launcher,
-with its interpreter, is ended when Warden ends the service (`lanebase/win.py`, `keep`;
+with its interpreter, is ended when Warden ends the service (`lanebase/launchers.py`;
 `llvm-cache.md` section 8h). A child that must end
 with the service at once is held in a job of the program's own, as the cache server's holder
 does.

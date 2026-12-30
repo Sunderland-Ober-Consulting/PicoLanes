@@ -9,6 +9,7 @@ both import). It decides nothing, and imports neither of them.
 - lanebase.ports  TCP ports for the copies of a process
 - lanebase.installed  which releases of Warden are installed, and which one a start takes
 - lanebase.awake  the clock every duration goes by: the time this process was awake to see
+- lanebase.launchers  what the Python install manager's launchers let out of a job, put back in it
 - here: the release, the protocol, the pipe's name, the timing quarter, the default budget and
   overdraft, the words for what a job waits for, `connect` and `ask`
 

@@ -291,7 +291,7 @@ class Services:
         # may make its real program at once, and one put in the job a moment after its
         # start had that program outside. The Python install manager's alias by its path is
         # started as its interpreter (`command.args`); what leaves the job through its launcher
-        # all the same is put back (`keep`, lanebase/win.py).
+        # all the same is put back (`keep`, lanebase/launchers.py).
         try:
             s.proc = self._popen(s, decl["run"], True, suspended=True)
         except BaseException:

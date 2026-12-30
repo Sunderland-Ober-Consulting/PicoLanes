@@ -224,7 +224,7 @@ samples); builds for win64; three or more builds at once.
   bare or by its full path, is started as the interpreter it stands for, in a process and in a
   service (`lanebase/command.py`, `args`); and while a copy's or a service's job has processes,
   a thread lists the machine's processes every 0.2 s, and for each launcher that the job started
-  or holds, puts what is outside the job back in it (`lanebase/win.py`, `_Keeper`). The launcher
+  or holds, puts what is outside the job back in it (`lanebase/launchers.py`, `Keeper`). The launcher
   and its interpreter, which cannot be, are held and ended when the job is ended
   (`JobObject.end`): a copy Drover ends, a service Warden ends. Left out: their CPU time; what
   runs between a stray's start and the look that finds it; a launcher left running by a unit
