@@ -36,7 +36,7 @@ from lanebase import installed, pipe_name
 from lanebase import ports as portage
 from lanebase.win import JobObject
 
-from . import artefacts, chains, jobfile, refusal, report, supported, tries
+from . import artefacts, chains, jobfile, lockfile, refusal, report, supported, tries
 from .alone import Alone, Lock  # noqa: F401  (Lock: the tests take it from here)
 from .arrive import Arrival
 from .builds import QUIET, BuildPolicy, Builds, Follower, Jobserver
@@ -388,6 +388,7 @@ class Runner(BuildPolicy):
         self.session = Session(
             self, Silence(PING_EVERY, SILENT_SAY, SILENT_END, CLOCK_GAP), Stuck(STUCK_AFTER)
         )
+        self.lock_files = lockfile.of_job(job)  # those that its trees name, held for its run
         self.lanes_log = None
         self.warnings, self.errors = [], []
         # (process, kind of line) of what `try` refuses and a run warns of, said once each
@@ -2045,6 +2046,8 @@ class Runner(BuildPolicy):
                     "process %s: `%s` is not acted on by this runner yet "
                     '(spec/README.md, "What works")' % (p.name, key)
                 )
+        if self.lock_files and not supported.LOCK.on():
+            return self._refuse(supported.LOCK.lacking)
         self.cpu.note_job()
         self.select()
         for p in self.procs:
@@ -2223,10 +2226,24 @@ class Runner(BuildPolicy):
     def _refuse(self, text):
         code = self.dog.code = self._ended_code() or 2
         self.way.refused()
+        self.give_lock_files()
         self.dog.watch("refusing the job", END_STEP)
         self.say("drover: %s" % text)
         self.dog.rest()
         return code
+
+    def take_lock_files(self):
+        """The lock files of the header's trees, once the trees are held: every other job that
+        would take them waits for its tree. Returns a refusal, or None (`lockfile.py`)."""
+        for lock in self.lock_files:
+            why = lock.take("%s:%s" % (self.job.project, self.job.job))
+            if why:
+                return why
+        return None
+
+    def give_lock_files(self):
+        for lock in self.lock_files:
+            lock.give()
 
     def _all_units(self):
         """Every unit, by process in the job file's order, then as listed."""

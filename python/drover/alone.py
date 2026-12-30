@@ -199,8 +199,14 @@ class Alone:
     def end(self, step, stop_within):
         """The last step of the job: its locks given back and its services ended, each
         service in a step of its own."""
-        self.give_job_locks()
-        self.end_services(self.run.dog, step + stop_within)
+        r = self.run
+        if not r.lock_files:
+            self.give_job_locks()
+        self.end_services(r.dog, step + stop_within)
+        if r.lock_files:
+            # They cover the services too, and go before the tree, which another job takes at once.
+            r.give_lock_files()
+            self.give_job_locks()
 
     def refused(self):
         self.end_services()
@@ -214,7 +220,7 @@ class Alone:
         """Before the run: the header's `needs`, the ports, the services' lanes off the width,
         and the services started. Returns a refusal, or None."""
         r = self.run
-        refusal = self.take_job_needs()
+        refusal = self.take_job_needs() or r.take_lock_files()
         if not refusal:
             refusal = r.own_ports()  # alone, as a run alone takes its resources
         if not refusal:

@@ -1,13 +1,14 @@
-# A tree's lock file, held by Drover: a proposal
+# A tree's lock file, held by Drover
 
-**Not approved, and nothing of it is built.** Asked for by stride's session on 2026-12-30 (its FW-OR-51), and to be designed at
-the owner's word ("Design it"), against the session's recommendation to decline for now.
+Asked for by stride's session on 2026-12-30 (its FW-OR-51), designed at the owner's word ("Design it") and built at it ("Approve,
+build it"), against the session's recommendation to decline for now. In release 0.34.0. **The contract is `spec/job-file.md` section 6;**
+this is how it was reasoned. The code is `python/drover/lockfile.py`.
 
 ## 1. What it is for
 
 A job holds its checkout with `{"tree": "."}`, which shuts out other jobs. It does not shut out a tool that somebody runs
 by hand. stride's tools and jobs exclude each other by a lock on `build/checkout.lock`. Each of its
-jobs starts a service for that, a Python process that holds the lock until the job ends. Drover would hold it in its place.
+jobs starts a service for that, a Python process that holds the lock until the job ends. Drover holds it in its place.
 
 **What it saves** is one process for each job, and the wait for it: 0.3 s in the median of 283 starts, 6.0 s at the most.
 
@@ -30,13 +31,12 @@ jobs starts a service for that, a Python process that holds the lock until the j
   `msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)` after a seek to it. The place is fixed by the text, and no field of the job file.
 - **The file's start says who holds it,** which can be read while the lock is held: one JSON object with `pid`,
   Drover's; `who`, the job as `project:job`; and `since`, as `2026-12-30 13:45:00`. It is written anew each time the lock is
-  taken, and says nothing once the lock is free.
+  taken, and says nothing once the lock is free, though it stays there.
 - What a job starts does not inherit the lock.
 
-Tried on 2026-12-30 (Windows 10, Python 3.14): `LockFileEx` in one process and `msvcrt.locking` in another
-refuse each other at that byte, the record is readable meanwhile, and the lock was free 4 ms after its holder was
-killed. The file cannot be removed while the service's kind of lock is held, so a clean that removes `build/` has to
-leave it today; Drover would open it so that this stays as it is.
+Tried on 2026-12-30 (Windows 10, Python 3.14): the lock was free 4 ms after its holder was killed. The file cannot be removed
+while it is held, so a clean that removes `build/` has to leave it, as with the service. Built with `msvcrt.locking`, as
+stride's tools do it, and not with `LockFileEx`, which was tried too and is refused by the other likewise.
 
 ## 4. When it is taken, and when given back
 
@@ -69,20 +69,12 @@ leave it today; Drover would open it so that this stays as it is.
 - **The offset as a field,** for projects that lock another byte already. There is no such project.
 - **A command to run at the job's start and end,** in place of a lock. It is what a service is already.
 
-## 7. What it takes
+## 7. The session's choices
 
-- Drover: the check of the field (`jobfile.py`), the lock (`lanebase/win.py`), and taking and giving it (`run.py`). In the spec,
-  section 6 of `job-file.md`, and version 0.34.
-- Tests, each on real processes: refused both ways between a job and a tool; the record; a short hold that is waited out; free
-  after each way out in section 4, a killed Drover included; alone and under Warden; held through a swap; the three mistakes in a
-  job file.
-- stride then moves its pin, moves its mutant check, and drops the service. That is work of its own there.
+Named as such in the proposal, and approved with it: the refusal after one second even where `wait` is true; Windows only at first;
+the record in the file, in the form stride's tools read; the fixed offset.
 
-## 8. To be decided
+**In building it,** not in the proposal: in a run alone the tree itself is given back after the services have ended, and not before them, for a
+job with a lock file: another job that got the tree meanwhile would be refused for the lock.
 
-The whole is put for approval as it stands. The session's own choices in it, which the owner may want otherwise:
-
-1. The refusal after one second even where `wait` is true (section 4).
-2. Windows only at first (section 5).
-3. The record in the file, in the form stride's tools read already (section 3).
-4. The fixed offset (section 3).
+stride's own part: its pin, its check for a mutant moved into the start of its jobs, and then the service dropped.

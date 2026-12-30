@@ -11,6 +11,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 # Where Drover measures a copy's CPU time: by its job object on Windows, from /proc on Linux.
 METERED = os.name == "nt" or sys.platform.startswith("linux")
@@ -514,7 +515,7 @@ class Drive(unittest.TestCase):
         self.assertEqual(drive(process({"listed": True, "v": "0.1.7"})).errors, [])
         rep = drive(process({"listed": True}))
         self.assertIn("does not say which version", rep.errors[0])
-        rep = drive(process({"listed": True, "v": "0.34"}))
+        rep = drive(process({"listed": True, "v": "0.35"}))
         self.assertIn("update Drover", rep.errors[0])
         # A process is told which version its Drover writes.
         code = (
@@ -522,7 +523,7 @@ class Drive(unittest.TestCase):
             "serve([os.environ['DROVER_SPEC']], lambda n, u: None)"
         )
         rep = drive([sys.executable, "-c", code], cwd=os.path.dirname(HERE))
-        self.assertEqual([u["name"] for u in rep.units], ["0.33"])
+        self.assertEqual([u["name"] for u in rep.units], ["0.34"])
         # Both versions are spoken: a program written for 0.1 runs unchanged.
         self.assertEqual(drive(process({"listed": True, "v": "0.3"})).errors, [])
 
@@ -864,7 +865,7 @@ class JobFile(unittest.TestCase):
         self.assertOne(E(J(PY, limits={"cpu": 0})), "above 0")
         self.assertOne(E(J(PY, limits={"wall": None})), "came with version 0.33")
         self.assertOne(E(dict(J(PY), version=1)), "as a string")
-        self.assertOne(E(dict(J(PY), version="0.34")), "update Drover")
+        self.assertOne(E(dict(J(PY), version="0.35")), "update Drover")
         job = J(PY)
         del job["version"]
         self.assertOne(E(job), "does not say which version")
@@ -913,6 +914,20 @@ class JobFile(unittest.TestCase):
         self.assertEqual(T({"tree": ".", "mode": "exclusive"}, "0.5"), [])
         self.assertOne(T({"tree": ".", "mode": "shared"}, "0.5"), "came with version 0.6")
         self.assertOne(T({"tree": ".", "mode": "open"}), "`exclusive` or `shared`")
+        lock = {"tree": ".", "lock": "build/checkout.lock"}
+        self.assertEqual(T(lock, "0.34"), [])
+        self.assertOne(T(lock, "0.33"), "came with version 0.34")
+        self.assertOne(T(dict(lock, mode="shared"), "0.34"), "would refuse each other")
+        for bad, why in (
+            ("", "a path from the tree's root"),
+            (3, "a path from the tree's root"),
+            ("build\\x.lock", "with `/` between"),
+            ("C:/x.lock", "with `/` between"),
+            ("/x.lock", "inside the tree"),
+            ("../x.lock", "inside the tree"),
+            ("build/", "inside the tree"),
+        ):
+            self.assertOne(T(dict(lock, lock=bad), "0.34"), why)
 
         def G(need, scope="project"):
             return E(
@@ -3980,6 +3995,193 @@ class Run(unittest.TestCase):
             stdin=subprocess.DEVNULL,
         )
         self.assertEqual(gone.returncode, 1)
+
+
+class TreeLock(unittest.TestCase):
+    """The lock file a tree request names (`lockfile.py`; the owner, 2026-12-30, "Approve, build
+    it"), against a tool of a project's own: `TOOL` locks the byte that spec/job-file.md says, as
+    such a tool does. Under Warden: `test_warden.TreeLock`."""
+
+    TOOL = (
+        "import json, msvcrt, os, sys\n"
+        "fd = os.open(sys.argv[1], os.O_RDWR | os.O_CREAT)\n"
+        "os.lseek(fd, 1073741824, os.SEEK_SET)\n"
+        "try: msvcrt.locking(fd, msvcrt.LK_NBLCK, 1); got = 'free'\n"
+        "except OSError: got = 'held'\n"
+        "says = open(sys.argv[1]).read()\n"
+        "json.dump([got, says], open(sys.argv[2], 'w'))\n"
+    )
+    run_job, py, results = Run.run_job, Run.py, Run.results
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="drover-test-")
+        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
+        self.said = []
+        self.tree = os.path.join(self.dir, "tree")
+        os.mkdir(self.tree)
+        self.path = os.path.join(self.tree, "build", "checkout.lock")
+        self.out = os.path.join(self.dir, "out")
+
+    def header(self, **more):
+        need = {"tree": self.tree, "lock": "build/checkout.lock"}
+        return dict({"version": "0.34", "needs": [need]}, **more)
+
+    def tool(self, name="tool", **more):
+        return dict({"name": name, "plain": True, "run": self.look()}, **more)
+
+    def look(self):
+        return self.py(self.TOOL) + [self.path, self.out]
+
+    def seen(self):
+        with open(self.out, encoding="utf-8") as f:
+            return json.load(f)
+
+    def free(self):
+        subprocess.run(self.look(), check=True, timeout=60)
+        return self.seen()[0] == "free"
+
+    def held(self, says='{"pid": 4852, "who": "mutate.py", "since": "13:41:07"}'):
+        """The lock, held by this test as a tool holds it; closed by the test or at its end."""
+        import msvcrt
+
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        f = open(self.path, "w+b")
+        self.addCleanup(f.close)
+        f.write(says.encode())
+        f.flush()
+        f.seek(1 << 30)
+        msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        return f
+
+    @unittest.skipIf(sys.platform == "win32", "it is held on Windows")
+    def test_elsewhere_than_on_windows_the_job_is_refused(self):
+        code, rec = self.run_job(
+            [{"name": "a", "plain": True, "run": self.py("")}], header=self.header()
+        )
+        self.assertEqual((code, rec), (2, None), self.said)
+        self.assertIn("on Windows only", self.said[-1])
+
+    @unittest.skipUnless(sys.platform == "win32", "the lock is Windows'")
+    def test_a_job_shuts_a_tool_out_while_it_runs_and_says_who_it_is(self):
+        code, _ = self.run_job([self.tool()], header=self.header())
+        self.assertEqual(code, 0, self.said)
+        got, says = self.seen()
+        self.assertEqual(got, "held")
+        rec = json.loads(says)
+        self.assertEqual((rec["pid"], rec["who"]), (os.getpid(), "t:j"))
+        self.assertRegex(rec["since"], r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$")
+        self.assertTrue(self.free())
+
+    @unittest.skipUnless(sys.platform == "win32", "the lock is Windows'")
+    def test_a_tool_that_has_it_has_the_job_refused_whatever_wait_says(self):
+        for says, who in (
+            (
+                '{"pid": 4852, "who": "mutate.py", "since": "13:41:07"}',
+                ": pid 4852, mutate.py, since 13:41:07",
+            ),
+            ("no record", ""),
+        ):
+            f = self.held(says)
+            for wait in (True, False):
+                header = self.header()
+                header["needs"][0]["wait"] = wait
+                self.said.clear()
+                code, rec = self.run_job([self.tool()], header=header)
+                self.assertEqual((code, rec), (2, None), self.said)
+                self.assertTrue(
+                    self.said[-1].endswith("checkout.lock is held by another program" + who),
+                    self.said,
+                )
+            self.assertFalse(os.path.exists(self.out))  # nothing of the job was started
+            f.close()
+        self.assertEqual(self.run_job([self.tool()], header=self.header())[0], 0, self.said)
+
+    @unittest.skipUnless(sys.platform == "win32", "the lock is Windows'")
+    def test_a_tool_s_short_hold_is_waited_out(self):
+        import threading
+
+        from drover import lockfile
+
+        f = self.held()
+        with mock.patch.object(lockfile, "TRY_FOR", 30.0):  # a full machine may be late
+            t = threading.Timer(0.3, f.close)
+            t.start()
+            code, _ = self.run_job([self.tool()], header=self.header())
+            t.join()
+        self.assertEqual(code, 0, self.said)
+
+    @unittest.skipUnless(sys.platform == "win32", "the lock is Windows'")
+    def test_it_is_free_after_every_way_out(self):
+        fails = {"name": "a", "plain": True, "run": self.py("raise SystemExit(3)")}
+        sleeps = {"name": "a", "plain": True, "run": self.py("import time; time.sleep(60)")}
+        bad = {"name": "a", "plain": True, "run": ["no-such-program-here"]}
+        for proc, limits, want in ((fails, {}, 1), (sleeps, {"wall": 1.0}, 2), (bad, {}, None)):
+            code, _ = self.run_job([proc], header=self.header(limits=limits))
+            self.assertNotEqual(code, 0)
+            if want is not None:
+                self.assertEqual(code, want, self.said)
+            self.assertTrue(self.free(), (proc["run"], self.said))
+        r, w = os.pipe()
+        os.write(w, b"stop\nstop\n")
+        try:
+            code, _ = self.run_job([sleeps], header=self.header(), stop_input=r)
+        finally:
+            os.close(w)
+            os.close(r)
+        self.assertEqual(code, 5, self.said)
+        self.assertTrue(self.free())
+
+    @unittest.skipUnless(sys.platform == "win32", "the lock is Windows'")
+    def test_it_is_free_once_drover_was_killed_and_nothing_inherits_it(self):
+        began = os.path.join(self.dir, "began")
+        code = "import sys, time; open(sys.argv[1], 'w').close(); time.sleep(60)"
+        job = dict(
+            self.header(),
+            project="t",
+            job="k",
+            processes=[{"name": "a", "plain": True, "run": self.py(code) + [began]}],
+        )
+        path = os.path.join(self.dir, "k.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(job, f)
+        proc = subprocess.Popen(
+            [sys.executable, "-m", "drover", "run", "--alone", "--logs", self.dir + "/k", path],
+            env=dict(os.environ, PYTHONPATH=os.path.dirname(HERE)),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        try:
+            end = time.time() + 40
+            while not os.path.exists(began) and time.time() < end:
+                time.sleep(0.05)
+            self.assertFalse(self.free())
+        finally:
+            proc.kill()
+            proc.wait(30)
+        end = time.time() + 20
+        while not self.free() and time.time() < end:
+            time.sleep(0.05)
+        self.assertTrue(self.free())
+
+    @unittest.skipUnless(sys.platform == "win32", "the lock is Windows'")
+    def test_alone_it_covers_the_job_s_services(self):
+        # Taken before they start, and given back once they have ended.
+        code = self.TOOL + "print('up', flush=True)\nsys.stdin.read()\n"
+        last = os.path.join(self.dir, "last")
+        code += "sys.argv[2] = %r\n" % last + self.TOOL
+        service = {
+            "name": "s",
+            "run": [sys.executable, "-c", code, self.path, self.out],
+            "ready": {"line": "up"},
+        }
+        unit = {"name": "a", "plain": True, "run": self.py("pass")}
+        code, _ = self.run_job([unit], header=self.header(services=[service]))
+        self.assertEqual(code, 0, self.said)
+        self.assertEqual(self.seen()[0], "held")
+        with open(last, encoding="utf-8") as f:
+            self.assertEqual(json.load(f)[0], "held")
+        self.assertTrue(self.free())
 
 
 class Strays(unittest.TestCase):

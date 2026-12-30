@@ -322,6 +322,21 @@ class WardenCase(unittest.TestCase):
                 record = json.load(f)
         return code, record, said
 
+    def lock_byte(self, path):
+        """The lock file at `path`, open, locked as a tool of a project's own does it (spec/
+        job-file.md section 6); None if it is held."""
+        import msvcrt
+
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        f = open(path, "a+b")
+        os.lseek(f.fileno(), 1 << 30, os.SEEK_SET)
+        try:
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError:
+            f.close()
+            return None
+        return f
+
     def together(self, *jobs):
         """Run several jobs at once; returns their results in order."""
         out = [None] * len(jobs)
@@ -1076,6 +1091,30 @@ class Resources(WardenCase):
             min(spans[second + "0"][0], spans[second + "1"][0]),
         )
         self.assertTrue(any("waiting" in s for s in (a[2] + b[2])), (a[2], b[2]))
+
+    def test_a_tree_s_lock_file_goes_from_job_to_job_and_shuts_out_who_has_no_warden(self):
+        # The owner, 2026-12-30, "Approve, build it" (topics/tree-lock-file.md).
+        tree = os.path.join(self.dir, "tree")
+        os.mkdir(tree)
+        path = os.path.join(tree, "build", "x.lock")
+        header = {"version": "0.34", "needs": [{"tree": tree, "lock": "build/x.lock"}]}
+        # Each finds the lock free as it is given the tree, the one before having had both.
+        done = self.together(*[(n, [self.stamp(n + "0", 0.2)], header) for n in ("a", "b", "c")])
+        for code, rec, said in done:
+            self.assertEqual((code, rec and rec["warnings"]), (0, []), said)
+        self.assertEqual(self.most_at_once(), 1)
+        # A tool has it: the job is refused, and leaves the tree to the next one.
+        f = self.lock_byte(path)
+        self.assertTrue(f)
+        try:
+            code, rec, said = self.job("d", [self.stamp("d0", 0.1)], **header)
+            self.assertEqual((code, rec), (2, None), said)
+            self.assertIn("build/x.lock is held by another program", said[-1])
+            code, _, said = self.job("e", [self.stamp("e0", 0.1)], needs=[{"tree": tree}])
+            self.assertEqual(code, 0, said)
+        finally:
+            f.close()
+        self.assertNotIn("d0", self.spans())
 
     def test_jobs_hold_a_tree_shared_together(self):
         tree = os.path.join(self.dir, "tree")
@@ -7736,6 +7775,26 @@ class Swaps(Swapping, WardenCase):
         self.let("a1")
         for code, _, said in (a(), b()):
             self.assertEqual(code, 0, said)
+
+    def test_a_tree_s_lock_file_is_held_through_it(self):
+        path = os.path.join(self.dir, "x.lock")
+        a = self.start(
+            "a",
+            [self.hold("a1")],
+            version="0.34",
+            needs=[{"tree": self.dir, "lock": "x.lock"}],
+        )
+        self.begun("a1")
+        self.assertIsNone(self.lock_byte(path))
+        self.swap()
+        self.settled()
+        self.assertIsNone(self.lock_byte(path))
+        self.let("a1")
+        code, _, said = a()
+        self.assertEqual(code, 0, said)
+        f = self.lock_byte(path)
+        self.assertTrue(f)
+        f.close()
 
     def test_units_that_end_while_no_warden_is_there_are_over(self):
         # The second takes a while to come: `a1` ends meanwhile, and `a2`, which follows it and

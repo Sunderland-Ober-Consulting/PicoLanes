@@ -48,7 +48,7 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
   (`follows`), and the even share between a job's builds, in Drover and in Warden.
 - [build-wants.md](build-wants.md): Drover tells Warden when a build holds lanes it does not
   use (`sated`), so that another job's build is not held to an even share (DI-11).
-- [tree-lock-file.md](tree-lock-file.md): a proposal, not approved: a lock file in the checkout that Drover holds
+- [tree-lock-file.md](tree-lock-file.md): a lock file in the checkout that Drover holds
   for a job, so that tools run by hand are shut out too.
 - [width-cap.md](width-cap.md): `--width N` under Warden as at most N lanes: the rules, why it is
   no longer a block, and older and newer releases together.

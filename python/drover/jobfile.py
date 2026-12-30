@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 import lanebase
 
-from . import SPEC, launch, refusal, supported
+from . import SPEC, launch, lockfile, refusal, supported
 
 # A unit's attributes are read in droverish.py; these names are kept for their users.
 from .droverish import PRIORITIES, UNIT, unit_problems
@@ -259,9 +259,19 @@ def _needs(c, where, items, used, modes=None, header=False):
             if modes is not None:
                 modes.append((w, it, "shared" if it == LOAD else "place"))
         elif isinstance(it, dict) and isinstance(it.get("tree"), str):
-            extra = set(it) - {"tree", "mode", "wait"}
+            extra = set(it) - {"tree", "mode", "wait", "lock"}
             if extra:
                 c.error(w, "unknown field `%s` in a tree request" % sorted(extra)[0])
+            if "lock" in it:
+                why = lockfile.problem(it["lock"])
+                if why:
+                    c.error(w + ".lock", why)
+                if it.get("mode") == "shared":
+                    c.error(
+                        w + ".lock",
+                        "the lock is exclusive: two jobs that hold the tree shared would "
+                        "refuse each other",
+                    )
             if it.get("mode", "exclusive") not in ("exclusive", "shared"):
                 c.error(w + ".mode", "must be `exclusive` or `shared`")
             if modes is not None:
@@ -292,6 +302,7 @@ SINCE = {
     "services": (2, "`services`"),
     "sets": (3, "`sets`"),
     "tree mode": (6, "`mode` on a tree request"),
+    "tree lock": (34, "`lock` on a tree request"),
     "limits.wait": (7, "`limits.wait`"),
     "limits.wall null": (33, "`null` for `limits.wall`"),
     "follows": (9, "`follows`"),
@@ -709,6 +720,9 @@ def _header(r, params):
         for where, name, mode in r.held:
             if name == "tree" and mode == "shared":
                 _since(c, where + ".mode", r.version, "tree mode")
+        for k, it in enumerate(job["needs"] if isinstance(job["needs"], list) else ()):
+            if isinstance(it, dict) and "tree" in it and "lock" in it:
+                _since(c, "header.needs[%d].lock" % k, r.version, "tree lock")
         _load_in(c, "header.needs", job["needs"], r.version)
     r.env = r.env_of("header", job, r.host_values("windows"))
 

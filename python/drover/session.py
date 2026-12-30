@@ -147,6 +147,10 @@ class Session:
         refusal = self.greet()
         if refusal:
             return refusal
+        refusal = r.take_lock_files()
+        if refusal:
+            self.link.send({"t": "bye"})  # the tree is free again for the next job at once
+            return refusal
         if self.fixed and not self.block:
             r.say(
                 "drover: under Warden as %s, with at most %d of %d lanes"
@@ -210,6 +214,7 @@ class Session:
     def end(self, step, stop_within):
         """The last step of the job: `bye`, unless Warden was lost."""
         r = self.run
+        r.give_lock_files()  # before the tree, which another job takes at once
         r.dog.watch("taking leave of Warden", step)
         if not r.lost:
             self.link.send({"t": "bye"})

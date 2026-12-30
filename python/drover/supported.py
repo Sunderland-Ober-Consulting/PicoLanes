@@ -72,6 +72,14 @@ NINJA = Part(
     other=False,
     lacking="a ninja build is run by this runner on Windows only",
 )
+LOCK = Part(
+    row="`lock` on a tree request",
+    windows=True,
+    linux=False,
+    wsl=None,
+    other=False,
+    lacking="a tree's `lock` is held on Windows only",
+)
 ARTEFACTS = Part(
     row="`artefacts`",
     windows=True,
@@ -104,4 +112,4 @@ INSIDE_WSL = Part(
     other=False,
     lacking="a process inside WSL is started from Windows only",
 )
-PARTS = (CPU, PRIORITY, NINJA, ARTEFACTS, LIST, WARDEN, INSIDE_WSL)
+PARTS = (CPU, PRIORITY, NINJA, LOCK, ARTEFACTS, LIST, WARDEN, INSIDE_WSL)

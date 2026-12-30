@@ -1,6 +1,6 @@
 # The job file
 
-**Version 0.33.** See [README.md](README.md) for status, for what works, and for open points.
+**Version 0.34.** See [README.md](README.md) for status, for what works, and for open points.
 
 A job file is short, static JSON: a header and a list of processes. It also replaces a chained
 command line: a session that needs three commands run one after another writes three plain
@@ -67,6 +67,7 @@ these may say `"0.1"`. The checker refuses a lower one.
 | `{root}` or `{jobdir}` in a parameter's value | 0.25 |
 | `{python}` | 0.30 |
 | `null` for `limits.wall` | 0.33 |
+| `lock` on a tree request | 0.34 |
 
 ## 2. A process
 
@@ -290,6 +291,26 @@ each checkout, so two worktrees do not meet in it. **A tree request takes
 any number of such jobs run together; a job that rewrites the checkout asks for it exclusively,
 which is what a request with no `mode` does. In the header's `needs`, `"wait": false` asks to be
 refused at once if the resource is taken.
+
+**A tree request may name a lock file** (since version 0.34), for a checkout that programs outside PicoLanes use too, such as
+a build started by hand: `{"tree": ".", "wait": false, "lock": "build/checkout.lock"}`. Another job is kept
+out by the tree; such a program, by the lock, if it tests it.
+
+- `lock` is a path from the tree's root, with `/`, to a file inside the tree. The file and its folder are
+  made if they are not there, and the file is not removed. Not together with `"mode": "shared"`.
+- **What is locked is one byte, at offset 1073741824** (1 << 30), exclusively: as Python's `msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)`
+  locks it after a seek to there. A program that locks the same byte shuts jobs out, and one that cannot lock it knows
+  that a job runs.
+- **The file's start says who has it,** and can be read meanwhile: a JSON object with `pid`, Drover's, `who`, the job as
+  `project:job`, and `since`, a local time. It is written as the lock is taken and stays when it is given back, so it
+  holds only while the byte is locked.
+- **Drover takes it once the job has its tree, before the first process,** and gives it back once the last one has ended,
+  whatever ended the job. If another program has it for more than a second, **the job is refused, whatever `wait` says,** with exit code 2 and
+  the holder's name if the file has one: `wait` is for the tree.
+- **It does not cover the job's services under Warden,** which starts them before the job has its tree and stops them after the
+  job; in a run alone it does. If Drover is killed, Windows frees the lock and ends the job's processes at the same moment,
+  in no promised order.
+- On Windows only: elsewhere the job is refused.
 
 **Declaring a resource.** A name must be declared before it is used, in the header's `resources`.
 A name it does not declare is a mistake in the job file, found by the checks of section 8, or, in a

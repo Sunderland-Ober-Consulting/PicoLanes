@@ -270,7 +270,7 @@ bin\warden.cmd --installed        list the installed releases, and which one run
   has a brake, whether the file is there or not. It changes at once on a reload.
   `wall` (since release 0.33.0) is the seconds after which a unit is ended that names no wall limit, in a
   job whose `limits` name none: 7200 if the file does not say, `null` for no such limit. A Warden
-  started with options has the 7200 too, since release 0.33.2. A job is told as it begins, so a reload changes it for the jobs that begin after.
+  started with options has the 7200 too, since release 0.34.0. A job is told as it begins, so a reload changes it for the jobs that begin after.
   `temp` changes at the next start, and so does whether there is a history. A file that cannot be used starts no Warden, and on a
   reload changes nothing; either way the reason is said.
 - **The log** is `warden.log` in the same folder: every line Warden says, with the date, and the
@@ -315,6 +315,6 @@ Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one o
 
 ## Versions
 
-`drover.VERSION` is this release, by semantic versioning (`0.33.1`). `drover.SPEC` is the version
-of the specification this package writes (`0.33`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself, the lowest version that has what it sends. A job file names its version
+`drover.VERSION` is this release, by semantic versioning (`0.34.0`). `drover.SPEC` is the version
+of the specification this package writes (`0.34`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself, the lowest version that has what it sends. A job file names its version
 in `"version"`, as a string. The rules are in [../spec/README.md](../spec/README.md).

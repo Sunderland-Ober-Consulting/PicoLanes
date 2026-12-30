@@ -7,9 +7,9 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## Where things stand
 
-- **The spec is at version 0.33; the newest release is `spec-0.33.1`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.33.1..` lists what is committed since:
-  as this was written, three small changes of the owner's choices on 0.33.0 ("In hand"), and documents.
+- **The spec is at version 0.34; the newest release is `spec-0.34.0`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.34.0..` lists what is committed since:
+  as this was written, documents alone.
 - **Pushed by the owner,** as read with `git ls-remote` on 2026-12-30 past noon: every tag up to `spec-0.33.1` (tag object
   `9b88a38ae030`, on `2af410b`), and `main` at `009e232`. `git log origin/main..` lists what is not pushed.
 - **The machine's Warden runs 0.33.1** (process 48000, since 2026-12-30 02:24: a run of a project found 0.33.0 idle and had
@@ -51,16 +51,13 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## In hand
 
-- **A proposal waits for the owner:** a lock file that a job's `tree` need names and Drover holds (`topics/tree-lock-file.md`), asked for by
-  stride's session on 2026-12-30 (its FW-OR-51; "Design it"). Nothing is built. stride-10 is to be told of the decision; it keeps its
-  `checkout-lock` service until then.
 - **To look at after some days of 0.33.1** (the machine's Warden since 2026-12-30 02:24): whether lanes kept for a wide unit stand idle less, now that a one-lane
   unit whose list expects nothing is let through by the history (the owner, 2026-12-30, "Use the history"; `dispatch.Offer.short`).
 - **The review of what changed, after 0.33.0** (2026-12-30, `topics/review-0.33.0.md`): 23 findings, none critical.
-  Mended: LK-1 to LK-3, and WK-1 to WK-3, in release 0.33.1. WK-4 and WK-5 are mended since, and not released. Its table has the order the session proposes for the
+  Mended: LK-1 to LK-3, and WK-1 to WK-3, in release 0.33.1. WK-4 and WK-5 in 0.34.0. Its table has the order the session proposes for the
   rest; the owner has not chosen what is next.
 - **The session's choices of release 0.33.0 are read and settled** (the owner, 2026-12-30; `topics/owner-decisions.md`): two stand, three
-  are changed, in commits after 0.33.1 and in no release yet.
+  are changed, in release 0.34.0.
 - **To look at after the owner's next logoff or shutdown:** `warden.log` is to have `process N ends: Windows logs the user
   off`, or `shuts down or starts again`. It is tested by Windows' message sent to Warden's window, and a real one
   was not tried. Without the line, the next Warden's first lines say that the one before `ended without a word`.

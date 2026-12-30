@@ -22,9 +22,9 @@ import sys
 # The release, by semantic versioning: SPEC and a count of fixes that change nothing a job file or
 # a process may rely on. The tag is `spec-` and this. `drover.VERSION` and `warden.VERSION` are
 # this one, as are their `SPEC`s (spec/README.md, "Versions" and "Which Warden is running").
-VERSION = "0.33.1"
+VERSION = "0.34.0"
 # The version of the specification this release was written for.
-SPEC = "0.33"
+SPEC = "0.34"
 
 PROTOCOL = "proto-1"  # the messages between Drover and Warden; not part of the specification
 

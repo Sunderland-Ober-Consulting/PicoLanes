@@ -563,6 +563,10 @@ accident, add one line "replaces the choice of DATE to ...".
 
 ## Resources and cycles
 
+- **A tree request may name a lock file that Drover holds** (2026-12-30, "Design it", then "Approve, build it"), so that tools run by
+  hand and a job shut each other out; stride's session asked. Chosen over declining for now, the session's recommendation: it saves one
+  process a job and 0.3 s. Approved with it: refused after a second whatever `wait` says, Windows only, a record of the holder in the
+  file, a fixed byte (`tree-lock-file.md`).
 - **Resources have three lifetimes**: the unit's, the process's and the job's (2026-11-28,
   "yes, that keeps it simple").
 - **A job file may declare a resource of any reach, machine-wide included** (2026-11-28):
