@@ -28,6 +28,7 @@ LOAD = jobfile.LOAD  # system load: Warden's own resource (topics/system-load.md
 UNITS_AT_ONCE = 500  # the most units one `units` message names to Warden
 MOVE_END = 60.0  # seconds a job looks for the Warden that takes over from its own
 MOVE_LOOK = 0.1  # seconds between two looks for it
+LAST_WORD = 5.0  # seconds a job that has ended waits for it, to say which units are done
 
 
 class Grant:
@@ -215,10 +216,47 @@ class Session:
         """The last step of the job: `bye`, unless Warden was lost."""
         r = self.run
         r.give_lock_files()  # before the tree, which another job takes at once
-        r.dog.watch("taking leave of Warden", step)
+        r.dog.watch("taking leave of Warden", step + LAST_WORD)
+        self.last_word()
         if not r.lost:
             self.link.send({"t": "bye"})
         self.link.close()
+
+    def last_word(self):
+        """The job has ended while Warden is being replaced, with units whose `done` waits for
+        the `welcome` of the one that takes over (`say_done`): it is waited for, `LAST_WORD`
+        seconds at most, so that the history has their results. If it does not come the job
+        ends as it would have, with its own result: nothing here is a loss of Warden."""
+        r = self.run
+        until = r.time.now() + LAST_WORD
+        while self.dones and not r.lost and (self.moving is not None or self.returning):
+            left = until - r.time.now()
+            if left <= 0:
+                return
+            try:
+                kind, link, m = r.time.get(r.q, left)
+            except queue.Empty:
+                return
+            if kind in ("warden", "moved") and not self.late(kind, link, m):
+                return
+
+    def late(self, kind, link, m):
+        """What comes from Warden, or of the move to another, once the job's loop is over: only
+        what the move needs is taken, and nothing is started. False if no Warden is to be had."""
+        if kind == "moved":
+            return self.arrived(m)
+        if m is None:
+            return not self.gone(link)
+        if link is not self.link:
+            return True  # of one that was left
+        t = m.get("t")
+        if t == "moving":
+            self.leave()
+        elif t == "welcome" and self.returning:
+            self.back(m)
+        elif t == "no" and m.get("k") is None and self.returning:
+            return False
+        return True
 
     def refused(self):
         self.link.close()

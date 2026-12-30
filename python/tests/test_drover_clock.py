@@ -21,7 +21,7 @@ import lanebase  # noqa: E402
 from drover import SPEC, report, tries  # noqa: E402
 from drover import run as running  # noqa: E402
 from drover.start import Copy as RealCopy  # noqa: E402
-from drover_virtual import Plan, Script, Virtual  # noqa: E402
+from drover_virtual import Plan, Script, Virtual, Warden  # noqa: E402
 
 PING_EVERY, SILENT_SAY, SILENT_END = running.PING_EVERY, running.SILENT_SAY, running.SILENT_END
 WAIT_LIMIT, WAIT_SAY = running.WAIT_LIMIT, running.WAIT_SAY
@@ -634,6 +634,37 @@ class Repeat(Case):
         self.assertIn("repeat: u ran 1 of 3", said)
         self.assertNotIn("repeat: 3 tries each, no failures", said)
 
+    def stopped_in_try_2(self, code):
+        """A unit of 10 s under `repeat` 5, its tries ending with `code`, and a stop at 15 s."""
+        job = self.v.job(["u"])
+        out = self.v.run(
+            job,
+            {"u": Plan(10.0, code=code)},
+            script=lambda c, w: c.at(15.0, lambda: w.say(t="stop")),
+            repeat=5,
+        )
+        self.assertEqual(out.code, report.STOPPED, out.said)
+        (u,) = out.record["units"]
+        self.assertEqual(u["tries"], 2, u)
+        self.assertIn("repeat: u ran 2 of 5", [s for _, s in out.said])
+        return out, u
+
+    def test_a_unit_in_flight_at_a_stop_is_not_a_pass(self):
+        # The review of 0.33.0, DV-1: its try passed after the stop, and 2 tries of 5 were a pass.
+        out, u = self.stopped_in_try_2(0)
+        self.assertEqual((u["result"], u["why"]), (None, running.NOT_STARTED), u)
+        self.assertEqual(u["repeat"]["pass"], 2, u)
+        self.assertEqual(out.record["counts"]["pass"], 0)
+        self.assertEqual(
+            len(out.lines(" 0 pass, 0 fail, 0 error, 0 skip, 1 not run;")), 1, out.said
+        )
+
+    def test_a_unit_in_flight_at_a_stop_keeps_the_try_that_failed(self):
+        out, u = self.stopped_in_try_2([1, 0])
+        self.assertEqual((u["result"], u["flaky"]), ("fail", True), u)
+        self.assertEqual(out.record["counts"]["fail"], 1)
+        self.assertEqual(len(out.lines("fail  u  (")), 1, out.said)
+
 
 class Selection(Case):
     """`--only` and what it brings (job-file.md section 9)."""
@@ -793,6 +824,94 @@ class Ending(Case):
                 "FAIL",
             ],
         )
+
+    def test_a_unit_cut_short_after_a_try_that_failed_is_counted_and_said(self):
+        # The review of 0.33.0, DV-6: ended in its second try, or before it, the unit's result
+        # was `fail` and no count had it, nor did any line name it.
+        job = self.v.job([self.plain(n, defaults={"retry": 1}) for n in "ab"])
+
+        def plans():
+            return {"a": Plan(10.0, code=1, out=["the reason"]), "b": Plan(1.0)}
+
+        def now(c, w):
+            c.at(15.0, lambda: w.say(t="stop", now=True))
+
+        def lose(c, w):
+            c.at(15.0, w.lose)
+
+        def lose_between(c, w):  # the second try is offered, and never granted
+            w.grant = False
+            c.at(0.5, w.go)
+            c.at(15.0, w.lose)
+
+        for script, code, n in (
+            (now, report.STOPPED, 2),
+            (lose, report.NO_WARDEN, 2),
+            (lose_between, report.NO_WARDEN, 1),
+        ):
+            with self.subTest(script=script.__name__):
+                out = self.v.run(job, plans(), script=script)
+                self.assertEqual(out.code, code, out.said)
+                a = out.record["units"][0]
+                self.assertEqual((a["result"], a["tries"]), ("fail", n), a)
+                self.assertIn("the reason", a["out"])
+                counts = out.record["counts"]
+                self.assertEqual((counts["pass"], counts["fail"]), (1, 1), counts)
+                self.assertEqual(len(out.lines("fail  a  (")), 1, out.said)
+                said = out.lines("2 units: 1 pass, 1 fail, 0 error, 0 skip, 0 not run;")
+                self.assertEqual(len(said), 1, out.said)
+
+    def test_the_failed_try_s_output_is_kept_when_the_next_is_cut_short(self):
+        # A Droverish process's unit begins each try with no output: the line that says it
+        # failed is to show what the try that failed printed, and its word.
+        u = SimpleNamespace(result="fail", msg="m", at="f:1", out="first", repeat=0, worst=None)
+        tries.failed_once(u)
+        u.out = "second, cut"
+        tries.cut_short(u)
+        self.assertEqual((u.result, u.msg, u.at, u.out), ("fail", "m", "f:1", "first"))
+
+    def ended_in_a_swap(self, comes):
+        """A job whose one unit ends at 10 s, while Warden is replaced since 9 s, and the link to
+        the next that comes at `comes` seconds, or None."""
+        from drover.session import Session
+
+        made = []
+
+        leave = Session.leave
+
+        def script(clock, w):
+            def left(session):
+                leave(session)
+                if comes is not None:
+                    made.append(Warden(clock))
+                    clock.at(comes, lambda: session.run.q.put(("moved", None, made[-1])))
+
+            for name, what in (("leave", left), ("_seek", staticmethod(lambda q, pipe: None))):
+                patch = mock.patch.object(Session, name, what)
+                patch.start()
+                self.addCleanup(patch.stop)
+            clock.at(9.0, lambda: w.say(t="moving"))
+
+        job, plans = self.one(10.0)
+        out = self.v.run(job, plans, script=script)
+        self.assertEqual((out.code, out.record["units"][0]["result"]), (0, "pass"), out.said)
+        return out, made
+
+    def test_a_job_that_ends_in_a_swap_says_its_last_done_to_the_next_warden(self):
+        # The review of 0.33.0, DV-5: the job left before the next Warden's welcome, and the
+        # history had no result for its last unit.
+        out, (link,) = self.ended_in_a_swap(12.0)
+        self.assertEqual([m["t"] for _, m in link.got], ["hello", "done", "bye"])
+        ((at, done),) = link.sent("done")
+        self.assertEqual((done["result"], done["wall"]), ("pass", 10.0))
+        self.assertAlmostEqual(at, 12.0, delta=0.1)
+        self.assertTrue(link.closed)
+
+    def test_a_job_that_ends_in_a_swap_waits_a_few_seconds_at_most(self):
+        for comes in (None, 40.0):
+            with self.subTest(comes=comes):
+                out, _ = self.ended_in_a_swap(comes)
+                self.assertAlmostEqual(out.said[-1][0], 15.0, delta=0.1)
 
     def test_a_pass_on_a_later_try_is_named_flaky(self):
         job = self.v.job([self.plain(n, defaults={"retry": 1}) for n in "ab"])

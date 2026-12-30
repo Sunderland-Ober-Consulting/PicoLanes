@@ -140,6 +140,8 @@ which stands (the owner, 2026-12-19: "All four stand, with one tweak"):
   until the `welcome`, the grant among those the resume says and not in its `done` and `cpu`, and
   says it once welcomed. Before, it was said on the link that was left, or on one that met W1 once
   more, and only the `lost` record was kept.
+- **A job whose last unit ends in a swap** waits for the `welcome` 5 s at most, once its processes are over, and says
+  its `done` then (the review of 0.33.0, DV-5; `session.LAST_WORD`). Its own result does not hang on it.
 - The times: 5 s for the Drovers to leave, 10 s for W2 to take, 60 s for a job to find the one that
   took over, after which it is lost (exit code 3).
 

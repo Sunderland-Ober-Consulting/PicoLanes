@@ -191,9 +191,9 @@ member that has no value is `null`.
 |---|---|
 | `name` | Its full name: the namespace, `/`, the name its process listed (job-file.md section 3) |
 | `result` | `pass`, `fail`, `error` or `skip`; **`null` for a unit that was not run** |
-| `why` | Why it was not run, when `result` is `null`: "not selected", what it waited on, why the job ended first. A unit not selected counts for nothing |
+| `why` | Why it was not run, when `result` is `null`: "not selected", what it waited on, why the job ended first. Beside the result of a failed try: why it was not run again. A unit not selected counts for nothing |
 | `wall` | Its wall time, over all its tries |
-| `tries` | How many times it was started: 0 for a unit not run, more than 1 with `retry` or `--repeat` |
+| `tries` | How many times it was started: 0 for a unit never started, more than 1 with `retry` or `--repeat` |
 | `flaky` | `true` for a unit that passed on a later try; under `--repeat`, for one whose tries both passed and failed or ended in `error` |
 | `repeat` | Under `--repeat N`, for a unit the selection picked: `{"of": N, "pass": .., "fail": .., "error": .., "skip": ..}`, its tries by result. Else `null`. Since version 0.26 |
 | `cpu` | Its CPU time over all its tries, or `null` where not measured (job-file.md section 7) |

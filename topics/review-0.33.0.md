@@ -55,6 +55,17 @@ Mended next (the owner, the same day: "Fix those"): **WK-4,** a reload that take
 are loaded as its records are, and `since` is right with `earlier`
 (`test_the_brake_s_snapshots_are_kept_on_disk`). The session read the code of WK-5 first: it is as reported.
 
+Then Drover's results in rare cases (the owner, the same day: "Fix those"), not in a release yet:
+
+- **DV-1:** a repeated unit whose last try ends after a stop, before its Nth, is cut short like one that waited
+  (`tries.settle`; `Repeat.test_a_unit_in_flight_at_a_stop_is_not_a_pass`).
+- **DV-6:** every unit is made final before the counts, and one that failed a try and is not run again is named, with
+  that try's word and output (`Runner.drop`, `tries.failed_once`;
+  `Ending.test_a_unit_cut_short_after_a_try_that_failed_is_counted_and_said`).
+- **DV-5:** a job that has ended waits 5 s at most (`session.LAST_WORD`) for the welcome of the Warden that takes over, once its
+  processes are over, if a `done` waits to be said
+  (`Swaps.test_the_last_unit_of_a_job_that_ends_in_a_swap_is_in_the_history`, with real Wardens, and two on the set clock).
+
 **For the owner to decide:**
 
 - **LK-5** stretches a sample over a little more than the 10 s that `spec/monitor.md` 8a names.

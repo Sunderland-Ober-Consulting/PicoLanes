@@ -8173,6 +8173,34 @@ class Swaps(Swapping, WardenCase):
         )
         self.assertIn(("a2", "done", "pass"), ends)
 
+    def test_the_last_unit_of_a_job_that_ends_in_a_swap_is_in_the_history(self):
+        # The review of 0.33.0, DV-5: with nothing left to run, the job went without its `done`.
+        from drover.monitor import history
+
+        self.keeping_history()
+
+        def slow(options):
+            self.let("a1")
+            self.wait(lambda: not alive(pid))
+            time.sleep(0.5)
+            return self.make(options)
+
+        t0 = time.time()
+        a = self.start("a", [self.hold("a1")])
+        self.begun("a1")
+        pid = self.child_of("a1")
+        self.swap(slow)
+        code, _, said = a()
+        self.assertEqual(code, 0, said)
+
+        def recorded():
+            # None while the next Warden does not answer yet.
+            got = history(self.pipe, "units", start=t0, earlier=True) or {"units": []}
+            ends = [(u["unit"], u.get("end"), u.get("result")) for u in got["units"]]
+            return ("a1", "done", "pass") in ends
+
+        self.wait(recorded, 10.0)
+
     def test_job_numbers_and_the_history_go_on(self):
         self.keeping_history()
         t0 = time.time()

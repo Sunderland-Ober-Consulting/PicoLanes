@@ -37,23 +37,37 @@ def again(u, result, ran, stopping):
 
 def settle(u):
     """The unit has had its last try. Under --repeat its result is its worst try's, with that
-    try's word and output; the why of an end that came before all its tries stays."""
+    try's word and output; one whose last try came before its Nth, by a stop, is cut short."""
     if not u.repeat or u.worst is None:
         return
+    if u.tries < u.repeat:
+        cut_short(u)
+        return
     u.result, u.msg, u.at, u.out = u.worst
-    u.flaky = u.counts["pass"] > 0 and failed(u) > 0
+    u.flaky = _mixed(u)
+
+
+def failed_once(u):
+    """Without --repeat, a try failed and the unit is to run again: what it came to is kept, for
+    a unit that is cut short before its next try has ended (`cut_short`)."""
+    u.worst = (u.result, u.msg, u.at, u.out)
 
 
 def cut_short(u):
-    """Under --repeat, a unit that ends before its tries are done has its worst try's result if
-    one failed, and else none: one pass of N is no pass (the review of 0.29.0, DV-2). Without
-    --repeat, the result of its last try stands."""
-    if not u.repeat:
-        return
+    """A unit that ends before its tries are done has its worst try's result if one failed, with
+    that try's word and output. Else it has none under --repeat: one pass of N is no pass (the
+    review of 0.29.0, DV-2)."""
     if u.worst is not None and u.worst[0] in FAILED:
         u.result, u.msg, u.at, u.out = u.worst
-    else:
+    elif u.repeat:
         u.result = u.msg = u.at = None
+    if u.repeat:
+        u.flaky = _mixed(u)
+
+
+def _mixed(u):
+    """Under --repeat, whether its tries both passed and failed."""
+    return u.counts["pass"] > 0 and failed(u) > 0
 
 
 def failed(u):

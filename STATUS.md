@@ -9,7 +9,7 @@ owner's decisions in `topics/owner-decisions.md`.
 
 - **The spec is at version 0.34; the newest release is `spec-0.34.0`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.34.0..` lists what is committed since:
-  as this was written, documents alone.
+  as this was written, documents, and Drover's results in rare cases ("In hand").
 - **Pushed by the owner,** as read with `git ls-remote` on 2026-12-30 at 15:30: every tag up to `spec-0.34.0`, and `main` at `2db3c0d`.
   `git log origin/main..` lists what is not pushed.
 - **The machine's Warden runs 0.34.0** (process 4452, since 2026-12-30 14:18, by `--replace` at the owner's word, under one job,
@@ -51,10 +51,14 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## In hand
 
+- **Asked for by stride, for the owner to decide** (2026-12-30): that `services/tbbroker/hold.py` leaves the checkout that started
+  it (`os.chdir`), which cannot be deleted while the service runs, for hours where other projects' jobs hold it. It takes
+  a new `version`, so that jobs on the old and the new one wait for each other until every project has moved its pin. Until
+  then stride gives a `cwd` of its own, which `spec/shared-services.md` allows.
 - **To look at after some days of 0.33.1** (the machine's Warden since 2026-12-30 02:24): whether lanes kept for a wide unit stand idle less, now that a one-lane
   unit whose list expects nothing is let through by the history (the owner, 2026-12-30, "Use the history"; `dispatch.Offer.short`).
 - **The review of what changed, after 0.33.0** (2026-12-30, `topics/review-0.33.0.md`): 23 findings, none critical.
-  Mended: LK-1 to LK-3, and WK-1 to WK-3, in release 0.33.1. WK-4 and WK-5 in 0.34.0. Its table has the order the session proposes for the
+  Mended: LK-1 to LK-3, and WK-1 to WK-3, in release 0.33.1. WK-4 and WK-5 in 0.34.0. DV-1, DV-5 and DV-6 after it, in no release yet (Drover's; the owner, 2026-12-30, "Fix those"). Its table has the order the session proposes for the
   rest; the owner has not chosen what is next.
 - **The session's choices of release 0.33.0 are read and settled** (the owner, 2026-12-30; `topics/owner-decisions.md`): two stand, three
   are changed, in release 0.34.0.

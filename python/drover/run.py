@@ -184,7 +184,8 @@ class Unit:
         self.try_cpu = None  # CPU seconds of the try that just ended, if measured
         # Under --repeat N (spec/running.md section 1), for a selected unit: N, its tries by
         # result, the end of its first failing try's output, and the worst try so far as
-        # (result, msg, at, out). 0 and None for a unit that runs once.
+        # (result, msg, at, out). 0 and None for a unit that runs once. Under `retry`, `worst` is
+        # the last failed try after which the unit was to run again.
         self.repeat, self.counts, self.first_out, self.worst = 0, None, "", None
 
     @property
@@ -750,27 +751,36 @@ class Runner(BuildPolicy):
                     )
                 return
             u.flaky = True
+            tries.failed_once(u)
             if self.verbose:
                 self.say("retry %s  (%s: %s)" % (u.key, result, msg or ""))
             return
         tries.settle(u)
-        result, msg, at = u.result, u.msg, u.at
+        if u.result is None and u.why is None:
+            u.why = NOT_STARTED  # under --repeat, a stop came before its Nth try
         u.state = "done"
-        if result in ("fail", "error"):
-            where = "  at %s" % at if at else ""
-            self.say("%-5s %s  (%.1f s)%s" % (result, u.key, u.total_wall, where))
-            for text in str(msg or "").splitlines()[:8]:
-                self.say("      %s" % text)
-            tail = [t for t in u.out.splitlines() if t.strip()][-6:]
-            for text in tail:
-                self.say("      | %s" % text)
-        elif self.verbose and result:
-            self.say("%-5s %s  (%.1f s)" % (result, u.key, u.total_wall))
+        if u.result in tries.FAILED:
+            self._say_failed(u)
+        elif self.verbose and u.result:
+            self.say("%-5s %s  (%.1f s)" % (u.result, u.key, u.total_wall))
+
+    def _say_failed(self, u):
+        """The lines that name a unit that failed and is final."""
+        where = "  at %s" % u.at if u.at else ""
+        self.say("%-5s %s  (%.1f s)%s" % (u.result, u.key, u.total_wall, where))
+        for text in str(u.msg or "").splitlines()[:8]:
+            self.say("      %s" % text)
+        tail = [t for t in u.out.splitlines() if t.strip()][-6:]
+        for text in tail:
+            self.say("      | %s" % text)
 
     def drop(self, u, why):
-        """`u` is final with no try of its own: it is not run, or not run again."""
+        """`u` is final with no try of its own, or none that ended: it is not run, or not run
+        again. A try of it that failed before was said with --verbose alone, and is said now."""
         u.state, u.why = "done", why
         tries.cut_short(u)
+        if u.result in tries.FAILED:
+            self._say_failed(u)
 
     def _over(self, u, how, result=None, copy=None):
         """What a unit held is free: at once, or, where its copy leaves, once that is over."""
@@ -987,6 +997,9 @@ class Runner(BuildPolicy):
             try:
                 kind, copy, raw = self.time.get(self.q, 0.05)
             except queue.Empty:
+                continue
+            if kind in ("warden", "moved"):
+                self.way.late(kind, copy, raw)
                 continue
             if copy not in ends:
                 continue
@@ -2314,9 +2327,7 @@ class Runner(BuildPolicy):
         stopped = stopped or self.cpu.job_ended_over()
         for u in units:
             if u.state != "done":
-                tries.cut_short(u)
-                if u.why is None:
-                    u.why = stopped or "the run ended first"
+                self.drop(u, u.why or stopped or "the run ended first")
         # A selection that fits nothing is a mistake, not a run that passed: a set whose unit
         # was renamed would be green for ever.
         errors, warnings = self._unmatched()
