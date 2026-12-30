@@ -56,8 +56,7 @@ owner's decisions in `topics/owner-decisions.md`.
 - **The review of what changed, after 0.33.0** (2026-12-30, `topics/review-0.33.0.md`): 23 findings, none critical.
   Mended: LK-1 to LK-3, and WK-1 to WK-3, in release 0.33.1. Its table has the order the session proposes for the
   rest; the owner has not chosen what is next.
-- **The session's choices not yet read by the owner,** all of release 0.33.0 (put one at a time since 2026-12-30): that a job keeps the default it was told as it began, through a swap and a
-  reload; that a Warden started with options, a trial's, has none; the words a unit so ended has; and
+- **The session's choices not yet read by the owner,** all of release 0.33.0 (put one at a time since 2026-12-30): that a Warden started with options, a trial's, has none; the words a unit so ended has; and
   the lines of Warden's log as it ends and of the next one's (`python/warden/goodbye.py`).
 - **To look at after the owner's next logoff or shutdown:** `warden.log` is to have `process N ends: Windows logs the user
   off`, or `shuts down or starts again`. It is tested by Windows' message sent to Warden's window, and a real one
