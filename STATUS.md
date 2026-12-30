@@ -139,8 +139,8 @@ owner's decisions in `topics/owner-decisions.md`.
 - **Not tried on real work:** the LLVM cache service at two threads and two lanes (`lease-v6-t2-1` and `-2`, since 0.25.1);
   the install manager's `python` alias kept in a project's real job (since 0.24.4, `topics/llvm-cache.md` section 8h).
 
-- **Asked of the owner, not answered** (2026-12-30): one more project runs jobs under this machine's Warden and no file here names it.
-  May its name be in this public repository? It is told of releases since 2026-12-31. `drover status` shows it when it runs.
+- **One more project runs jobs under this machine's Warden, and stays unnamed here:** it is private (`WIP.md`, "What is never
+  done"). It is told of releases since 2026-12-31. `drover status` shows it when it runs.
 
 ## To look at once they have been used for some days
 

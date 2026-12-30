@@ -68,6 +68,8 @@ instructions bind any work done in it: read them before running anything there.
 - **A bare process started to load the machine:** load is `system-load`, asked for in a job file
   (`spec/job-file.md` section 6d). Drover's processes run below normal priority, so a bare
   load starves every job: a 2 s job took 100 s.
+- **A private project named, or any detail of it given, in this public repository:** neither in a file nor in a
+  commit message, a tag or a release's text. One such runs jobs here; the files say "the project no file here names".
 - **A licence key looked up, printed, logged or stored.** The tool that needs it reads it by itself.
 
 ## How the owner wants this worked
