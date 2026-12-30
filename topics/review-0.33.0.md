@@ -11,6 +11,8 @@ have a WK-1 of their own.
 command. One finding is `major` by the reviewer, WK-1, and it touches a line of the log, not a job. The split of
 `run.py` lost no behaviour that the reviewer found.
 
+**Left:** group 5 (DV-2 to DV-4 and DV-7, the tests' own tools), the rows "later", and what is for the owner to decide, below.
+
 The grouping and the order are the session's proposal. **Mended** (the owner, 2026-12-30: "Fix Lookout first"),
 each with a test that fails on the code before, but LK-3, which is in `window.c` and has none:
 

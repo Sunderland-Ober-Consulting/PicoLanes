@@ -472,6 +472,11 @@ accident, add one line "replaces the choice of DATE to ...".
   part of `test_repeat_runs_an_all_unit_once` that its twin lacks stays** (the same day, "Keep
   it"): a plain process that says `"after": "all"` runs once under `--repeat`, a real-process
   test of its own, `test_repeat_runs_a_plain_all_process_once`. Chosen over dropping it too.
+- **Of the review of 0.33.0, Lookout's findings first, then Warden's log, then WK-4 and WK-5, then DV-1, DV-5 and DV-6**
+  (2026-12-30, "Fix Lookout first", "Fix Warden's log", "Fix those", "Fix those"; `review-0.33.0.md` says what each mend is). **Of the
+  last three, the session's choices are not yet read:** a job that ends in a swap waits 5 s at most for the
+  Warden that takes over; a unit cut short after a failed try is named, with that try's output; and in `spec/running.md`, `why`
+  beside the result of a failed try, and `tries` 0 only for a unit never started.
 
 ## Sharing the lanes
 
@@ -832,7 +837,8 @@ accident, add one line "replaces the choice of DATE to ...".
   leaves the folder, at a new `version`). **Built otherwise, and not yet read by the owner:** the holder's `chdir` was
   tried and the folder was kept, by the Python install manager's launcher, which waits in it. So the declaration that projects copy
   says `"cwd": "/"` and gives the path through `{root}`; `hold.py` and the `version` are as they were, and no project waits
-  for another. `llvm-cache`'s says the same.
+  for another. `llvm-cache`'s says the same, which was not asked for (`shared-services.md` section 3.5). **The projects are
+  told** (the same day, "Tell them"): those whose job files declare a shared service.
 - **Projects take the shared broker declaration, not their own** (2026-12-08): "Let the
   relevant session(s) know to not re-declare their own broker please."
 - **The LLVM cache server's shared definition** (2026-12-09): "It needs to point to the newest

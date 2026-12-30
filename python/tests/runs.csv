@@ -151,3 +151,4 @@ when,platform,commit,dirty,kind,words,tests,ran,passed,failed,skipped,wall,verdi
 2026-12-30 19:35:15,windows,ac031cff6470,yes,part,--only tests/test_style.* --only tests/test_docs.* --only tests/test_release.* --only tests/test_shared_services.*,909,54,54,0,0,58,PASS,,,,,,
 2026-12-30 19:47:58,windows,ac031cff6470,yes,whole,,909,909,874,0,35,751,PASS,,,,,,
 2026-12-30 19:49:31,windows,3bda7f082ed9,yes,part,--only tests/test_style.* --only tests/test_docs.*,909,17,17,0,0,14,PASS,,,,,,
+2026-12-30 19:51:51,windows,0ae78aa8ecf9,yes,part,--only tests/test_style.* --only tests/test_docs.* --only tests/test_release.*,909,35,35,0,0,3,PASS,,,,,,

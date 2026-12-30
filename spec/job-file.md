@@ -464,7 +464,7 @@ and may be shared with other jobs: a cache server, a broker. The header lists th
 | Field | Meaning |
 |---|---|
 | `name` | Names the service. Unique within the job |
-| `run`, `cwd`, `env` | As for a process, on Windows. The header's `env` applies too. The program and the folder are made full paths before the service is asked for, so a service does not depend on who asked first |
+| `run`, `cwd`, `env` | As for a process, on Windows. The header's `env` applies too. The program and the folder are made full paths before the service is asked for, so a service does not depend on who asked first. Windows deletes no folder that a process works in: a service that other jobs may hold on to is best given a `cwd` outside the checkout, such as `/`, the root of the job file's drive, with its paths through `{root}` |
 | `scope` | `job` (the default), `project` or `machine`, as for a resource (section 6): who shares one instance of the service |
 | `version` | What the job file says the service is. Two declarations with the same name, scope and `version` are the same service, wherever their files lie. Where either has no `version`, they are the same only if `run`, `cwd`, `env`, `ready` and `stop` are all the same |
 | `ready` | How to tell that the service is up. One of `{"pipe": NAME}` (a named pipe of that name exists), `{"line": TEXT}` (its output has that text) or `{"seconds": N}`. `within` beside it is the limit in seconds, 30 by default. With no `ready` the service is ready as soon as it is started |

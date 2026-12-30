@@ -66,6 +66,7 @@ Everything a shared service's program needs is in its folder. It reaches into no
 - **Stage 1, built, no code:** the job file copies the declaration from
   `spec/shared-services.md`, with `run` pointing into its own `modules/PicoLanes/services/...`.
   The `version` is what makes two projects' copies one service, so the paths may differ.
+  **The `cwd` is `/`, outside every checkout** (2026-12-30; section 3.5).
 - **Stage 2, not built, a new version of the text:** the job file names it,
 
   ```json
@@ -75,7 +76,9 @@ Everything a shared service's program needs is in its folder. It reaches into no
 
   and Drover reads `services/<name>/service.json` from its own checkout, fills `{here}`
   and sends Warden the whole declaration. **Warden does not change.** A whole declaration
-  of the job file's own stays what it is, beside the shared ones.
+  of the job file's own stays what it is, beside the shared ones. `service.json` says `"cwd":
+  "{here}"`, a folder of the checkout: before stage 2 is built that has to become one outside it
+  (section 3.5), which changes the `version`.
 
 ### 3.3 What keeps the definitions one
 
@@ -100,6 +103,24 @@ start` if none answers, prints its line, and leaves when its standard input ends
 broker goes away. No lanes. Warden runs outside the Claude app, so a broker it starts sees
 the real `%LOCALAPPDATA%`, not the app's copy. Section 6.
 
+### 3.5 The folder a service works in
+
+Windows deletes no folder that is a process's working directory, and a service outlives the job
+that started it for as long as any project's job holds it. With `"cwd": ".."` the checkout whose job
+started the service could not be deleted meanwhile, which stride met with a temporary worktree
+(2026-12-30). Tried the same day with real processes, the holder started with the fields
+Drover's check gives, on a pipe of the trial's own:
+
+| | The checkout, while the service runs |
+|---|---|
+| `"cwd": ".."` | cannot be deleted |
+| `"cwd": ".."`, and `hold.py` leaves it by `os.chdir` | cannot be deleted: `python` is the install manager's launcher, which waits as a process of its own in the folder it was started in |
+| `"cwd": "/"`, the path through `{root}` | is deleted whole, and the service runs on |
+
+The broker that the holder starts keeps no folder. Not tried: the same under a Warden, and
+`llvm-cache` with real processes. A declaration in the old form is the same service, by its `version`, and goes on
+working.
+
 ## 4. The rules
 
 The owner's word on the draft: "Everything stands" (`owner-decisions.md`).
@@ -116,7 +137,7 @@ The owner's word on the draft: "Everything stands" (`owner-decisions.md`).
 5. **The cache server's install is found, not named:** `TB_IDE`, else the newest on the
    Desktop. Every install since 1005 shares the server's pipe, so the install decides only
    which program is started when none is there.
-6. **Threads and lanes are fixed in the definition** at four. Another count is another
+6. **Threads and lanes are fixed in the definition,** at two since release 0.25.1. Another count is another
    `version`, by a release here, not by a job file.
 7. **Stage 2's word is `"shared"`,** an entry of the `services` list with that one member.
 8. **Stage 2's checker refuses** a whole declaration under a shared service's name, and

@@ -10,7 +10,7 @@ owner's decisions in `topics/owner-decisions.md`.
 - **The spec is at version 0.34; the newest release is `spec-0.34.0`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.34.0..` lists what is committed since:
   as this was written, documents, and Drover's results in rare cases ("In hand").
-- **Pushed by the owner,** as read with `git ls-remote` on 2026-12-30 at 15:30: every tag up to `spec-0.34.0`, and `main` at `2db3c0d`.
+- **Pushed by the owner,** as read with `git ls-remote` on 2026-12-30 in the evening: every tag up to `spec-0.34.0`, and `main` at `0ae78aa`.
   `git log origin/main..` lists what is not pushed.
 - **The machine's Warden runs 0.34.0** (process 4452, since 2026-12-30 14:18, by `--replace` at the owner's word, under one job,
   in 2.2 s). Installed beside it are 0.33.0 and 0.33.1, the last three kept (`bin\warden.cmd
@@ -33,7 +33,7 @@ owner's decisions in `topics/owner-decisions.md`.
   `topics/review-0.21.2.md`, `topics/review-0.29.0.md`): each one's head says what is mended, in which release. What is left of
   the last is under "In hand".
 - **The session's choices up to 0.33.0's build stand** (the owner, 2026-12-29, "They all stand"). Those made in
-  building what was decided after that are under "In hand", not yet read.
+  building what was decided after that are under "In hand".
 
 ## What to do first
 
@@ -59,8 +59,11 @@ owner's decisions in `topics/owner-decisions.md`.
 - **To look at after some days of 0.33.1** (the machine's Warden since 2026-12-30 02:24): whether lanes kept for a wide unit stand idle less, now that a one-lane
   unit whose list expects nothing is let through by the history (the owner, 2026-12-30, "Use the history"; `dispatch.Offer.short`).
 - **The review of what changed, after 0.33.0** (2026-12-30, `topics/review-0.33.0.md`): 23 findings, none critical.
-  Mended: LK-1 to LK-3, and WK-1 to WK-3, in release 0.33.1. WK-4 and WK-5 in 0.34.0. DV-1, DV-5 and DV-6 after it, in no release yet (Drover's; the owner, 2026-12-30, "Fix those"). Its table has the order the session proposes for the
-  rest; the owner has not chosen what is next.
+  Mended: LK-1 to LK-3, and WK-1 to WK-3, in release 0.33.1. WK-4 and WK-5 in 0.34.0. DV-1, DV-5 and DV-6 after it, in no
+  release yet (Drover's; the owner, 2026-12-30, "Fix those"): the next one's row in `spec/CHANGES.md` is to name them. Its
+  table has the order the session proposes for the rest; the owner has not chosen what is next.
+- **The session's choices not yet read by the owner:** those of these last three mends (`topics/owner-decisions.md`, "Of the review
+  of 0.33.0"), and that `llvm-cache`'s declaration was changed as tbbroker's was.
 - **The session's choices of release 0.33.0 are read and settled** (the owner, 2026-12-30; `topics/owner-decisions.md`): two stand, three
   are changed, in release 0.34.0.
 - **To look at after the owner's next logoff or shutdown:** `warden.log` is to have `process N ends: Windows logs the user
