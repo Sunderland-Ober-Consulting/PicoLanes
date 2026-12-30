@@ -624,6 +624,8 @@ accident, add one line "replaces the choice of DATE to ...".
   number as well as `null`. Against the recommendation that only `null` does so.
 - **A job keeps the default limit it was told as it began** (2026-12-30, "It stands"), through a swap of Warden and a
   reload with another. Chosen over following the setting, which would need a message more.
+- **A Warden started with options, a trial's or a test's, has the 2 hours too** (2026-12-30, "Give trials it too"). Replaces
+  the session's choice that it has none, as it has no brake, and is against its recommendation.
 - **The default wait limit leaves out a wait for lanes alone** (2026-12-04): "Let's go for
   option 1." A `limits.wait` the job file names still covers every wait.
 - **A silent Warden is waited out** (2026-11-29): "Yes, wait it out". Drover pings every 5 s,

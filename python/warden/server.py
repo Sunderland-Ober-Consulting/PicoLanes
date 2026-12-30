@@ -2800,7 +2800,9 @@ def main(argv=None):
         # A Warden started with options, a test's or a trial's, has no brake: only the
         # settings file gives one.
         "brake": None,
-        "wall": None,  # nor a limit for the units that name none
+        # The limit of units that name none it has as any other does (the owner, 2026-12-30,
+        # "Give trials it too"); another, or none, needs a settings file.
+        "wall": DEFAULTS["wall"],
     }
     if filed:
         path = os.path.abspath(a.settings or os.path.join(lanes_dir(), "warden.json"))

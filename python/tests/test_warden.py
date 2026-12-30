@@ -8315,6 +8315,9 @@ class SwapCommand(unittest.TestCase):
         code, text = self.warden("--background", "--budget", "3", "--temp", root)
         self.assertEqual(code, 0, text)
         try:
+            with open(root + ".log", encoding="utf-8") as f:
+                # A trial's too (the owner, 2026-12-30, "Give trials it too").
+                self.assertIn("a unit with no wall limit after 7200 s", f.read())
             job = subprocess.Popen(
                 [sys.executable, "-m", "drover", "run", path],
                 env=self.env,
