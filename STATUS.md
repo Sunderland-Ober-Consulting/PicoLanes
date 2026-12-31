@@ -25,9 +25,9 @@ owner's decisions in `topics/owner-decisions.md`.
   tbSkiaSVGInterop. On 2026-12-31, after 0.35.0 was made, the submodules in the checkouts of stride, PELoader, tbLauncher, z80js
   and tbIDEAutomation (`ext/PicoLanes`) were at `spec-0.34.3`. Each has GitHub's URL for its submodule, so it gets a tag only once the owner has
   pushed it. Moving a pin is each project's, at the owner's word there.
-- **What the projects were told:** of 0.35.0, on 2026-12-31, and that its tag was not on GitHub yet, which it is since: stride-10, PELoader-10, tbLauncher-10,
+- **What the projects were told:** of 0.35.0, and then that its tag is on GitHub, on 2026-12-31: stride-10, PELoader-10, tbLauncher-10,
   tbIDEAutomation-10, z80js-11, z80js-10 and the project no file here names. These seven are told of each release that is not Warden's
-  alone. Whether their being told of a push too is wanted each time is asked: the owner said yes for 0.34.2 and 0.34.3, no for 0.34.1, and is asked for 0.35.0.
+  alone. Whether their being told of a push too is wanted each time is asked: the owner said yes for 0.34.2, 0.34.3 and 0.35.0, no for 0.34.1.
   tbdocs had no session open since 0.33.1, and knows of no later release; tbSkiaSVGInterop and VideoCreator none since 0.29.5.
   Whether a notice was read is not known, and a session's name passes to a new one as it is cleared, so a notice is written
   to stand on its own.
@@ -42,8 +42,7 @@ owner's decisions in `topics/owner-decisions.md`.
    whether Warden is up, which release it is, with what budget and which jobs. A
    `python/tests/runs.csv` changed and not committed holds the lines of runs since the last
    commit: commit it (below, "In hand").
-2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. Asked on 2026-12-31 and not answered: whether the seven
-   sessions are to be told that the tag of 0.35.0 is on GitHub (their notice said that it was not yet). Of what is due: the session's choices
+2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. Of what is due: the session's choices
    that the owner has not read ("In hand"), one at a time; and step 5 of `topics/alone-dispatch.md`, in the release after 0.35.0. What else could come is
    under "In hand" and "Open"; none is chosen. The rate of short units is not minded at the moment (the owner,
    2026-12-31; "later we may tackle it"). The session's own suggestion, put on 2026-12-31 and not taken up: find out whose the
