@@ -1,7 +1,8 @@
 # The processes too short to be seen
 
 A note, asked for by the owner (2026-12-31, "Write the note"): whose the processes are that begin and end between two of
-Warden's readings, the ways to catch them, what each costs, and whether it needs an administrator. **Nothing of it is built.** What the
+Warden's readings, the ways to catch them, what each costs, and whether it needs an administrator. **Ways A and B are built** (the owner, 2026-12-31, "Build the two cheap
+improvements"; `causes.compare`, `win.interrupt_time`), and in no release yet; the rest is not. What the
 readings are is in [brake.md](brake.md) sections 9 to 11, where these processes are the `unseen` of a snapshot: 2.2 processors on the
 average of 28 hours while the brake was on.
 
@@ -36,7 +37,7 @@ mean anything.
 | Way | What it gives | Cost | Administrator |
 |---|---|---|---|
 | **A. Add up the readings between.** Warden reads the table each second and compares the ends of 2 s; what a process used that was in the middle reading alone is dropped | 0.1 to 0.5 processors more are seen, with their owner | None: the readings are there | No |
-| **B. Say interrupts by themselves** | 0.3 to 0.5 processors get a name | One more call a reading, not measured by itself | No |
+| **B. Say interrupts by themselves** | 0.3 to 0.5 processors get a name | One more call a reading, 0.05 ms | No |
 | **C. Read each 250 ms** while the load is near the brake's mark | With A, 0.1 to 0.2 more than each second | 14 to 16 ms a reading at some 600 processes: 6% of a processor, for 1.5% now | No |
 | **D. The kernel's own events** (Event Tracing, `Microsoft-Windows-Kernel-Process`) | Every process, however short: its parent at the start, and at the end the processor cycles it used | Not measured | **Yes.** Tried: this account is of the group Performance Log Users and may open a session, but to have these events in it was refused |
 | **E. The audit of process creation** (events 4688 and 4689) | Every process and its parent, no CPU time | Two entries in the Security log for each process | **Yes,** and it is a setting of the whole machine |
@@ -49,8 +50,9 @@ mean anything.
 
 ## 3. What the session recommends
 
-1. **A and B, in Warden:** small, no cost that matters, and the snapshot then says most of what it now calls unseen. They change what `unseen`
-   means in `spec/monitor.md` section 8e, and B adds a member.
+1. **A and B, in Warden: built.** They changed what `unseen` means in `spec/monitor.md` section 8e, and B added the member `interrupts`, which Lookout
+   shows in a line of its own. The call for B takes 0.05 ms. Tried on this machine for 15 s with 7.3 processors busy: 1.25 unseen by the ends alone,
+   0.94 with the reading between, and interrupts 0.09.
 2. **C only if** the snapshots with A and B still have much unseen.
 3. **Not D to G.** They are for finding strangers, and in the two samples that have owners there were few.
 
@@ -59,7 +61,18 @@ mean anything.
 ## 4. Seen on the way: the antivirus
 
 `MsMpEng.exe` was in every one of Warden's 104 snapshots of 2026-12-31 from 10:00 to 13:28, with 3.3 processors on the average of those from 10:00 and 1.4 of those from
-13:00, and in none of the 96 from 03:45 to 04:59. `brake.md` section 10 found it in none either. So it comes and goes, and while it works it is more
-than all the short processes. Why it works then is not known: a scan of its own, or files the jobs write and programs they build. **How to tell:**
-Windows' own recorder for it, `New-MpPerformanceRecording`, says which files and processes cost it time; it needs an administrator, so it is the
-owner's to run. What it is to leave alone is a matter of security and the owner's too.
+13:00, and in none of the 96 from 03:45 to 04:59. `brake.md` section 10 found it in none either. **The owner turns its real-time protection off in Windows' settings, and Windows turns it on again after some hours** (the owner, the same
+day), which fits. So it is most likely the files the jobs write and the programs they build, looked at as they are made; which, is not known. While it works it
+is more than all the short processes. 
+
+**How to tell,** by Windows' own recorder, which this machine has. With the protection on and jobs running, in a PowerShell started as administrator (the
+owner's to run):
+
+```
+New-MpPerformanceRecording -RecordTo "$env:TEMP\defender.etl" -Seconds 120
+Get-MpPerformanceReport -Path "$env:TEMP\defender.etl" -Overview -TopProcesses 25 -TopPaths 25 -TopPathsDepth 4 -TopExtensions 25 -TopFiles 25 | Out-File "$env:TEMP\defender.txt" -Width 400
+Remove-Item "$env:TEMP\defender.etl"
+```
+
+The report names folders and files of every project, so it stays out of this repository. What the antivirus is then to leave alone is a matter of security, and
+the owner's to decide and to set.

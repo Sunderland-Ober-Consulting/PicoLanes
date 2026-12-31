@@ -42,11 +42,11 @@ owner's decisions in `topics/owner-decisions.md`.
    whether Warden is up, which release it is, with what budget and which jobs. A
    `python/tests/runs.csv` changed and not committed holds the lines of runs since the last
    commit: commit it (below, "In hand").
-2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. Four small changes are built and in
+2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. Some small changes are built and in
    no release ("In hand"). What else could come is
    under "In hand" and "Open"; none is chosen. The rate of short units is not minded at the moment (the owner,
-   2026-12-31; "later we may tackle it"). The note on the short processes is written ("The load that is not
-   the units'", below), and what to build of it is the owner's to say. Held by the owner: a Linux Drover inside
+   2026-12-31; "later we may tackle it"). What the antivirus works on waits for the owner's recording ("The load that is not
+   the units'", below). Held by the owner: a Linux Drover inside
    WSL as a client of the Windows Warden ("Not now", 2026-12-29). Each mend has a test that fails on
    the code before, run on a copy (`topics/testing.md`). Work is started only at the owner's word.
 3. For work on Lookout, Warden's messages or the history, read `topics/lookout.md` (sections 3, 9
@@ -68,7 +68,9 @@ owner's decisions in `topics/owner-decisions.md`.
   - on Linux a second Ctrl+C during the ending cuts it short, what the run started killed first (Drover; `topics/linux.md`);
   - in a run alone, a warning says that a unit is wider than the width and runs by itself, and of one above the limit of `timing` (Drover).
   Each has a test that fails on the code before. Parts of the tests were run, on Windows and in the WSL clone, and no whole run.
-  Put to the owner before they were built, and not objected to: SIGTERM and SIGHUP are still passed over during the ending; a second Ctrl+C within half a
+  And after them, in Warden and Lookout (the owner, 2026-12-31, "Build the two cheap improvements"; `topics/short-processes.md`): a snapshot of what kept the
+  machine busy has the processes that ended between its two ends, where a reading had them, and `interrupts` as a member of its own, so that `unseen` is less.
+  Of the four: put to the owner before they were built, and not objected to: SIGTERM and SIGHUP are still passed over during the ending; a second Ctrl+C within half a
   second of the first does not count; the older way alone gives no warning. **The session's choice, not answered:** the warning is given for the
   first such unit of each process, not for every one.
 - **In release 0.34.3:** a ninja build on Linux (`topics/linux.md` section 5),
@@ -114,8 +116,9 @@ owner's decisions in `topics/owner-decisions.md`.
 - **The load that is not the units'** was over half of the machine's in the week to 2026-12-29 (`topics/brake.md` section 8), and 42% in
   the 28 hours after (section 11, the snapshots added up on 2026-12-31). No one program stands out. The largest part with no name is processes
   too short to be seen, some 2 processors while the brake is on. By short samples of 2026-12-31 they are mostly the jobs' own, and a part is interrupts
-  (`topics/short-processes.md`, a note, with the ways to catch them and a recommendation that waits for the owner). The antivirus used 1.4 to 3.3
-  processors in the snapshots of that day from 10:00. Warden's snapshots tell since release 0.32.0, by a right click on a braked lane in Lookout, or
+  (`topics/short-processes.md`). The antivirus used 1.4 to 3.3
+  processors in the snapshots of that day from 10:00; the owner turns it off every few hours and it comes back. A recipe to record what it works on
+  is in that file, section 4, given to the owner on 2026-12-31: its report is waited for. Warden's snapshots tell since release 0.32.0, by a right click on a braked lane in Lookout, or
   `drover.monitor.history(None, "causes", start=..., earlier=True)`.
 - **Gathering experience of `--changed`, about a month from 2026-12-27** (the owner: "Let's
   turn it off for daily use. ~50% savings are good, but not good enough to warrant trusting it

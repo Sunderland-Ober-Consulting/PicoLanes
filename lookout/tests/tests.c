@@ -966,12 +966,19 @@ static void test_what_kept_the_machine_busy(void)
     CHECK(strcmp(line[5].what, "bash.exe  Claude session stride-10") == 0 && strcmp(line[5].much, "0.1") == 0);
     CHECK(strcmp(line[6].what, "other processes") == 0 && strcmp(line[6].much, "0.8") == 0);
     CHECK(strcmp(line[7].what, "processes that had ended, and interrupts") == 0);
+    /* A Warden after 0.35.0 says the interrupts by themselves. */
+    CHECK(session_ask_causes(&s, 4990, 0, 5000));
+    CHECK(!hear(&s, "{\"t\": \"history\", \"key\": \"why4\", \"what\": \"causes\", \"causes\": ["
+                    "{\"at\": 4991, \"processors\": 16, \"busy\": 14.9, \"interrupts\": 0.4, \"unseen\": 0.3, \"processes\": []}]}", 5000));
+    CHECK(causes_say(&s.causes, 5000, line) == 3);
+    CHECK(strcmp(line[1].what, "interrupts") == 0 && strcmp(line[1].much, "0.4") == 0);
+    CHECK(strcmp(line[2].what, "processes too short to be seen") == 0 && strcmp(line[2].much, "0.3") == 0);
     /* None near enough; a Warden from before it; and a connection that went. */
     CHECK(session_ask_causes(&s, 4900, 0, 5000));
-    CHECK(!hear(&s, "{\"t\": \"history\", \"key\": \"why4\", \"what\": \"causes\", \"causes\": [{\"at\": 4920}]}", 5000));
+    CHECK(!hear(&s, "{\"t\": \"history\", \"key\": \"why5\", \"what\": \"causes\", \"causes\": [{\"at\": 4920}]}", 5000));
     CHECK(causes_say(&s.causes, 5000, line) == 1 && strstr(line[0].what, "has no snapshot"));
     CHECK(session_ask_causes(&s, 4990, 0, 5000));
-    hear(&s, "{\"t\": \"no\", \"key\": \"why5\", \"why\": \"`what` is `units` or `lanes`\"}", 5000);
+    hear(&s, "{\"t\": \"no\", \"key\": \"why6\", \"why\": \"`what` is `units` or `lanes`\"}", 5000);
     CHECK(!s.causes.waiting && causes_say(&s.causes, 5000, line) == 1 && strstr(line[0].what, "did not say"));
     CHECK(session_ask_causes(&s, 4990, 0, 5000));
     session_lost(&s);

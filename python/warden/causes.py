@@ -96,21 +96,33 @@ def owner(pid, kin, jobs, services, claude):
     return out
 
 
-def compare(old, new, secs, processors, kin, owners):
-    """What the processes of `new` used in the `secs` since `old`, tables as
-    `win.process_table` gives them. One entry for the processes of one name and one owner."""
-    spent = {}
-    for pid, (made, cpu, _parent, _name) in new.items():
-        was = old.get(pid)
-        spent[pid] = max(0.0, cpu - (was[1] if was and was[0] == made else 0.0)) / secs
-    busy = max(0.0, processors - spent.pop(0, 0.0))  # process 0 is the idle time
+def compare(readings, processors, kin, owners):
+    """What the processes used over `readings`, [(when, the table as `win.process_table` gives it,
+    the seconds of interrupts so far or None)], the oldest first. One entry for the processes of
+    one name and one owner. Each reading is compared with the one before, so that a process which
+    only one in the middle has is counted too, as far as it had come (the owner, 2026-12-31;
+    topics/short-processes.md)."""
+    secs = readings[-1][0] - readings[0][0]
+    spent, seen_as, idle = {}, {}, 0.0
+    for (_, old, _), (_, new, _) in zip(readings, readings[1:], strict=False):
+        for pid, (made, cpu, parent, name) in new.items():
+            was = old.get(pid)
+            x = max(0.0, cpu - (was[1] if was and was[0] == made else 0.0)) / secs
+            if pid == 0:  # the idle time
+                idle += x
+                continue
+            one = (pid, made)  # a number may be given out again
+            spent[one] = spent.get(one, 0.0) + x
+            seen_as[one] = (parent, name)
+    busy = max(0.0, processors - idle)
     groups = {}
-    for pid, x in spent.items():
+    for (pid, made), x in spent.items():
         if x <= 0:
             continue
-        whose = owner(pid, kin, *owners)
-        key = (new[pid][3],) + tuple(sorted(whose.items()))
-        g = groups.setdefault(key, dict(whose, name=new[pid][3], n=0, busy=0.0, pid=pid, top=0.0))
+        parent, name = seen_as[pid, made]
+        whose = owner(pid, collections.ChainMap({pid: (made, parent)}, kin), *owners)
+        key = (name,) + tuple(sorted(whose.items()))
+        g = groups.setdefault(key, dict(whose, name=name, n=0, busy=0.0, pid=pid, top=0.0))
         g["n"] += 1
         g["busy"] += x
         if x > g["top"]:
@@ -122,32 +134,39 @@ def compare(old, new, secs, processors, kin, owners):
     for g in shown:
         del g["top"]
         g["busy"] = round(g["busy"], 2)
-    return {
-        "secs": round(secs, 2),
-        "processors": processors,
-        "busy": round(busy, 2),
-        "processes": shown,
-        "others": round(others, 2),
-        # Processes that ended between the two readings, and the system's own interrupts.
-        "unseen": round(max(0.0, busy - seen), 2),
-    }
+    unseen, out = max(0.0, busy - seen), {}
+    if readings[0][2] is not None and readings[-1][2] is not None:
+        # No process's; no more than is left, so that the figures add up to `busy`.
+        took = min(unseen, max(0.0, readings[-1][2] - readings[0][2]) / secs)
+        unseen -= took
+        out["interrupts"] = round(took, 2)
+    return dict(
+        out,
+        secs=round(secs, 2),
+        processors=processors,
+        busy=round(busy, 2),
+        processes=shown,
+        others=round(others, 2),
+        unseen=round(unseen, 2),  # processes that no reading has, or that ended after one
+    )
 
 
 class Causes:
     """`clock` is Warden's; `post(Snapshot)` hands the loop a snapshot; `owners()` gives, on the
     loop's thread, {pid: (job, its name, its session's id or None)} of the Drovers and {pid: name}
     of the services. A test
-    gives `table` and `claude`, and has it all done on its own thread (`threaded`)."""
+    gives `table`, `claude` and `interrupts`, and has it all done on its own thread (`threaded`)."""
 
     def __init__(self, clock, post, owners, say=print, table=None, claude=None, threaded=True):
         self.clock, self.post, self.owners, self.say = clock, post, owners, say
         self.table, self.claude = table or win.process_table, claude or sessions
+        self.interrupts = win.interrupt_time
         self.threaded = threaded
         self.looked = self.shot = None  # when the table was last asked for, and a snapshot
         self.on = False
         self._q = queue.Queue()
         self._thread = None
-        self._tables = collections.deque()  # (when, table), of the last seconds
+        self._tables = collections.deque()  # (when, table, interrupts), of the last seconds
         self._kin = {}
         self._names = {}  # the id of a session some job said -> its name, also once it has gone
         self._failed = False
@@ -228,15 +247,16 @@ class Causes:
         self._kin.update({pid: (p[0], p[2]) for pid, p in table.items()})
         while self._tables and now - self._tables[0][0] > OVER + LOOK:
             self._tables.popleft()
-        self._tables.append((now, table))
+        self._tables.append((now, table, self.interrupts()))
         if owners is None:
             return
         # The latest reading that is far enough back, or else the oldest.
-        base = self._tables[0]
-        for one in self._tables:
+        base = 0
+        for i, one in enumerate(self._tables):
             if now - one[0] >= OVER - 0.3:
-                base = one
-        if now - base[0] < 0.2:
+                base = i
+        readings = list(self._tables)[base:]
+        if now - readings[0][0] < 0.2:
             return
         claude, (jobs, services) = self.claude(table), owners
         self._named({session for _, _, session in jobs.values() if session}, claude)
@@ -245,7 +265,7 @@ class Causes:
             services,
             {pid: name for pid, (_, name) in claude.items()},
         )
-        got = compare(base[1], table, now - base[0], processors, self._kin, whose)
+        got = compare(readings, processors, self._kin, whose)
         self.post(Snapshot(dict(at=at, **got)))
 
     def _named(self, idents, claude):

@@ -494,7 +494,7 @@ each 10 s while it stays on.
 ```json
 {"t": "history", "key": "h4", "what": "causes", "from": 1765302600, "to": 1765302630, "earlier": true}
 {"t": "history", "key": "h4", "what": "causes", "from": 1765302600, "to": 1765302630, "since": 1765296000.25,
- "causes": [{"at": 1765302611.4, "secs": 2.0, "processors": 16, "busy": 14.9, "others": 0.4, "unseen": 2.1,
+ "causes": [{"at": 1765302611.4, "secs": 2.0, "processors": 16, "busy": 14.9, "others": 0.4, "interrupts": 0.4, "unseen": 1.7,
   "processes": [
    {"name": "python.exe", "n": 2, "pid": 71292, "busy": 7.6, "session": "web-3"},
    {"name": "node.exe", "n": 5, "pid": 4852, "busy": 4.8, "job": "J-11", "job_name": "demo:all", "session": "demo-1"}]}]}
@@ -506,12 +506,13 @@ each 10 s while it stays on.
 | `processors`, `busy` | The logical processors, and how many of them were busy on the average |
 | `processes` | The processes that used most, the most first: one entry for those of one name and one owner, 24 at most |
 | `others` | The processors used by processes that are not in `processes` |
-| `unseen` | The processors in use that no process there accounts for: those of processes that had ended, and the system's interrupts |
+| `interrupts` | The processors used by the system's interrupts, which belong to no process. Not there where Windows does not say, and from a Warden of release 0.35.0 or before, whose `unseen` has them |
+| `unseen` | The processors in use that nothing there accounts for: those of processes that began and ended between two of Warden's readings, a second apart, or the last of one that ended. Up to release 0.35.0 also those of every process that had ended by `at` |
 | `warden` | An earlier Warden's number, as in a record (section 8d) |
 
 | Member of an entry | What it is |
 |---|---|
-| `name`, `n` | The program's name, and how many processes the entry is |
+| `name`, `n` | The program's name, and how many processes the entry is, those that ended within the `secs` among them |
 | `pid` | The one of them that used most |
 | `busy` | The processors they used, on the average |
 | `job`, `job_name` | The job whose Drover started them, or an ancestor of theirs; not there for none |

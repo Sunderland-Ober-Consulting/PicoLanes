@@ -185,6 +185,7 @@ class Virtual(serving.Server):
         self.monitors.conns = self.answers.conns = self.conns
         if self.causes is not None:  # no real process is looked at, unless a test says so
             self.causes.table, self.causes.claude = dict, lambda table: {}
+            self.causes.interrupts = lambda: None
             self.causes.threaded = False
         os.makedirs(self.root, exist_ok=True)
 

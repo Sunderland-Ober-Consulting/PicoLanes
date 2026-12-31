@@ -1974,6 +1974,8 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   "They stand"); chosen over removing those over a day old whose process is gone. **A reading of `/proc` fails** only where it cannot be listed, or for lack of
   descriptors or memory (WK-7), against the reviewer's advice: this stands (the same day, "It stands"); chosen over failing it for any error but
   "no such process" and "not permitted".
+- **Snapshots say more of what was unseen** (2026-12-31, "Build the two cheap improvements"): the readings between the ends of the 2 s are added up, and
+  interrupts are a figure of their own. Chosen after the note on the short processes (`topics/short-processes.md`), whose dearer ways were not taken up.
 
 ## Not answered or held
 

@@ -49,6 +49,7 @@ int causes_say(const causes *c, double now, causes_line line[CAUSES_LINES])
         return n;
     }
     double others = json_get_number(one, "others", 0), unseen = json_get_number(one, "unseen", 0);
+    double interrupts = json_get_number(one, "interrupts", -1); /* -1 from an older Warden, whose `unseen` has them */
     when_text(when, sizeof when, json_get_number(one, "at", 0), now, true);
     snprintf(line[n++].what, sizeof line->what, "%.1f of %.0f processors busy at %s", json_get_number(one, "busy", 0),
              json_get_number(one, "processors", 0), when);
@@ -58,7 +59,7 @@ int causes_say(const causes *c, double now, causes_line line[CAUSES_LINES])
         const char *service = json_get_string(p, "service"), *session = json_get_string(p, "session");
         double count = json_get_number(p, "n", 1), busy = json_get_number(p, "busy", 0);
         char times[24] = "";
-        if ((busy < CAUSES_LEAST && !session) || n >= CAUSES_LINES - 2) {
+        if ((busy < CAUSES_LEAST && !session) || n >= CAUSES_LINES - 3) {
             others += busy;
             continue;
         }
@@ -73,8 +74,12 @@ int causes_say(const causes *c, double now, causes_line line[CAUSES_LINES])
         snprintf(line[n].what, sizeof line->what, "other processes");
         much(&line[n++], others);
     }
+    if (interrupts >= 0.05) {
+        snprintf(line[n].what, sizeof line->what, "interrupts");
+        much(&line[n++], interrupts);
+    }
     if (unseen >= 0.05) {
-        snprintf(line[n].what, sizeof line->what, "processes that had ended, and interrupts");
+        snprintf(line[n].what, sizeof line->what, interrupts < 0 ? "processes that had ended, and interrupts" : "processes too short to be seen");
         much(&line[n++], unseen);
     }
     return n;

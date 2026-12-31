@@ -5899,6 +5899,16 @@ class Causes(unittest.TestCase):
         self.assertEqual(name.lower(), os.path.basename(win.image(os.getpid())).lower())
         self.assertEqual(table[0][3], "Idle")
 
+    def test_the_time_of_interrupts_grows_and_is_less_than_the_machine_s(self):
+        from lanebase import win
+
+        began, first = time.monotonic(), win.interrupt_time()
+        time.sleep(0.5)
+        more, secs = win.interrupt_time() - first, time.monotonic() - began
+        self.assertGreater(first, 0)
+        self.assertGreaterEqual(more, 0)
+        self.assertLess(more, secs * os.cpu_count())
+
     def test_a_session_is_known_by_its_register_and_its_start(self):
         from warden.causes import sessions
 

@@ -1429,6 +1429,61 @@ class Brake(Case):
         at = got[1]["at"]
         self.assertEqual(self.w.history(c, "causes", start=at, end=at)["causes"], got[1:2])
 
+    def test_a_process_that_one_reading_alone_has_is_in_the_snapshot(self):
+        # The owner, 2026-12-31: the ends of the 2 s were compared, and what the reading between
+        # had was dropped. Its number was given out again since, to another's process.
+        c, _ = self.w.job("a")
+        drover = self.w.jobs["J-1"].pid
+        self.busy_by = {drover: (0.0, 1, "python.exe"), 9000: (0.0, 1, "other.exe")}
+        reads = []
+
+        def table():
+            reads.append(self.w.clock.now())
+            out = self.processes()
+            if len(reads) % 2 == 0:  # each second reading has one that is gone by the next
+                out[9000] = (10**6, 1.0, drover, "cl.exe")
+            else:
+                out[9000] = (10**7, 0.0, 1, "other.exe")
+            return out
+
+        self.w.causes.table = table
+        self.meter.busy = 15.0
+        self.w.run(20)
+        got = self.w.history(c, "causes")["causes"]
+        self.assertTrue(got)
+        named = [p for one in got for p in one["processes"] if p["name"] == "cl.exe"]
+        self.assertTrue(named, got)
+        for p in named:
+            self.assertEqual((p["n"], p.get("job")), (1, "J-1"))
+            self.assertAlmostEqual(p["busy"], 0.5, delta=0.1)  # a second of CPU time in 2 s
+
+    def test_interrupts_are_a_figure_of_their_own(self):
+        # The owner, 2026-12-31. They were among what the ended processes had used.
+        c, _ = self.w.job("a")
+        self.busy_by = {5: (10.0, 1, "a.exe")}
+
+        def table():  # 4 processors more are busy than its processes say
+            out, t = self.processes(), self.w.clock.now()
+            out[0] = (0, t * 2.0, 0, "Idle")
+            return out
+
+        self.w.causes.table = table
+        self.w.causes.interrupts = lambda: 100 + 1.5 * self.w.clock.now()
+        self.meter.busy = 15.0
+        self.w.run(2.5)
+        (one,) = self.w.history(c, "causes")["causes"]
+        self.assertEqual((one["busy"], one.get("interrupts"), one["unseen"]), (14.0, 1.5, 2.5))
+        # Never more than is left, and not there where Windows does not say.
+        self.w.causes.interrupts = lambda: 100 * self.w.clock.now()
+        self.w.run(12)
+        two = self.w.history(c, "causes")["causes"][-1]
+        self.assertEqual((two["interrupts"], two["unseen"]), (4.0, 0.0))
+        self.w.causes.interrupts = lambda: None
+        self.w.run(12)
+        last = self.w.history(c, "causes")["causes"][-1]
+        self.assertNotIn("interrupts", last)
+        self.assertEqual(last["unseen"], 4.0)
+
     def test_a_job_s_own_word_names_its_session_where_the_shell_between_has_gone(self):
         # The owner, 2026-12-29 ("Look into it", "Build it"): three of four jobs named none.
         there = {9: ("id-9", "z80js-11")}

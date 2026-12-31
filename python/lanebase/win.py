@@ -349,6 +349,24 @@ def process_table():
         at += after
 
 
+def interrupt_time():
+    """The seconds that every processor together has spent on interrupts and the kernel's deferred
+    calls since the start of the machine, which no process is charged with; None if it cannot be
+    had."""
+    import ctypes
+    import struct
+
+    if os.name != "nt":
+        return None
+    # SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION, 48 bytes for each processor: the idle, kernel, user,
+    # deferred calls' and interrupts' time, and a count.
+    buf, got = ctypes.create_string_buffer(48 * 1024), ctypes.c_ulong()
+    ask = ctypes.WinDLL("ntdll").NtQuerySystemInformation
+    if ask(8, buf, len(buf), ctypes.byref(got)) or not got.value:
+        return None
+    return sum(sum(x[3:5]) for x in struct.iter_unpack("<5q8x", buf.raw[: got.value])) / 1e7
+
+
 def open_process(pid):
     """A handle that tells when the process has exited, and by which it can be ended; or None.
     It stays this process's even if the number is given out again."""
