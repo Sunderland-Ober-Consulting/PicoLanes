@@ -99,7 +99,11 @@ PicoLanes is in [bootstrap.md](bootstrap.md).
   commit, `git apply` of a file `git diff` wrote here, then `WARDEN_PYTHON=/root/lanes-venv/bin/python3 bin/tests --only "..."`,
   all from a script file: `wsl.exe -- sh -c` has a `$name` expanded before the inner shell sees it.
   A file that is new in that diff (`git add -N` puts it there) stays in the clone after the reset, and the next `git apply` refuses it:
-  `git clean -fdq python` first.
+  `git clean -fdq python` first. Started from Git Bash, `wsl.exe` needs `MSYS_NO_PATHCONV=1`, or its paths are changed.
+- **Tests started with `&` by a script have Ctrl+C ignored,** and Drover leaves an ignored signal so: a test that sends SIGINT sets it to its default in the child
+  (`preexec_fn`), as `test_posix.Program.test_a_second_ctrl_c_cuts_the_ending_short_and_leaves_nothing` does (it failed so on 2026-12-31).
+- **Lookout's new test on the code before:** `git archive HEAD` whole into a folder of the scratchpad, the new `tests.c` over it, and its job file run under a trial
+  Warden (`WARDEN_PIPE`). `tests.c`'s test of the reader's limits fails there too, and not in the checkout; why was not looked into.
 - **Several parts at once, each on a copy of its own:** the tests' job holds its tree, so two runs of one tree follow each other. Copies of the
   working tree in the scratchpad (`git ls-files`, and the new files) with `--tree` run side by side, and the checkout can be edited meanwhile. A run
   with `--tree` adds no line to `runs.csv`.

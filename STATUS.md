@@ -40,10 +40,13 @@ owner's decisions in `topics/owner-decisions.md`.
    whether Warden is up, which release it is, with what budget and which jobs. A
    `python/tests/runs.csv` changed and not committed holds the lines of runs since the last
    commit: commit it (below, "In hand").
-2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. What else could come is
-   under "In hand" and "Open"; none is chosen. The rate of short units is not minded at the moment (the owner,
-   2026-12-31; "later we may tackle it"). What the antivirus uses with git passed over too is to be read from the snapshots ("The load that is not
-   the units'", below). Held by the owner: a Linux Drover inside
+2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. Of what is due:
+   - **the antivirus compared,** once the machine has worked some hours since 2027-01-01 00:30 with the protection on ("The load that is not the units'", below;
+     how, in `topics/short-processes.md` section 4). It only reads Warden's history, and the owner has been told to ask for it;
+   - one choice of the session's in 0.36.0, not answered ("In hand").
+
+   What else could come is under "In hand" and "Open"; none is chosen. The rate of short units is not minded at the moment (the owner,
+   2026-12-31; "later we may tackle it"). Held by the owner: a Linux Drover inside
    WSL as a client of the Windows Warden ("Not now", 2026-12-29). Each mend has a test that fails on
    the code before, run on a copy (`topics/testing.md`). Work is started only at the owner's word.
 3. For work on Lookout, Warden's messages or the history, read `topics/lookout.md` (sections 3, 9
@@ -100,14 +103,12 @@ owner's decisions in `topics/owner-decisions.md`.
   Three of z80js's four named none on 2026-12-29, the shell that started them having exited; since 0.33.0 Drover
   says its session (`topics/brake.md` section 9).
 - **The load that is not the units'** was over half of the machine's in the week to 2026-12-29 (`topics/brake.md` section 8), and 42% in
-  the 28 hours after (section 11, the snapshots added up on 2026-12-31). No one program stands out. The largest part with no name is processes
-  too short to be seen, some 2 processors while the brake is on. By short samples of 2026-12-31 they are mostly the jobs' own, and a part is interrupts
-  (`topics/short-processes.md`). The antivirus used 1.4 to 3.3
-  processors in the snapshots of that day from 10:00; the owner turns it off every few hours and it comes back. Recorded twice on 2026-12-31 (section 4 of
-  that file), before and after the owner excluded `D:\wc` and `C:\lt`: 1.6 processors while the brake is on, then 1.2; the scans there are gone, and most of the cost was not in
-  scans. The owner has excluded git's own program too, Git for Windows' and SmartGit's
-  (told 2026-12-31 23:15), and removed the obsolete entries: after some hours of work, compare the antivirus in the snapshots with 1.2. Warden's snapshots tell since release 0.32.0, by a right click on a braked lane in Lookout, or
-  `drover.monitor.history(None, "causes", start=..., earlier=True)`.
+  the 28 hours after (section 11). What is known of it since, in `topics/short-processes.md`:
+  - **the processes too short to be seen** are mostly the jobs' own by short samples of 2026-12-31, and a part of what was unseen is interrupts. The snapshots
+    of 0.36.0 show more of both. To look at after some days: how much is `unseen` still, which was 2.2 processors before. Only if it is much are readings each 250 ms worth it;
+  - **the antivirus** used 1.6 processors while the brake was on, then 1.2 once the owner had excluded `D:\wc` and `C:\lt` (2026-12-31 16:31); most of the cost was not in scans.
+    Git's own program is excluded too since 23:15 that day, Git for Windows' and SmartGit's. **To compare with the 1.2.** The exclusions are the owner's alone to set
+    or take away; the owner had been turning the whole protection off every few hours, so a stretch without `MsMpEng.exe` in any snapshot is one with it off.
 - **Gathering experience of `--changed`, about a month from 2026-12-27** (the owner: "Let's
   turn it off for daily use. ~50% savings are good, but not good enough to warrant trusting it
   *yet*."; `topics/testing.md`, `topics/owner-decisions.md`). Daily runs are whole runs. One in

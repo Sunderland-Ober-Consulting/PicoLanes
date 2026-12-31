@@ -105,3 +105,24 @@ Get-MpPerformanceReport -Path "$env:TEMP\defender.etl" -Overview -TopProcesses 2
 
 The report names folders and files of every project, so it stays out of this repository. What the antivirus is to leave alone is a matter of security, and
 the owner's to decide and to set. Whether it helped is read from Warden's snapshots before and after, no recording needed.
+
+**Git's own program is excluded too** since 2026-12-31 23:15 (the owner; that of Git for Windows and that of SmartGit, `mingw64\bin\git.exe` and `cmd\git.exe` of each), and the
+machine started anew at 2027-01-01 00:13. What it brought is not looked at yet. **To compare,** once there are some hundred snapshots since, from `python/`; an answer has the last 200 of its
+stretch, so it is asked for in parts:
+
+```python
+import time
+from drover import monitor
+
+at, end, got = time.mktime((2027, 1, 1, 0, 30, 0, 0, 0, -1)), time.time(), {}
+while at < end:
+    answer = monitor.history(None, "causes", start=at, end=min(at + 600, end), earlier=True)
+    got.update((s["at"], s) for s in answer["causes"])
+    at += 600
+used = [sum(p["busy"] for p in s["processes"] if p["name"] == "MsMpEng.exe") for s in got.values()]
+print(len(used), sum(map(bool, used)), sum(used) / max(1, len(used)), max(used, default=0))
+```
+
+It prints the snapshots, those with the antivirus in them, its mean and its highest. At 00:29 it gave 49 snapshots, all with it, 1.6 and 5.6: the first quarter of an hour of
+the machine, too early to judge by; begin later than that, at 00:30. The figure to set it against is 1.2 of 212 snapshots, 2026-12-31 16:31 to 19:18, and by stride's own
+runs 0.85 to 1.31 (`defender: cpu:` in its `logs/log-tests-*.txt`, whose `defender: probe:` lines say `kept` where a folder is excluded or the protection is off).
