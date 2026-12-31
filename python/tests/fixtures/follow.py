@@ -8,6 +8,7 @@ pool     as greedy, and as a pool of workers does: every 0.15 s it says one lane
          worker having ended, and 0.03 s later one more again, if its width still has room
 idle     follows, and never holds more than one lane
 silent   says nothing
+deaf     as idle, its standard input closed before it says the first word
 breach   says it holds one lane more than its width
 stale    names a width that Drover never told it
 garbled  says a `held` that is not a number
@@ -121,6 +122,8 @@ end = time.time() + 20
 while after and not told(after, os.environ.get("FOLLOW_AFTER_WIDTH")) and time.time() < end:
     time.sleep(0.02)
 time.sleep(delay)
+if mode == "deaf":
+    os.close(0)
 if mode != "silent":
     with lock:
         held = width if greedy else min(1, width)
@@ -133,7 +136,8 @@ if mode != "silent":
             sys.stdout.flush()
         else:
             say(held, width)
-    threading.Thread(target=read, daemon=True).start()
+    if mode != "deaf":
+        threading.Thread(target=read, daemon=True).start()
     if mode == "pool":
         threading.Thread(target=dip, daemon=True).start()
 print("working")

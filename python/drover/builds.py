@@ -675,6 +675,16 @@ class Follower(Build):
         self.want = n
         self._aim()
 
+    def untold(self):
+        """The tokens given to a process that could not be told of them, its standard input
+        closed: they are not its own, and are the runner's again (the review of 0.17.2, RU14).
+        Those it was told of come back at its word, or as it ends."""
+        if self.closed or not self.deaf:
+            return 0
+        n = max(0, self.least + self.out - max(self.told, self.held or 0))
+        self.out -= n
+        return n
+
     def _aim(self):
         target = self.least + self.out - self.want
         if self.closed or self.deaf or self.pending or not self.spoke or target == self.told:
@@ -1009,6 +1019,7 @@ class Builds:
         lane is offered to a build as a token."""
         if not self.live:
             return
+        self.take_untold()
         free = self.port.width - self.port.used
         if short:
             self.even(now, False)
@@ -1162,6 +1173,19 @@ class Builds:
             # Every lane it has is in use: have as many again on offer.
             self.offer(f, min(max(1, f.out), f.room(), width - f.least - f.out) - len(f.offered))
 
+    def take_untold(self):
+        """Lanes granted to a process that has closed its standard input lay idle until it spoke
+        again or ended: they are taken back at the next pass, the last granted first."""
+        for js in self:
+            n = js.untold() if isinstance(js, Follower) else 0
+            if not n:
+                continue
+            if self.port.warden:
+                self.withdraw(js)
+                self.back(js, n, newest=True)
+            else:
+                self.port.trace("  %d lane(s) back from %s, which was not told" % (n, js.key))
+
     def settle(self, js, now):
         """Keep the build to its level, and to what this job's own units wait for."""
         js.settle(now, self)
@@ -1171,6 +1195,7 @@ class Builds:
         wait for `short` lanes alone, its builds are offered no token and are asked for theirs.
         Whether the lanes then go to this job is Warden's to say."""
         self.short = short
+        self.take_untold()
         if not short:
             for js in self:
                 js.owed = 0

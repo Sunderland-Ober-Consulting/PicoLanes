@@ -30,7 +30,7 @@ owner's decisions in `topics/owner-decisions.md`.
   tbdocs had no session open since 0.33.1, and knows of no later release; tbSkiaSVGInterop and VideoCreator none since 0.29.5.
   Whether a notice was read is not known, and a session's name passes to a new one as it is cleared, so a notice is written
   to stand on its own.
-- **The reviews of 0.17.2, 0.21.2 and 0.29.0 are worked through,** but for the small findings of the first named under "In hand" (`topics/review-0.17.2.md`,
+- **The reviews of 0.17.2, 0.21.2 and 0.29.0 are worked through,** but for four design ideas of the first, being put to the owner ("In hand") (`topics/review-0.17.2.md`,
   `topics/review-0.21.2.md`, `topics/review-0.29.0.md`): each one's head says what is mended, in which release.
 - **The session's choices up to 0.33.0's build stand** (the owner, 2026-12-29, "They all stand"). Those made in
   building what was decided after that are under "In hand".
@@ -65,8 +65,10 @@ owner's decisions in `topics/owner-decisions.md`.
 - **And after those:** PL-10 of that review, the usual pipe's name, in Python and in Lookout, whose job passes; `test_installed` whole. SE13 and SE10, Warden's: a job's process number is checked, and a connection has
   one job; `--skew` whole for the first. PL-11, Warden's
   history: `test_warden.Stored` whole. FA-11, Drover's. SP-10, the Node
-  module's: `--node` whole.
-- **Being put to the owner, one by one:** that the small findings of 0.17.2 that stand be dropped (the same head, "Stand, small" and "Design").
+  module's: `--node` whole. RU14, Drover's: the tests of builds and of what follows, and
+  `--sim`.
+- **Being put to the owner, one by one:** that the four design ideas of 0.17.2 be dropped (the same head, "Design"); its small findings are all
+  settled.
 - **Choices of the session in these, not read by the owner yet:** in PL-11, a week for the jump and for the wait after it, and that from the
   third on in one Warden's life a history set aside is written over; LANES_TEST_USER, a variable for the tests alone, in `lanebase.user`; that a signal ignored at Drover's start stays ignored (`nohup`), 5 s for what
   cannot be ended, and that on Windows a second Ctrl+C during the ending still cuts it short, as before.

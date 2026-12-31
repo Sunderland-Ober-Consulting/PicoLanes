@@ -9706,6 +9706,31 @@ class Following(WardenCase):
         self.assertLessEqual(self.server.peak, 4, self.lanes())
         self.assertEqual(rec["units"][0]["follows"]["widest"], 4)
 
+    def test_lanes_it_could_not_be_told_of_go_back_to_warden(self):
+        # The review of 0.17.2, RU14, as in `test_drover.Follows`: here each is a grant.
+        note = "open(r'%s', 'a').write('width 3\\n')" % os.path.join(self.dir, "widths-rest.txt")
+        run = [sys.executable, "-c"]
+        code, rec, said = self.job(
+            "a",
+            [
+                self.until(self.follower("deaf", 0.1), rest=(3,)),
+                {"name": "first", "plain": True, "run": run + ["import time; time.sleep(1)"]},
+                {
+                    "name": "rest",
+                    "plain": True,
+                    "width": [3, 3],
+                    "after": ["first"],
+                    "run": run + [note],
+                },
+            ],
+            version="0.9",
+        )
+        lanes = self.lanes()
+        self.assertEqual((code, rec["errors"]), (0, []), (said, lanes))
+        self.assertIn("token(s) back from the build", lanes)
+        self.assertLess(lanes.index("+ rest"), lanes.index("- tool"), lanes)
+        self.assertLessEqual(self.server.peak, 4, lanes)
+
     def test_each_lane_of_a_process_that_follows_has_its_number(self):
         out = {}
 

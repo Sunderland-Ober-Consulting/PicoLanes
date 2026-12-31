@@ -5280,6 +5280,32 @@ class Follows(unittest.TestCase):
             used = line.split()[1].split("/")[0]
             self.assertLessEqual(int(used), 3, lanes)
 
+    def test_lanes_it_could_not_be_told_of_come_back(self):
+        # The review of 0.17.2, RU14. Four lanes: the two beside `tool` and `first` are given to
+        # `tool`, which has closed its standard input. `rest` needs three, and `tool` runs until
+        # `rest` has begun: it was given them only as `tool` ended, a minute later.
+        note = "open(r'%s', 'a').write('width 3\\n')" % os.path.join(self.dir, "widths-rest.txt")
+        code, rec = self.run_job(
+            [
+                self.until(self.follower("deaf", 0.1), rest=(3,)),
+                {"name": "first", "plain": True, "run": self.py("import time; time.sleep(1)")},
+                {
+                    "name": "rest",
+                    "plain": True,
+                    "width": [3, 3],
+                    "after": ["first"],
+                    "run": self.py(note),
+                },
+            ],
+            width=4,
+            header=self.V9,
+        )
+        with open(os.path.join(self.dir, "logs", "lanes.log"), encoding="utf-8") as f:
+            lanes = f.read()
+        self.assertEqual((code, rec["errors"]), (0, []), (rec, lanes))
+        self.assertIn("lane(s) back from tool, which was not told", lanes)
+        self.assertLess(lanes.index("+ rest"), lanes.index("- tool"), lanes)
+
     def test_a_process_that_says_nothing_keeps_its_least_width(self):
         code, rec = self.run_job([self.follower("silent", 0.5)], width=6, header=self.V9)
         self.assertEqual((code, self.results(rec)), (0, {"tool": "pass"}), (rec, self.said))

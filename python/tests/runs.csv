@@ -233,3 +233,6 @@ when,platform,commit,dirty,kind,words,tests,ran,passed,failed,skipped,wall,verdi
 2026-12-31 02:39:29,windows,9969bfd38f1e,yes,part,--only tests/test_warden.Stored* --only tests/test_docs.* --only tests/test_style.* --only tests/test_warden.Swaps*,964,75,75,0,0,13,PASS,,,,,,
 2026-12-31 02:40:29,windows,c2365f057eee,yes,part,--only tests/test_drover_clock.* --only tests/test_docs.* --only tests/test_style.* --only tests/test_drover.Run.*alone* --only tests/test_drover.Run.*resource* --only tests/test_drover.Run.*held*,965,102,102,0,0,9,PASS,,,,,,
 2026-12-31 02:43:44,windows,0067f06f7a4b,yes,part,--only tests/test_docs.* --only tests/test_style.*,965,17,17,0,0,4,PASS,,,,,,
+2026-12-31 02:47:00,windows,01f9dde1aab5,yes,part,--only tests/test_drover.Follows.* --only tests/test_warden.Following.* --only tests/test_warden.Builds.* --only tests/test_drover.Ninja.* --only tests/test_docs.* --only tests/test_style.*,967,68,68,0,0,51,PASS,,,,,,
+2026-12-31 02:47:42,windows,01f9dde1aab5,yes,part,--only tests/test_docs.*,967,15,15,0,0,15,PASS,,,,,,
+2026-12-31 02:47:56,windows,01f9dde1aab5,yes,part,--only tests/test_docs.*,967,15,15,0,0,4,PASS,,,,,,
