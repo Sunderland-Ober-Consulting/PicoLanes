@@ -65,7 +65,8 @@ own runs add their lines to it, which the session commits after the tag (the own
    fetched from this checkout, under its venv `/root/lanes-venv`, as root (the owner, 2026-12-27:
    "A step in release-check"; `topics/linux.md` section 3). It passes when the run ends with
    `PASS` and names no `ResourceWarning`; its skips are the tests that are Windows' alone, not
-   judged one by one. It holds the Python floor of 3.12 there, as the Windows runs hold 3.13 and 3.14;
+   judged one by one. The venv has a ninja of 1.13 beside its Python (`pip install "ninja>=1.13,<1.14"`, 2026-12-31);
+   without it the two tests with a real ninja skip, and nothing says so. It holds the Python floor of 3.12 there, as the Windows runs hold 3.13 and 3.14;
 4. `--sim` and `--node`;
 5. `--skew`: this tree against every release from the floor that `python/tests/skew.txt`
    names, both ways (`skew.py`; the owner, 2026-12-14: "Every tag from a floor"). The floor is
@@ -92,7 +93,7 @@ they are pruned. If the tree changes while it runs, the check fails.
 3. `bin\release-check.cmd`. Its output is the record; read the end, and the step that failed if
    one did. A fault found is mended in a new commit, and the check is run again.
 4. `bin\release-tag.cmd X.Y.Z TITLE`: the message is `Release X.Y.Z: TITLE` and the check's
-   summary.
+   summary. From PowerShell: through Git Bash's `cmd //c` the quoted title comes apart, and no tag is made.
 5. `bin\warden.cmd --install X.Y.Z`, for every release, unless the owner says not to: it is part
    of the release (the owner, 2026-12-19, DS-6). The running Warden is not touched: it is
    replaced by the next run that finds it idle, or at a restart, which is the owner's word

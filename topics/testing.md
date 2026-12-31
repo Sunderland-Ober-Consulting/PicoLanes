@@ -95,6 +95,9 @@ PicoLanes is in [bootstrap.md](bootstrap.md).
   unless that is wanted. A window that is open does not stop a build, if `bin\lookout.cmd`
   started it. `lookout/tests/record.py` records a Warden of its own anew, for its tests.
 
+- **A part of the tests on Linux before a commit:** in the clone in WSL, `git fetch origin`, `git reset --hard` to this checkout's
+  commit, `git apply` of a file `git diff` wrote here, then `WARDEN_PYTHON=/root/lanes-venv/bin/python3 bin/tests --only "..."`,
+  all from a script file: `wsl.exe -- sh -c` has a `$name` expanded before the inner shell sees it.
 - **The tests need `markdown-it-py` and `ruff`,** pinned in `python/tests/requirements.txt`, and nothing
   else from outside the standard library. Without them the tests that use them fail and say how to
   install them.
@@ -165,6 +168,10 @@ PicoLanes is in [bootstrap.md](bootstrap.md).
 
 ## Traps of tests
 
+- **A test that is Linux's alone goes into `test_posix.py`:** on Windows a skip in any other module fails the release check, and
+  only there, after a whole run (15 minutes, 2026-12-31).
+- **A stand-in passes where the real tool fails:** `fakeninja.py`, slower between its edges than ninja, hid that a build on
+  Linux gave no lane back (`topics/linux.md` section 5). What another program does with a pipe or a lock is tried on that program.
 - A test that forces a fault has to be shown to fail on the code before: such tests have
   passed there by mistake.
 - New tests that pass say nothing of the old ones: a line put in above another one switched

@@ -9,34 +9,27 @@ owner's decisions in `topics/owner-decisions.md`.
 
 - **The spec is at version 0.34; the newest release is `spec-0.34.3`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.34.3..` lists what is committed since.
-- **Pushed by the owner,** as read with `git ls-remote` on 2026-12-31 after the push of 0.34.3: every tag up to `spec-0.34.3`,
-  and `main` at `56ea88d`, that tag's commit.
+- **Pushed by the owner,** as read with `git ls-remote` on 2026-12-31 after 0.34.3: every tag up to `spec-0.34.3`
+  (commit `56ea88d`), and `main` at `d9ac262`.
   `git log origin/main..` lists what is not pushed.
-- **The machine's Warden runs 0.34.2** (process 44044, since 2026-12-31 00:27, by `--replace` at the owner's word, under five jobs,
-  in 1.7 s). Installed beside it are 0.34.1 and 0.34.3, the last three kept: the next run that finds Warden idle
-  has 0.34.3 take over (`bin\warden.cmd
-  --installed`; `topics/installed-warden.md`). The history as it was before is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
-  deleted at the owner's word, once 0.34.2 has run for some days. It has the defaults for what its settings do not name: the brake (14, 13
-  and 2 s) and `wall`, 2 hours. A swap under running jobs is `bin\warden.cmd --replace`, each use the
+- **The machine's Warden runs 0.34.3** (process 185052, since 2026-12-31 01:37:14: a run found 0.34.2 idle and had it
+  replaced). Installed beside it are 0.34.1 and 0.34.2, the last three kept (`bin\warden.cmd --installed`;
+  `topics/installed-warden.md`). The history as it was before 0.34.2 is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
+  deleted at the owner's word, once 0.34.2 or later has run for some days. Warden has the defaults for what its settings do not name: the
+  brake (14, 13 and 2 s) and `wall`, 2 hours. A swap under running jobs is `bin\warden.cmd --replace`, each use the
   owner's word (`topics/replace-under-jobs.md`): done sixteen times to 2026-12-31, with up to twelve
   jobs, in 1.2 to 3.1 s but for the one to 0.34.1, which took 4.6 s; why was not looked into, and the next was quick again.
 - **Where the projects' pins stand,** read in their last commits in the night of 2026-12-29: `spec-0.32.0` in PELoader,
   stride, tbIDEAutomation, tbLauncher, twinBASIC-documentation and z80js; `spec-0.29.2` in VideoCreator and
-  tbSkiaSVGInterop. On 2026-12-31 at 00:24 the checkouts of PELoader, stride, z80js and tbIDEAutomation had `spec-0.34.1`,
-  and tbLauncher's `spec-0.33.1`. Each has GitHub's URL for its submodule, so it gets a tag only once the owner has
+  tbSkiaSVGInterop. On 2026-12-31, after 0.34.3 was made, the submodules in the checkouts of stride, PELoader and tbLauncher were at `spec-0.34.2`
+  and z80js's at `spec-0.34.1`; tbIDEAutomation's (`ext/PicoLanes`) at `spec-0.34.2`. Each has GitHub's URL for its submodule, so it gets a tag only once the owner has
   pushed it. Moving a pin is each project's, at the owner's word there.
-- **What the projects were told:** 0.34.3, on 2026-12-31, before its tag was pushed: stride-10, PELoader-10, tbLauncher-10,
-  tbIDEAutomation-10, z80js-11, z80js-10 and the project no file here names, and all seven after the push that it is on GitHub ("Tell them"). 0.34.2, on 2026-12-31, before its tag was pushed: stride-10, PELoader-10, tbLauncher-10,
-  tbIDEAutomation-10 and z80js-11, and after the push that it is on GitHub ("Tell them"). After it too, both at once: z80js-10 and the
-  project no file here names, both told of every release from now on (the owner, 2026-12-31). 0.34.1, on 2026-12-30, before its tag was pushed: stride-10, PELoader-10, tbLauncher-10,
-  tbIDEAutomation-10 and z80js-11. The owner has them not told
-  that the tag is on GitHub now, and z80js-10 not told of the release (2026-12-30, "No, leave it" to each). 0.34.0, and then the push of its tag, on 2026-12-30: stride-10, whose request the lock file
-  was, at length, and PELoader-10, tbLauncher-10, tbIDEAutomation-10 and z80js-11. tbdocs had no session open: it knows of 0.33.1, and not
-  of that one's push, nor of 0.34.0 or 0.34.1. Before that, 0.33.0 and its push, on 2026-12-29, the default limit of 2 hours first:
-  stride-10, tbLauncher-10, PELoader-10, tbIDEAutomation-10, z80js-11 and tbdocs-11. Of the sessions z80js and
-  tbdocs have open, the owner chose those two that day ("z80js-11 and tbdocs-11"). tbSkiaSVGInterop and VideoCreator
-  had no session open, and have been told of nothing since 0.29.5. Whether a notice was read is not known, and a session's name
-  passes to a new one as it is cleared, so a notice is written to stand on its own.
+- **What the projects were told:** of 0.34.3, and that its tag is on GitHub, on 2026-12-31: stride-10, PELoader-10, tbLauncher-10,
+  tbIDEAutomation-10, z80js-11, z80js-10 and the project no file here names. These seven are told of each release that is not Warden's
+  alone. Whether their being told of a push too is wanted each time is asked: the owner said yes for 0.34.2 and 0.34.3, no for 0.34.1.
+  tbdocs had no session open since 0.33.1, and knows of no later release; tbSkiaSVGInterop and VideoCreator none since 0.29.5.
+  Whether a notice was read is not known, and a session's name passes to a new one as it is cleared, so a notice is written
+  to stand on its own.
 - **The reviews of 0.17.2, 0.21.2 and 0.29.0 are worked through** (`topics/review-0.17.2.md`,
   `topics/review-0.21.2.md`, `topics/review-0.29.0.md`): each one's head says what is mended, in which release. What is left of
   the last is under "In hand".
@@ -51,7 +44,9 @@ owner's decisions in `topics/owner-decisions.md`.
    commit: commit it (below, "In hand").
 2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. What could come is
    under "In hand" and "Open"; none is chosen. The rate of short units is not minded at the moment (the owner,
-   2026-12-31; "later we may tackle it"). Held by the owner: a Linux Drover inside
+   2026-12-31; "later we may tackle it"). The session's own suggestion, put on 2026-12-31 and not taken up: find out whose the
+   short processes are ("The load that is not the units'", below), beginning with a note of the ways to catch them, what each
+   costs and whether it needs an administrator. Held by the owner: a Linux Drover inside
    WSL as a client of the Windows Warden ("Not now", 2026-12-29). Each mend has a test that fails on
    the code before, run on a copy (`topics/testing.md`). Work is started only at the owner's word.
 3. For work on Lookout, Warden's messages or the history, read `topics/lookout.md` (sections 3, 9
@@ -76,7 +71,8 @@ owner's decisions in `topics/owner-decisions.md`.
 - **In 0.34.2, in both: a job's CPU time counts the units that run** (the owner, 2026-12-30, "Let's do the status
   fix"; `topics/design-protocol.md`, "Questions and liveness"), each 5 s with Drover's ping. It needs a Drover and a Warden of that release.
 - **Jobs are run sparingly for now** (the owner, 2026-12-30: "run job parts selectively, only to test/try what we directly work on. For
-  now."): no whole run of the tests without the owner's word while this stands.
+  now."): no whole run of the tests without the owner's word while this stands. A release's check has whole runs, so it is asked for too
+  (0.34.3's was: "Run the check").
 - **The shared services keep no checkout, once each project's job files say so** (stride's request; the owner, 2026-12-30, "Do it now"):
   the declarations in `spec/shared-services.md` have `"cwd": "/"` and the path through `{root}`, at the same `version`. Until every
   project has copied them anew, the checkout of one that has not is kept when its job starts the service. Told on 2026-12-30:
@@ -91,7 +87,7 @@ owner's decisions in `topics/owner-decisions.md`.
   owner's word, in 0.34.2. Its rows "later" in 0.34.3. None is left.
 - **Warden looks for the install manager's launchers in every Drover's place** (the owner, 2026-12-30, "Build it"; `topics/llvm-cache.md`
   section 8h), since release 0.34.1. An idle Drover used 0.15 of a processor and uses none now. It needs
-  both: a Warden of the release, which the machine's is, and each project's pin moved to it. Measured on 2026-12-30 over 15 s:
+  both: a Warden of 0.34.1 or later, which the machine's is, and each project's pin moved to it. Measured on 2026-12-30 over 15 s:
   z80js's six Drovers of 0.33.0 used 0.21 to 0.23 of a processor each, PELoader's of 0.34.1 0.008.
   To look at then: how often a real job has a launcher of its own, which is what the saving hangs on.
 - **The session's choices up to 0.34.2 that were listed here as not read stand** (the owner, 2026-12-31, one by one).
