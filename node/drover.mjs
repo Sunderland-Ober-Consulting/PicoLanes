@@ -59,6 +59,8 @@ const HERE = fileURLToPath(import.meta.url);
 
 export class Skip extends Error {}
 
+const given = (value) => value !== undefined && value !== null;
+
 class Unit {
   constructor(name, attempt, temp, results) {
     this.results = results && typeof results === 'object' ? results : {};
@@ -115,25 +117,26 @@ class Unit {
   }
 
   // Say how far the unit is: `done` work items, out of `of` if the total is known. At most a few
-  // lines a second are sent, and always the first and the one where `done` reaches `of`.
+  // lines a second are sent, and always the first and the one where `done` reaches `of`. Here and in
+  // `case`, null is as good as leaving a value out, as None is in the Python module.
   progress(done, of, text) {
     const now = Date.now();
-    const last = of !== undefined && done >= of;
+    const last = given(of) && done >= of;
     if (!this.emit || (this.told !== null && !last && now - this.told < 250)) return;
     this.told = now;
     const msg = { progress: this.name, n: done };
-    if (of !== undefined) msg.of = of;
-    if (text !== undefined) msg.text = String(text);
+    if (given(of)) msg.of = of;
+    if (given(text)) msg.text = String(text);
     this.emit(msg);
   }
 
   case(name, result = 'pass', { wall, cpu, msg, at } = {}) {
     if (!RESULTS.includes(result)) throw new RangeError(`case result must be one of ${RESULTS.join(', ')}`);
     const c = { name: String(name), result };
-    if (wall !== undefined) c.wall = Number(wall);
-    if (cpu !== undefined) c.cpu = Number(cpu);
-    if (msg !== undefined) c.msg = String(msg);
-    if (at !== undefined) c.at = String(at);
+    if (given(wall)) c.wall = Number(wall);
+    if (given(cpu)) c.cpu = Number(cpu);
+    if (given(msg)) c.msg = String(msg);
+    if (given(at)) c.at = String(at);
     this.cases.push(c);
   }
 }
@@ -144,6 +147,8 @@ function normalise(units) {
   for (let u of units) {
     u = typeof u === 'string' ? { name: u } : { ...u };
     if (typeof u.name !== 'string' || !u.name) throw new TypeError(`a unit needs a name: ${JSON.stringify(u)}`);
+    // As the Python module does; Drover refuses such a unit too, but only once the list is sent.
+    if (/[\u0000-\u001f\u007f]/.test(u.name)) throw new RangeError(`a unit's name may not hold control characters: ${JSON.stringify(u.name)}`);
     if (names.has(u.name)) throw new Error(`unit listed twice: ${u.name}`);
     names.add(u.name);
     out.push(u);
@@ -232,7 +237,7 @@ export async function serve(units, run, { input = process.stdin, output = proces
   const finish = (unit, [result, msg, at]) => {
     const done = { done: unit.name, result };
     // An Error as the message is its text, not `{}` (review of 0.17.2, SP-5).
-    if (msg !== undefined) done.msg = typeof msg === 'string' ? msg : String(msg);
+    if (given(msg)) done.msg = typeof msg === 'string' ? msg : String(msg);
     if (at !== undefined) done.at = at;
     const cpu = unit.cpuNow();
     if (cpu !== undefined) done.cpu = Math.round(Math.max(cpu, unit.sent ?? 0) * 1e6) / 1e6;

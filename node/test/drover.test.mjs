@@ -66,6 +66,29 @@ test('a name listed twice is refused, and a large list comes in several lines', 
   assert.deepEqual(got.slice(0, -1).map((g) => g.units.length), [200, 200, 50]);
 });
 
+test('null is a value that is not given, as None is in the Python module', async () => {
+  // The review of 0.17.2, SP-10: a total of null sent a line for every call, and a case's null time
+  // and message were kept as 0 and "null".
+  const got = await talk(['a'], (name, unit) => {
+    for (let i = 0; i < 50; i++) unit.progress(i, null, null);
+    unit.case('x', 'pass', { wall: null, cpu: null, msg: null, at: null });
+    unit.case('y', 'pass', { wall: 0, msg: '' });
+    return ['pass', null];
+  }, ['a']);
+  const progress = got.filter((g) => g.progress !== undefined);
+  assert.deepEqual(progress[0], { progress: 'a', n: 0 });
+  assert.ok(progress.length < 10, `${progress.length} lines`);
+  assert.equal('msg' in got.at(-1), false);
+  assert.deepEqual(got.at(-1).cases, [{ name: 'x', result: 'pass' }, { name: 'y', result: 'pass', wall: 0, msg: '' }]);
+});
+
+test('a name with a control character is refused, as by the Python module', async () => {
+  for (const name of ['a\nb', 'bell\u0007', 'del\u007f']) {
+    await assert.rejects(talk([name], () => {}, []), /control characters/);
+  }
+  await talk(['é ü', 'a b'], () => {}, []);
+});
+
 test('a real process over real pipes', async () => {
   const fixture = fileURLToPath(new URL('./fixtures/good.mjs', import.meta.url));
   const temp = mkdtempSync(join(tmpdir(), 'drover-node-test-'));
