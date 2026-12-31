@@ -26,7 +26,7 @@ owner's decisions in `topics/owner-decisions.md`.
   and tbLauncher's `spec-0.33.1`. Each has GitHub's URL for its submodule, so it gets a tag only once the owner has
   pushed it. Moving a pin is each project's, at the owner's word there.
 - **What the projects were told:** 0.34.3, on 2026-12-31, before its tag was pushed: stride-10, PELoader-10, tbLauncher-10,
-  tbIDEAutomation-10, z80js-11, z80js-10 and the project no file here names. 0.34.2, on 2026-12-31, before its tag was pushed: stride-10, PELoader-10, tbLauncher-10,
+  tbIDEAutomation-10, z80js-11, z80js-10 and the project no file here names, and all seven after the push that it is on GitHub ("Tell them"). 0.34.2, on 2026-12-31, before its tag was pushed: stride-10, PELoader-10, tbLauncher-10,
   tbIDEAutomation-10 and z80js-11, and after the push that it is on GitHub ("Tell them"). After it too, both at once: z80js-10 and the
   project no file here names, both told of every release from now on (the owner, 2026-12-31). 0.34.1, on 2026-12-30, before its tag was pushed: stride-10, PELoader-10, tbLauncher-10,
   tbIDEAutomation-10 and z80js-11. The owner has them not told
