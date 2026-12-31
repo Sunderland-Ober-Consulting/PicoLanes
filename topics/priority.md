@@ -41,7 +41,7 @@
   `_wait_counted`), also for a job that asks for load in its header and so waits to begin. Warden
   names another resource before `system-load` when a job waits for both (`server.py`, `_waits`,
   `_admit`), and that wait counts.
-- A run alone keeps the limit within itself (`alone.py`, `Alone.timing_bars`).
+- A run alone keeps the limit within itself (by Warden's rules, `inside.py`, since release 0.35.0).
 
 ## 2. The session's choices
 

@@ -42,7 +42,9 @@ owner's decisions in `topics/owner-decisions.md`.
    whether Warden is up, which release it is, with what budget and which jobs. A
    `python/tests/runs.csv` changed and not committed holds the lines of runs since the last
    commit: commit it (below, "In hand").
-2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. What could come is
+2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. Asked on 2026-12-31 and not answered: whether the seven
+   sessions are to be told that the tag of 0.35.0 is on GitHub (their notice said that it was not yet). Of what is due: the session's choices
+   that the owner has not read ("In hand"), one at a time; and step 5 of `topics/alone-dispatch.md`, in the release after 0.35.0. What else could come is
    under "In hand" and "Open"; none is chosen. The rate of short units is not minded at the moment (the owner,
    2026-12-31; "later we may tackle it"). The session's own suggestion, put on 2026-12-31 and not taken up: find out whose the
    short processes are ("The load that is not the units'", below), beginning with a note of the ways to catch them, what each
@@ -56,16 +58,23 @@ owner's decisions in `topics/owner-decisions.md`.
 ## In hand
 
 - **In release 0.35.0:** what was left of the reviews of 0.29.0 and 0.17.2, each mended, dropped or decided (their heads), and with it **a run alone by
-  Warden's rules** (`topics/alone-dispatch.md`), which every run on Linux is. Not tried on a project's job. Step 5 of that design, the
+  Warden's rules** (`topics/alone-dispatch.md`), which every run on Linux is. **To watch:** it was not tried on a project's job, nor on a real build of compilers;
+  the sessions were asked to report a job that it harms. Step 5 of that design, the
   older way removed (`DROVER_ALONE_RULES=own`), is due with the release after this one.
-- **Choices of the session in these, not read by the owner yet:** in PL-11, a week for the jump and for the wait after it, and that from the
-  third on in one Warden's life a history set aside is written over; LANES_TEST_USER, a variable for the tests alone, in `lanebase.user`; that a signal ignored at Drover's start stays ignored (`nohup`), 5 s for what
-  cannot be ended, and that on Windows a second Ctrl+C during the ending still cuts it short, as before.
+- **Choices of the session in 0.35.0, not answered by the owner** (each was in a report of 2026-12-31):
+  - runs alone: a unit wider than the width goes on running by itself, where Warden refuses it; and the older way stays for one release;
+  - Linux (LX-8, LX-9): a signal ignored as Drover starts stays ignored, as `nohup` has it; what cannot be ended is waited for 5 s. On Windows a second
+    Ctrl+C during the ending still cuts it short, as before;
+  - the checker (SP-6): a key given twice and a `wrapper` that is not found are warnings and no errors, since such a file may have run so for long;
+  - Warden: where Windows does not say who connected, the `pid` of a `hello` is believed (SE13); a jump of the clock is one of more than a week, and
+    what is old is kept for a week after it; from its third on, a Warden writes over the last history it set aside itself (PL-11);
+  - LANES_TEST_USER, a variable for the tests alone, in `lanebase.user` (PL-10); and the number 0.35, a new version of the text that adds no field,
+    as 0.22 was.
 - **In release 0.34.3:** a ninja build on Linux (`topics/linux.md` section 5),
   and the rows "later" of the review of 0.33.0: WK-6, WK-7 and DV-8 in the package, LK-4's test and LK-6 in Lookout.
   A real ninja, 1.13.2, is in the clone's venv since that day, and the tests that want one pass with it
   and are found by themselves; a real build, of compilers, was not tried there.
-- **Choices of the session in these, not read by the owner yet:** the fifo's place, that one a killed Drover leaves stays, and
+- **Choices of the session in 0.34.3, not read by the owner yet:** the fifo's place, that one a killed Drover leaves stays, and
   that a signal, SIGURG, calls off the thread that waits for tokens (`topics/linux.md` section 5); that a reading of `/proc` fails only for lack of descriptors or memory, against the reviewer's advice (WK-7).
 - **In release 0.34.2:** a Drover's standard input ends in that Drover, in the spec (job-file.md section 10)
   and in Drover (`process.take_stdin`). How a pipe can be waited for on Windows, and why Drover
@@ -78,7 +87,7 @@ owner's decisions in `topics/owner-decisions.md`.
   fix"; `topics/design-protocol.md`, "Questions and liveness"), each 5 s with Drover's ping. It needs a Drover and a Warden of that release.
 - **Jobs are run sparingly for now** (the owner, 2026-12-30: "run job parts selectively, only to test/try what we directly work on. For
   now."): no whole run of the tests without the owner's word while this stands. A release's check has whole runs, so it is asked for too
-  (0.34.3's was: "Run the check").
+  (0.34.3's was: "Run the check"; 0.35.0's: "Make the release").
 - **The shared services keep no checkout, once each project's job files say so** (stride's request; the owner, 2026-12-30, "Do it now"):
   the declarations in `spec/shared-services.md` have `"cwd": "/"` and the path through `{root}`, at the same `version`. Until every
   project has copied them anew, the checkout of one that has not is kept when its job starts the service. Told on 2026-12-30:
