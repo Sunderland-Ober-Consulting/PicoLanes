@@ -1964,7 +1964,9 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   waited for 5 s, and on Windows a second Ctrl+C cuts the ending short. **A key given twice in one object of a job file is to be an
   error** (SP-6; the same day, "Make it an error"), where 0.35.0 warns: the last one counts, so an `after` could vanish and the run still
   pass, and none of some 2,000 job files read in the projects' checkouts has one. A `wrapper` that is not found stays a warning: its
-  process fails to start anyway, and an earlier one may make it. Chosen over two warnings and over two errors.
+  process fails to start anyway, and an earlier one may make it. Chosen over two warnings and over two errors. **Where Windows does not say
+  who connected,** Warden goes on believing the `pid` of a `hello`, and is to write a line in its log (SE13; the same day, "Believe it and log it");
+  chosen over no line and over refusing the job.
 
 ## Not answered or held
 
