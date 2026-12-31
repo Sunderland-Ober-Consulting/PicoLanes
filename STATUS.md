@@ -144,8 +144,8 @@ owner's decisions in `topics/owner-decisions.md`.
   jobs at once, its two lanes counted. How well it served them was not looked at.
 - **Not tried on real work:** the install manager's `python` alias kept in a project's real job (since 0.24.4, `topics/llvm-cache.md` section 8h).
 
-- **Two more projects run jobs under this machine's Warden, and stay unnamed here:** one is private (`WIP.md`, "What is never
-  done"), and of the other, seen since 2026-12-31, it is not known. Both are told of releases. `drover status` shows them when they run.
+- **Two more projects run jobs under this machine's Warden, and stay unnamed here** (`WIP.md`, "What is never
+  done"; the owner, "Keep it unnamed", of each). Both are told of releases. `drover status` shows them when they run.
 
 ## To look at once they have been used for some days
 

@@ -1248,6 +1248,7 @@ accident, add one line "replaces the choice of DATE to ...".
   stand", the same day).
   **The project that no file here names stays unnamed** (2026-12-31, "Keep it unnamed"): it is private, and its details are not to
   leak to the public. Chosen over naming it.
+  **So does a second one** (2027-01-01, "Keep it unnamed"), seen here since 2026-12-31.
   **Both of z80js's sessions, and a session of the project that no file here names, are told from now on** (2026-12-31, "from now on,
   please"; before it, one of z80js's two).
 - **What a docs site's Node.js tools asked for, all taken** (2026-12-13; the request for their
