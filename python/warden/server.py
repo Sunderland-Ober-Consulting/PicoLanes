@@ -1387,9 +1387,20 @@ class Server:
                 },
             )
             return
+        # The process is watched, and may be ended: it has to be the one that says so (the review
+        # of 0.17.2, SE13; the owner, 2026-12-31, "Mend it"). Not known of a made-up client.
+        said, client = (msg.get("job") or {}).get("pid"), getattr(conn, "client", None)
+        if said is not None and client is not None and said != client:
+            why = "the job says that its Drover is process %s, and process %d says it" % (
+                said,
+                client,
+            )
+            self.say("warden: a `hello` is refused: %s" % why)
+            self._send(conn, {"t": "no", "why": why})
+            return
         known = None
         if back:
-            known = self.swap.take(back["id"], (msg.get("job") or {}).get("pid"))
+            known = self.swap.take(back["id"], said)
             if known is None:
                 self._send(conn, {"t": "no", "why": "%s is not waited for here" % back["id"]})
                 return

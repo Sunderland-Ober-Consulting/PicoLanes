@@ -1608,6 +1608,22 @@ HUNG = (
 class Hung(WardenCase):
     grace = 1.5
 
+    def test_a_job_that_names_another_process_as_its_own_is_refused(self):
+        # The review of 0.17.2, SE13: Warden watched the process a `hello` named, whoever sent
+        # it, and ended it once the connection had been gone for the grace.
+        other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        self.addCleanup(other.wait)
+        self.addCleanup(other.kill)
+        link = Link.connect(self.pipe)
+        self.addCleanup(link.close)
+        job = {"project": "t", "job": "false", "pid": other.pid}
+        got = link.ask({"t": "hello", "v": "proto-1", "job": job})
+        self.assertEqual(got["t"], "no", got)
+        self.assertIn(
+            "its Drover is process %d, and process %d" % (other.pid, os.getpid()), got["why"]
+        )
+        self.assertEqual(list(self.server.jobs), [])
+
     def test_a_job_of_the_test_s_own_process_that_is_lost_does_not_end_the_test(self):
         # `NotThisProcess`: with the real `Processes` this process ended here, with code 3.
         link = Link.connect(self.pipe)

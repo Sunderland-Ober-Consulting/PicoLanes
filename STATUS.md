@@ -62,7 +62,7 @@ owner's decisions in `topics/owner-decisions.md`.
 - **Committed after that, in no release either:** five small findings of the review of 0.17.2 (its head, the row "RU13, SE11"). `--stop` is Warden's
   command, the others Drover's. Run for them: `test_drover`, `test_drover_clock` and `test_posix` in WSL's clone; on Windows `test_drover.Run`, `Follows`
   and `JobFile`, the set clock's, the swaps and the stops. A log's name changes only where two would have been one, or for a process named `lanes`.
-- **And after those:** PL-10 of that review, the usual pipe's name, in Python and in Lookout, whose job passes; `test_installed` whole.
+- **And after those:** PL-10 of that review, the usual pipe's name, in Python and in Lookout, whose job passes; `test_installed` whole. SE13, Warden's: a job's process number is checked; `--skew` whole.
 - **Being put to the owner, one by one:** that the small findings of 0.17.2 that stand be dropped (the same head, "Stand, small" and "Design").
 - **Choices of the session in these, not read by the owner yet:** LANES_TEST_USER, a variable for the tests alone, in `lanebase.user`; that a signal ignored at Drover's start stays ignored (`nohup`), 5 s for what
   cannot be ended, and that on Windows a second Ctrl+C during the ending still cuts it short, as before.

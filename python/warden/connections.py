@@ -14,6 +14,7 @@ import traceback
 from multiprocessing.connection import Listener, PipeListener
 
 from lanebase.awake import now as awake
+from lanebase.win import pipe_client
 
 from . import messages
 from .clock import Clock
@@ -23,6 +24,14 @@ NOT_READING_CLOSE = 60.0  # seconds more after which that client's connection is
 FLUSH = 2.0  # seconds a stopping Warden gives what is still queued to be written
 RETRY = 1.0  # seconds before the pipe is listened on again when a connection could not be taken
 AHEAD = 8  # messages of one connection that may wait for the loop before more of it is read
+
+
+def _client(conn):
+    """The process that connected, or None where it cannot be told, which costs no connection."""
+    try:
+        return pipe_client(conn.fileno())
+    except (AttributeError, OSError, ValueError):
+        return None
 
 
 class Beside(PipeListener):
@@ -135,6 +144,7 @@ class Connections:
                 conn.close()
                 return
             try:
+                conn.client = _client(conn)  # for `Server._hello`
                 out = Outbox(conn, self.clock, self._write_fault)
                 with self._lock:
                     self._out[conn] = out

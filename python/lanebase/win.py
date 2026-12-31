@@ -41,6 +41,7 @@ def kernel():
         ]
         k.TerminateJobObject.argtypes = [ctypes.c_void_p, wintypes.UINT]
         k.CloseHandle.argtypes = [ctypes.c_void_p]
+        k.GetNamedPipeClientProcessId.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.DWORD)]
         k.GetNamedPipeServerProcessId.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.DWORD)]
         k.GetCurrentProcess.restype = ctypes.c_void_p
         k.SetPriorityClass.argtypes = [ctypes.c_void_p, wintypes.DWORD]
@@ -677,6 +678,17 @@ def user_name():
     room = wintypes.DWORD(257)  # UNLEN and the end
     name = ctypes.create_unicode_buffer(room.value)
     return name.value if get(name, ctypes.byref(room)) else None
+
+
+def pipe_client(handle):
+    """The process at the other end of a named pipe's server handle, or None if Windows does not
+    say."""
+    import ctypes
+    from ctypes import wintypes
+
+    pid = wintypes.DWORD(0)
+    ok = kernel().GetNamedPipeClientProcessId(handle, ctypes.byref(pid))
+    return pid.value if ok and pid.value else None
 
 
 def pipe_there(name):
