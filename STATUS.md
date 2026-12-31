@@ -45,7 +45,7 @@ owner's decisions in `topics/owner-decisions.md`.
 2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. Some small changes are built and in
    no release ("In hand"). What else could come is
    under "In hand" and "Open"; none is chosen. The rate of short units is not minded at the moment (the owner,
-   2026-12-31; "later we may tackle it"). Whether the antivirus is to pass git over too is with the owner ("The load that is not
+   2026-12-31; "later we may tackle it"). What the antivirus uses with git passed over too is to be read from the snapshots ("The load that is not
    the units'", below). Held by the owner: a Linux Drover inside
    WSL as a client of the Windows Warden ("Not now", 2026-12-29). Each mend has a test that fails on
    the code before, run on a copy (`topics/testing.md`). Work is started only at the owner's word.
@@ -119,7 +119,8 @@ owner's decisions in `topics/owner-decisions.md`.
   (`topics/short-processes.md`). The antivirus used 1.4 to 3.3
   processors in the snapshots of that day from 10:00; the owner turns it off every few hours and it comes back. Recorded twice on 2026-12-31 (section 4 of
   that file), before and after the owner excluded `D:\wc` and `C:\lt`: 1.6 processors while the brake is on, then 1.2; the scans there are gone, and most of the cost was not in
-  scans. Whether git's program is excluded too, as stride measured, is the owner's to say. Warden's snapshots tell since release 0.32.0, by a right click on a braked lane in Lookout, or
+  scans. The owner has excluded git's own program too, Git for Windows' and SmartGit's
+  (told 2026-12-31 23:15), and removed the obsolete entries: after some hours of work, compare the antivirus in the snapshots with 1.2. Warden's snapshots tell since release 0.32.0, by a right click on a braked lane in Lookout, or
   `drover.monitor.history(None, "causes", start=..., earlier=True)`.
 - **Gathering experience of `--changed`, about a month from 2026-12-27** (the owner: "Let's
   turn it off for daily use. ~50% savings are good, but not good enough to warrant trusting it
