@@ -32,6 +32,8 @@ from .past import SAMPLE
 LAYOUT = 1  # the tables' layout. A file with another one is begun again
 DAYS = 30.0  # days a row is kept after its end
 NAMED = 365.0  # days a name's summary is kept after its last run (owner, 2026-12-11)
+JUMP = 7 * 86400.0  # seconds from the history's last entry to now that may be a wrong date
+HELD = 7 * 86400.0  # seconds after such a jump for which what was kept before it stays
 EVERY = 1.0  # seconds between batches
 BEAT = 10.0  # seconds between notes of "still here" while something runs
 AGAIN = 15.0  # seconds until a file that could not be written is tried again
@@ -175,6 +177,9 @@ class Store:
         self.left_out = 0  # the entries left out for a fault, since this Warden started
         self._faults = {}  # what was being written -> the faults met in it
         self._beat = self._pruned = 0.0
+        self._at = None  # the time at the last look at what is old, or of the last Warden's end
+        self._jump = None  # (the time before a jump of the clock, the time after it): `_trusted`
+        self._aside = []  # the files this Warden has set aside
         self._press_from = 0  # the snapshots after this row may be text; None: none is
         self._stop = threading.Event()
         self._thread = None
@@ -247,11 +252,12 @@ class Store:
             if self._broken or layout not in (0, LAYOUT):
                 if db is not None:
                     db.close()
-                aside = self.path + ".old"
-                for end in ("-wal", "-shm"):
-                    if os.path.exists(self.path + end):
-                        os.remove(self.path + end)
+                aside = self._name_aside()
                 os.replace(self.path, aside)
+                if os.path.exists(self.path + "-wal"):  # what is not in the file itself yet
+                    os.replace(self.path + "-wal", aside + "-wal")
+                if os.path.exists(self.path + "-shm"):
+                    os.remove(self.path + "-shm")
                 self.say(
                     "warden: %s is not a history this release can read; it is set aside as "
                     "%s, and a new one is begun" % (self.path, aside)
@@ -283,6 +289,8 @@ class Store:
                 "update job set went = coalesce((select last from warden "
                 "where warden.n = job.warden), came) where went is null"
             )
+            came = db.execute("select last from warden order by n desc limit 1").fetchone()
+            jump = db.execute("select value from about where name='jump'").fetchone()
             self.warden = db.execute(
                 "insert into warden(began, last, release, pid) values(?, ?, ?, ?)",
                 (now, now, self.release, os.getpid()),
@@ -307,8 +315,24 @@ class Store:
         self.numbered = max(self.numbered, numbered or 0)
         self._jobs, self._open, self._builds, self._names = {}, {}, {}, {}
         self._pruned = 0.0
+        self._at = came[0] if came else None
+        self._jump = tuple(json.loads(jump[0])) if jump else None
         self._press_from = 0
         self._noted = 0
+
+    def _name_aside(self):
+        """The name for a file that is set aside: with the date, so that none is written over (the
+        review of 0.17.2, PL-11). On a disk that damages every file one would come each few
+        seconds: from its third on, a Warden writes over the last it set aside itself."""
+        if len(self._aside) > 1:
+            return self._aside[-1]
+        stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(self.clock()))
+        name, n = "%s.%s.old" % (self.path, stamp), 1
+        while os.path.exists(name):
+            n += 1
+            name = "%s.%s-%d.old" % (self.path, stamp, n)
+        self._aside.append(name)
+        return name
 
     def _bad(self, e):
         """Say what is wrong. A file that is locked or a disk that is full may be well again;
@@ -467,13 +491,43 @@ class Store:
                 raise
             self._beat = now
 
+    def _trusted(self, now):
+        """The time by which what is old is let go of. Where the clock is more than JUMP past the
+        last entry, the date may be wrong, and a month ahead it had the whole history deleted
+        (the review of 0.17.2, PL-11): for HELD from then it is the time before the jump. After
+        that, as after a holiday, it is the clock's again; at once if the clock is set back. It
+        is in the file too, for a Warden that starts meanwhile."""
+        before, self._at = self._at, now
+        if before is not None and now - before > JUMP:
+            held = self._jump is not None and before < self._jump[1] + HELD
+            self._jump = (self._jump[0] if held else before, now)
+            self._db.execute(
+                "insert or replace into about values('jump', ?)", (json.dumps(self._jump),)
+            )
+            self.say(
+                "warden: the date is %d days past the history's last entry. In case it is wrong, "
+                "nothing kept before that is let go of as too old for %d days"
+                % ((now - before) / 86400.0, HELD / 86400.0)
+            )
+        if self._jump is None:
+            return now
+        seen, jumped = self._jump
+        if jumped - 86400.0 <= now < jumped + HELD:
+            return seen
+        self._jump = None
+        self._db.execute("delete from about where name='jump'")
+        return now
+
     def _prune(self, now):
         """Let go of the rows older than `days`, some at a time so that no batch waits long,
         once an hour. A name's summary goes NAMED days after its last run, and not while a row
         has it."""
-        if self.days is None or now - self._pruned < 3600.0:
+        if self.days is None:
             return
-        before, db = now - self.days * 86400.0, self._db
+        trusted = self._trusted(now)
+        if 0 <= now - self._pruned < 3600.0:  # below 0: the clock was set back
+            return
+        before, db = trusted - self.days * 86400.0, self._db
         n = db.execute(
             "delete from held where n in (select n from held where began < ? "
             "and ended < ? limit 2000)",
@@ -493,7 +547,7 @@ class Store:
         if db.execute(
             "delete from unit where coalesce(last, 0) < ? and n not in "
             "(select unit from held where unit is not null)",
-            (now - NAMED * 86400.0,),
+            (trusted - NAMED * 86400.0,),
         ).rowcount:
             self._names = {}  # a name that went is given a row again if it runs
         self._pruned = now

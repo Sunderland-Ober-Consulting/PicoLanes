@@ -6086,6 +6086,10 @@ class Stored(WardenCase):
             time.sleep(0.02)
         return False
 
+    def aside(self):
+        """The histories that were set aside, by name."""
+        return sorted(n for n in os.listdir(self.dir) if re.fullmatch(r"history\.db\..*\.old", n))
+
     def store(self, **more):
         s = self.storing.Store(self.file, "9.9.9", self.log.append, **more)
         s.start()
@@ -6430,7 +6434,7 @@ class Stored(WardenCase):
         self.assertEqual((got["s0"]["w"], got["s0"]["backstop"], len(got["s0"]["rows"])), (3, 2, 3))
         self.assertNotIn("backstop", got["s1"])
         self.assertEqual(self.rows("select what from held where what = 'old'"), [("old",)])
-        self.assertFalse(os.path.exists(self.file + ".old"))
+        self.assertEqual(self.aside(), [])
 
     def test_waits_are_on_disk_also_in_a_file_from_before_them(self):
         # The review of 0.21.2, DS-9. The file as release 0.22.0 made it.
@@ -6549,6 +6553,7 @@ class Stored(WardenCase):
         self.assertEqual(self.rows("select * from slept"), [(1, 200.0, 1200.0)])
 
     def test_the_waits_leave_out_a_sleep_and_a_file_without_them_is_read(self):
+        self.enterContext(mock.patch.object(self.storing, "JUMP", float("inf")))
         import sqlite3
 
         from warden import waits
@@ -6743,7 +6748,8 @@ class Stored(WardenCase):
             s.level(1.0, 3)
             s.close()
             self.assertIsNone(s.why)
-            with open(self.file + ".old") as f:
+            (aside,) = self.aside()
+            with open(os.path.join(self.dir, aside)) as f:
                 self.assertEqual(f.read(), text)
             self.assertEqual(self.rows("select budget from level"), [(3,)])
         # So is a layout this release does not know.
@@ -6755,6 +6761,58 @@ class Stored(WardenCase):
         db.close()
         self.store().close()
         self.assertEqual(self.rows("select budget from level"), [])
+        # Neither is written over (the review of 0.17.2, PL-11).
+        self.assertEqual(len(self.aside()), 2, self.aside())
+
+    def test_a_disk_that_damages_every_file_does_not_fill_with_them(self):
+        s = self.storing.Store(self.file, "9.9.9", self.log.append, clock=lambda: 1.8e9)
+        names = []
+        for _ in range(5):
+            names.append(s._name_aside())
+            open(names[-1], "w").close()
+        self.assertEqual(len(set(names)), 2, names)
+
+    def test_a_date_far_ahead_lets_go_of_nothing_until_it_has_stood_for_a_week(self):
+        # The review of 0.17.2, PL-11: a Warden that ran with the date a month ahead deleted it all.
+        day = 86400.0
+        now = [100 * day]
+
+        def store():
+            return self.store(days=30, clock=lambda: now[0])
+
+        def looked(s):
+            """The writer has looked at what is old since now."""
+            self.assertTrue(self.until(lambda: s._pruned == now[0]))
+
+        s = store()
+        s.job("J-1", ("t", "x", ()), "t:x", "", now[0])
+        s.begin(1, self.rec(began=now[0]), 1)
+        s.end(1, self.rec(began=now[0], to=now[0] + 5, end="done", result="pass", wall=5.0))
+        s.went("J-1", now[0] + 5)
+        s.close()
+        now[0] += 60 * day
+        for _ in range(2):  # by the Warden that starts so, and by the next, which finds no jump
+            s = store()
+            looked(s)
+            s.close()
+            self.assertEqual(len(self.rows()), 1)
+        said = [x for x in self.log if "days past the history's last entry" in x]
+        self.assertEqual(len(said), 1, self.log)
+        # Set right again: the row is a day old, and stays.
+        now[0] -= 59 * day
+        s = store()
+        looked(s)
+        self.assertEqual(len(self.rows()), 1)
+        # The date was right after all: while Warden runs, and a week later the row goes.
+        now[0] += 60 * day
+        looked(s)
+        self.assertEqual(len(self.rows()), 1)
+        now[0] += 6 * day
+        looked(s)
+        self.assertEqual(len(self.rows()), 1)
+        now[0] += 2 * day
+        self.assertTrue(self.until(lambda: not self.rows()))
+        s.close()
 
     def test_a_file_with_a_damaged_page_is_set_aside(self):
         # The review of 0.17.2, PL-3: damage met as the file is opened was never set aside,
@@ -6776,9 +6834,7 @@ class Stored(WardenCase):
             f.seek((page - 1) * size)
             f.write(b"\xff" * size)
         s = self.store()
-        self.assertTrue(
-            self.until(lambda: os.path.exists(self.file + ".old") and s.why is None), self.log
-        )
+        self.assertTrue(self.until(lambda: self.aside() and s.why is None), self.log)
         s.level(1.0, 3)
         s.close()
         self.assertEqual(self.rows("select budget from level"), [(3,)])
@@ -6898,12 +6954,13 @@ class Stored(WardenCase):
         s.level(2.0, 4)
         s.close()
         self.assertEqual(self.rows("select budget from level"), [(4,)])
-        self.assertFalse(os.path.exists(self.file + ".old"))
+        self.assertEqual(self.aside(), [])
         self.assertGreaterEqual(s.picture()["left_out"], 1)
 
     def test_a_name_goes_a_year_after_its_last_run(self):
         # `u` ran once and `v` again after eight months. Warden runs on: a name that went is
         # given a row again when it runs.
+        self.enterContext(mock.patch.object(self.storing, "JUMP", float("inf")))
         day = 86400.0
         now = [100 * day]
         s = self.store(days=30, clock=lambda: now[0])
@@ -6938,6 +6995,7 @@ class Stored(WardenCase):
         )
 
     def test_old_rows_go_and_the_names_stay(self):
+        self.enterContext(mock.patch.object(self.storing, "JUMP", float("inf")))
         day = 86400.0
         now = [100 * day]
         s = self.store(days=30, clock=lambda: now[0])

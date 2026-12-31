@@ -176,7 +176,11 @@ in `spec/monitor.md` section 8d. The tests are `Stored` in `test_warden.py`, and
 - **What can go wrong, and what then:** a file that is locked or a full disk: said once, in the
   log and in the state, and tried again every 15 s, with nothing lost up to 100,000 entries
   and nothing written twice. A damaged file, or one with another layout: set aside as
-  `history.db.old`, and a new one begun. An entry that cannot be written, whatever the fault:
+  `history.db.<date and time>.old`, with its `-wal` if there is one, and a new one begun. Every such file is kept, and nothing
+  removes them; but of more than two in one Warden's life the last is written over. **A date that
+  is wrong** (the owner, 2026-12-31, "Mend both, please."; the review of 0.17.2, PL-11): where the clock is more than
+  a week past the last entry, what is old is judged for a week by the time before the jump (`Store._trusted`;
+  `jump` in the table `about`), and by the clock again after it, or at once if the clock is set back. An entry that cannot be written, whatever the fault:
   that entry alone is left out, and what is left out is counted in the state (`left_out`). A
   fault is in the log with its traceback, the first of each kind of entry, and then at 10, 100
   and 1,000 times. Warden goes on.
@@ -200,8 +204,8 @@ in `spec/monitor.md` section 8d. The tests are `Stored` in `test_warden.py`, and
    many wall times a name keeps (20) is a constant and no setting.
 4. A store is begun again when its tables' layout changes, and not at every release. A column
    more (`backstop`) is put into a file that is there, and the layout's number stays.
-5. What cannot be read is set aside under another name, not deleted; only the last such file
-   is kept.
+5. What cannot be read is set aside under another name, not deleted. **Changed by the owner
+   (2026-12-31):** every such file is kept, where it was the last alone.
 6. An answer has 50,000 records at most, and a longer one is refused. This is so for
    `units` only: `lanes` is added up from any number.
 7. **Changed by the owner (2026-12-11).** Names' summaries stayed for good; they now go a year after

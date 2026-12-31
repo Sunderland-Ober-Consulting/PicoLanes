@@ -1946,7 +1946,9 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   day, "Discard the mends that other mends have taken care of"). **Dropped, one by one:** PL-12, SE12 ("Drop it", each). **Mended, against the
   session's recommendation:** PL-10 ("Mend it"), the usual pipe is named after the account and not by the shell's variables; SE13 ("Mend
   it"), a job that names another process than the one that connected is refused. **Mended with it:** SE10 ("Mend it"), a
-  second `hello` on one connection ends it.
+  second `hello` on one connection ends it. **And against the recommendation:** PL-11 ("Mend both, please."), every history set
+  aside is kept under a dated name, and a clock that jumped far ahead deletes nothing for a week; a week for both was the
+  session's choice, not read yet.
 
 ## Not answered or held
 
