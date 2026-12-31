@@ -74,6 +74,8 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
   backstop on a listed unit: how they are built, and what was measured.
 - [wsl-cpu.md](wsl-cpu.md): CPU time and CPU limits inside WSL, from the same cgroups: how it is
   built, and what was measured.
+- [alone-dispatch.md](alone-dispatch.md): a design, not approved: Warden's rules for a run alone too, or lanes kept for a
+  wide unit there.
 - [linux.md](linux.md): Drover alone on Linux: where it started, what is built for the first
   Linux release (the user's locks, a session for each process, SIGTERM), what is decided and not
   built, and what is not yet put.

@@ -67,7 +67,7 @@ owner's decisions in `topics/owner-decisions.md`.
   history: `test_warden.Stored` whole. FA-11, Drover's. SP-10, the Node
   module's: `--node` whole. RU14, Drover's: the tests of builds and of what follows, and
   `--sim`. SP-9's hint, the checker's.
-- **Being put to the owner, one by one:** that the last two design ideas of 0.17.2, AR-8 and AR-11, be dropped (the same head, "Design"); its small findings are all
+- **Being put to the owner, one by one:** the choices of `topics/alone-dispatch.md` (AR-8 of 0.17.2), and that AR-11 be dropped (the same head, "Design"); its small findings are all
   settled.
 - **Choices of the session in these, not read by the owner yet:** in PL-11, a week for the jump and for the wait after it, and that from the
   third on in one Warden's life a history set aside is written over; LANES_TEST_USER, a variable for the tests alone, in `lanebase.user`; that a signal ignored at Drover's start stays ignored (`nohup`), 5 s for what
