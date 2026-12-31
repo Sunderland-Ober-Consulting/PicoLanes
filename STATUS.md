@@ -45,7 +45,7 @@ owner's decisions in `topics/owner-decisions.md`.
 2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. Some small changes are built and in
    no release ("In hand"). What else could come is
    under "In hand" and "Open"; none is chosen. The rate of short units is not minded at the moment (the owner,
-   2026-12-31; "later we may tackle it"). What the antivirus works on waits for the owner's recording ("The load that is not
+   2026-12-31; "later we may tackle it"). Whether the antivirus is to leave two folders alone is with the owner ("The load that is not
    the units'", below). Held by the owner: a Linux Drover inside
    WSL as a client of the Windows Warden ("Not now", 2026-12-29). Each mend has a test that fails on
    the code before, run on a copy (`topics/testing.md`). Work is started only at the owner's word.
@@ -117,8 +117,9 @@ owner's decisions in `topics/owner-decisions.md`.
   the 28 hours after (section 11, the snapshots added up on 2026-12-31). No one program stands out. The largest part with no name is processes
   too short to be seen, some 2 processors while the brake is on. By short samples of 2026-12-31 they are mostly the jobs' own, and a part is interrupts
   (`topics/short-processes.md`). The antivirus used 1.4 to 3.3
-  processors in the snapshots of that day from 10:00; the owner turns it off every few hours and it comes back. A recipe to record what it works on
-  is in that file, section 4, given to the owner on 2026-12-31: its report is waited for. Warden's snapshots tell since release 0.32.0, by a right click on a braked lane in Lookout, or
+  processors in the snapshots of that day from 10:00; the owner turns it off every few hours and it comes back. Recorded for an hour on 2026-12-31 (section 4 of
+  that file): 1.6 processors while the brake is on, and neither `D:\wc` nor `C:\lt` is excluded, though stride's setup names both. Excluding them is the owner's
+  to do; if they are, compare the snapshots after with that figure. Warden's snapshots tell since release 0.32.0, by a right click on a braked lane in Lookout, or
   `drover.monitor.history(None, "causes", start=..., earlier=True)`.
 - **Gathering experience of `--changed`, about a month from 2026-12-27** (the owner: "Let's
   turn it off for daily use. ~50% savings are good, but not good enough to warrant trusting it

@@ -65,14 +65,25 @@ mean anything.
 day), which fits. So it is most likely the files the jobs write and the programs they build, looked at as they are made; which, is not known. While it works it
 is more than all the short processes. 
 
-**How to tell,** by Windows' own recorder, which this machine has. With the protection on and jobs running, in a PowerShell started as administrator (the
-owner's to run):
+**Recorded for an hour** by the owner, 2026-12-31 15:12 to 16:12, with Windows' own recorder, and read beside Warden's history. The machine was idle for the first ten minutes.
+
+- **What it costs:** 1.6 processors on the average of Warden's 164 snapshots of that hour, a tenth above 2.6, 4.4 at the most. Of stride's own runs, which note it, those with
+  the protection off had 0.00 and the one with it on 1.73 (`defender: cpu:` in its logs).
+- **The scans themselves took 971 s,** by their durations: 0.27 processor over the hour, and at most 0.33 over the fifty busy minutes. So most of the CPU time is not in the scans
+  the recorder times. What it is, is not known, and how far an exclusion of a folder lessens it cannot be said beforehand.
+- **Where the scans' time went:** the checkouts' folder `D:\wc` 48%, Warden's `C:\lt` 30%, the user's own folder 18%, all else 4%.
+- **Neither of the two is excluded now.** stride's documents name both as the machine's setup; its probe found both scanned at 15:42. Its survey of
+  2026-11-17 has the exclusions as `D:\OCP\wc` and below, where the checkouts were then and which is no more. The list itself is read only by an administrator.
+- **What an exclusion is worth is not shown.** That survey found no gain in a run's time, in a comparison it calls confounded, and a run with both folders excluded still had 0.97 processor.
+- One file stands out: the log of the broker of desktops was scanned 3,789 times, 32 s, which looks like a scan for each line written. The broker is
+  not this repository's.
+
+**To record again,** in a PowerShell started as administrator, with the protection on and jobs running (an hour gave 1 GB, and its report took some ten minutes):
 
 ```
-New-MpPerformanceRecording -RecordTo "$env:TEMP\defender.etl" -Seconds 120
+New-MpPerformanceRecording -RecordTo "$env:TEMP\defender.etl" -Seconds 600
 Get-MpPerformanceReport -Path "$env:TEMP\defender.etl" -Overview -TopProcesses 25 -TopPaths 25 -TopPathsDepth 4 -TopExtensions 25 -TopFiles 25 | Out-File "$env:TEMP\defender.txt" -Width 400
-Remove-Item "$env:TEMP\defender.etl"
 ```
 
-The report names folders and files of every project, so it stays out of this repository. What the antivirus is then to leave alone is a matter of security, and
-the owner's to decide and to set.
+The report names folders and files of every project, so it stays out of this repository. What the antivirus is to leave alone is a matter of security, and
+the owner's to decide and to set. Whether it helped is read from Warden's snapshots before and after, no recording needed.
