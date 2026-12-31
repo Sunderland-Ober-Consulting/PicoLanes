@@ -71,8 +71,7 @@ owner's decisions in `topics/owner-decisions.md`.
   and the rows "later" of the review of 0.33.0: WK-6, WK-7 and DV-8 in the package, LK-4's test and LK-6 in Lookout.
   A real ninja, 1.13.2, is in the clone's venv since that day, and the tests that want one pass with it
   and are found by themselves; a real build, of compilers, was not tried there.
-- **Choices of the session in 0.34.3, not read by the owner yet:** the fifo's place, that one a killed Drover leaves stays, and
-  that a signal, SIGURG, calls off the thread that waits for tokens (`topics/linux.md` section 5); that a reading of `/proc` fails only for lack of descriptors or memory, against the reviewer's advice (WK-7).
+- **A choice of the session in 0.34.3, not answered by the owner yet:** that a reading of `/proc` fails only for lack of descriptors or memory, against the reviewer's advice (WK-7).
 - **In release 0.34.2:** a Drover's standard input ends in that Drover, in the spec (job-file.md section 10)
   and in Drover (`process.take_stdin`). How a pipe can be waited for on Windows, and why Drover
   goes on as it does, is in `topics/owner-decisions.md` ("A Drover's standard input ends in that Drover").

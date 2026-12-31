@@ -1969,7 +1969,9 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   who connected,** Warden goes on believing the `pid` of a `hello`, and is to write a line in its log (SE13; the same day, "Believe it and log it");
   chosen over no line and over refusing the job. **LANES_TEST_USER,** which stands in for the account's name in the tests of the usual pipe
   (PL-10), stands; and so does the rule that a change of behaviour which projects can notice is a new version of the text, though it adds no field,
-  as 0.22 and 0.35 were (the same day, "Both stand").
+  as 0.22 and 0.35 were (the same day, "Both stand"). **A ninja build's fifo on Linux** (0.34.3, `topics/linux.md` section 5): its place
+  beside the user's locks, that one a killed Drover leaves stays, and SIGURG to call off the thread that waits for tokens, stand (the same day,
+  "They stand"); chosen over removing those over a day old whose process is gone.
 
 ## Not answered or held
 
