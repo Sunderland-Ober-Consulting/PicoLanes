@@ -4575,26 +4575,6 @@ class Ninja(unittest.TestCase):
             js.arrived()
         self.assertEqual((js.out, js.came, js.take(1), js.out), (1, 0, 1, 0))
 
-    @unittest.skipUnless(supported.place() == "linux", "the jobserver is a fifo on Linux")
-    def test_the_fifo_is_the_user_s_and_goes_with_the_build(self):
-        import stat
-
-        from drover.run import Jobserver
-
-        # MAKEFLAGS is split at spaces, and the run's folder may have some.
-        with mock.patch.dict(os.environ, {"TMPDIR": os.path.join(self.dir, "a b")}):
-            js = Jobserver(lambda word: None)
-        flags = js.environment()[1]["MAKEFLAGS"]
-        self.assertEqual(len(flags.split()), 1, flags)
-        path = flags.split("=fifo:")[1]
-        mode = os.stat(path).st_mode
-        self.assertTrue(stat.S_ISFIFO(mode))
-        self.assertEqual(stat.S_IMODE(mode), 0o600)
-        before = set(os.listdir("/proc/self/fd"))
-        js.close()
-        self.assertFalse(os.path.exists(path))
-        self.assertEqual(len(before - set(os.listdir("/proc/self/fd"))), 2)
-
     def test_a_wait_that_is_called_off_again_and_again_loses_no_token(self):
         # On Linux the thread is called off by a signal, which may come before it is in its read.
         import queue

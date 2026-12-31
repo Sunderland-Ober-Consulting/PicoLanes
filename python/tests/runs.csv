@@ -202,3 +202,6 @@ when,platform,commit,dirty,kind,words,tests,ran,passed,failed,skipped,wall,verdi
 2026-12-31 01:02:46,windows,68f64132f7b7,yes,part,--only tests/test_style.* --only tests/test_docs.* --only tests/test_drover.Ninja.* --only tests/test_warden.Builds.*,941,38,37,0,1,29,PASS,,,,,,
 2026-12-31 01:03:39,windows,68f64132f7b7,yes,part,--only tests/test_style.* --only tests/test_docs.* --only tests/test_release.*,941,35,35,0,0,30,PASS,,,,,,
 2026-12-31 01:04:44,windows,4363fc351d65,yes,part,--only tests/test_style.* --only tests/test_docs.* --only tests/test_release.*,941,35,35,0,0,6,PASS,,,,,,
+2026-12-31 01:19:29,windows,30624780efa7,no,whole,,941,941,910,0,31,873,PASS,,,,,,
+2026-12-31 01:20:34,windows,30624780efa7,yes,part,--only tests/test_style.* --only tests/test_docs.* --only tests/test_release.* --only tests/test_drover.Ninja.* --only tests/test_posix*,941,75,44,1,30,46,FAIL,test_style.Style.test_the_linter_finds_no_mistake,,,,,
+2026-12-31 01:20:52,windows,30624780efa7,yes,part,--only tests/test_style.* --only tests/test_docs.* --only tests/test_release.*,941,35,35,0,0,10,PASS,,,,,,
