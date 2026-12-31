@@ -244,3 +244,4 @@ when,platform,commit,dirty,kind,words,tests,ran,passed,failed,skipped,wall,verdi
 2026-12-31 03:22:32,windows,9eca15a45a71,yes,part,--only tests/test_drover_clock.AloneByWardensRules.* --only tests/test_drover_clock.Port.* --only tests/test_style.*,973,10,9,1,0,15,FAIL,test_drover_clock.AloneByWardensRules.test_a_service_s_lanes_count_only_while_a_unit_uses_it,,,,,
 2026-12-31 03:25:29,windows,9eca15a45a71,yes,part,--only tests/test_docs.* --only tests/test_style.* --only tests/test_release.*,973,35,34,1,0,45,FAIL,test_style.Style.test_the_linter_finds_no_mistake,,,,,
 2026-12-31 03:26:56,windows,9eca15a45a71,yes,part,--only tests/test_docs.* --only tests/test_style.* --only tests/test_release.* --only tests/test_warden.ServiceLanes.test_alone*,973,36,36,0,0,14,PASS,,,,,,
+2026-12-31 03:28:49,windows,bc25d2eaf9ff,yes,part,--only tests/test_docs.* --only tests/test_release.*,973,33,33,0,0,5,PASS,,,,,,

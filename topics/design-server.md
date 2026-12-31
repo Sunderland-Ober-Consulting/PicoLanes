@@ -18,25 +18,25 @@ Where this text and the code differ, the code is what was tried: `python/warden/
 
 | Section | As built |
 |---|---|
-| 1. What it is | Lanes, named resources, services, temporary folders. Not: desktops, the account, the history |
-| 3. Parts | Warden and Drover. Not: Lookout. Warden is started at logon and by the first run that finds none |
+| 1. What it is | Lanes, named resources, services, temporary folders, a history, and Lookout, the window. Not: desktops, the account as section 6 has it |
+| 3. Parts | Warden, Drover and Lookout. Warden is started at logon and by the first run that finds none |
 | 4.1 Offer, go, end | Built, but for process starts and desktops. Ports are held for the job's run, given in `welcome` ([ports.md](ports.md)) |
 | 4.2 The budget | Built, but for learned weights |
 | 4.3 One order | Built as written |
 | 4.4 Wide units, overdraft | Built |
 | 4.5 A ninja build | Built, with three differences in the runner; a job's builds are counted together |
-| 4.6 Unit size | Not built: nothing groups or orders by history |
+| 4.6 Unit size | Nothing groups by history. A job's units are ordered by it, longest chain first ([chain-order.md](chain-order.md)) |
 | 4.7 Pause, drain, waiting | Drain is built (`warden --stop`), and the wait clock. Not: pause |
 | 5. Named resources | Built: scopes, counts, turns, stops, a job's own needs, `stuck`, `unstuck` and the cycle check for what a job holds for its run; `system-load`, a resource of Warden's own that raises the lanes and keeps the free ones in busywork (`system-load.md`). Not: Warden's own list, `wanted`, what a Droverish process `holds` |
 | 5a. Services | Built another way: Warden starts them. Tried on a stand-in, on the LLVM cache server and on tbbroker. A service may hold lanes, which count while a unit that uses it runs (`services.md`) |
 | 5b. Desktops, temporary folders | The job's folder is Warden's. Ports: [ports.md](ports.md). Not: desktops |
-| 6. Progress, the account | Not built; `drover status` shows what Warden knows |
-| 7. History, limits | No history. Limits are Drover's and built: wall time, and CPU time on Windows |
+| 6. Progress, the account | Not built as written; `drover status`, Lookout and the history show what Warden knows |
+| 7. History, limits | A history of 30 days on disk ([history-store.md](history-store.md)): expected times, a job's expected end, the order of its units. Not: learned weights, grouping, limits from it. Limits are Drover's and built: wall time, and CPU time on Windows, on Linux and inside WSL for root |
 | 8.1 Warden absent or lost | A run starts one; a broken pipe ends the job; a silent Warden is waited out by Drover; Warden's sends are off its loop, and a client that does not read is shown and then closed; every duration leaves out a sleep (`lanebase/awake.py`). Not: its priority, the list of who must be gone |
-| 8.2 A Drover dies or hangs | Built on Windows, with Drover's watchdog and Warden's end of a Drover that pinged and sends nothing. Not: inside WSL |
+| 8.2 A Drover dies or hangs | Built on Windows, with Drover's watchdog and Warden's end of a Drover that pinged and sends nothing. Inside WSL a copy is ended by its cgroup, for root, while its Drover lives |
 | 8.4 The session gives up | `drover status`. Not: `drover wait`, the expected duration |
-| 8.5 No Warden on purpose | Built: `--alone` |
-| 10. Lookout | Not built. Designed anew in `lookout.md`, `monitor-api.md` and `history-store.md`, which replace this section's one view; built in steps: the waiting units by name, the lanes by number, the open watch, and the past on request |
+| 8.5 No Warden on purpose | Built: `--alone`, by the rules of section 4 in Drover's own process ([alone-dispatch.md](alone-dispatch.md)); every run on Linux goes so |
+| 10. Lookout | Built, by another design: `lookout.md`, `monitor-api.md` and `history-store.md` replace this section's one view |
 
 ## 1. What it is
 
@@ -51,9 +51,9 @@ Drover, which connects to Warden and stays connected for as long as the run last
 4. brokers **temporary directories**, and takes them back when the job is over; **desktops**
    too, which are not built;
 5. receives a full **account** of what ran, from every job, and shows all jobs in one window
-   (not built);
-6. keeps a **history** of jobs, units and test cases, and uses it to predict and to order (not
-   built).
+   (the window is built, and shows what the grants tell; the account is not);
+6. keeps a **history** of jobs, units and test cases, and uses it to predict and to order (built, but
+   for test cases).
 
 **What it starts and what it ends.** It starts nothing but services, the busywork of system
 load (section 5), and, by way of a run that finds none, the next Warden. It never starts, ends
@@ -90,7 +90,7 @@ most N lanes (`--width N`, section 4.3), and a run may be told never to look for
 | Part | What it is |
 |---|---|
 | Warden | One process: the dispatcher, the brokers, the account and the history. Built as a prototype in Python (`python/warden/`): the dispatcher, named resources, services, temporary folders, a log and a settings file. Its final language is not chosen |
-| Lookout | The stay-on-top window: a separate program that connects like a client and subscribes to Warden's state. Warden runs with it closed. Not built; `python -m drover status --watch` stands in, as a monitor on the open watch (`spec/monitor.md`) |
+| Lookout | The stay-on-top window: a separate program that connects like a client and subscribes to Warden's state. Warden runs with it closed. Built, in C (`lookout/`, [lookout.md](lookout.md)); `python -m drover status --watch` is the same in a terminal, both monitors on the open watch (`spec/monitor.md`) |
 | Drover | The shared runner, one per job: a Python package ([design-runner.md](design-runner.md)) |
 
 **Starting, and staying up.**
@@ -109,11 +109,11 @@ most N lanes (`--width N`, section 4.3), and a run may be told never to look for
 - **Upgrades happen when it is quiet.** `warden --stop` sends `drain`: Warden takes no new job,
   lets the jobs it has finish, then exits, and the command waits for that. A run that meets a
   stopping Warden waits until it has gone and starts the next. `warden --abort` ends Warden and
-  every job under it at once. A change to Warden's code reaches a running Warden only by a stop
-  and a start.
+  every job under it at once. `warden --replace` has another take over while jobs run
+  ([replace-under-jobs.md](replace-under-jobs.md)). A change to Warden's code reaches a running Warden by one of these alone.
 
 **Its settings, and where it keeps things.**
-- `%LOCALAPPDATA%\Lanes\warden.json` has `budget`, `grace`, `temp`, `silence`, `history` and
+- `%LOCALAPPDATA%\Lanes\warden.json` has `budget`, `grace`, `temp`, `silence`, `history`, `ports`, `wall` and
   `brake` ([brake.md](brake.md)). Warden reads it at its start and on `warden --reload`. A file
   that cannot be used starts no Warden. The budget, the grace, the silence and the brake change
   at once; `temp` at the next start.
@@ -132,8 +132,8 @@ most N lanes (`--width N`, section 4.3), and a run may be told never to look for
 - **Files.** What a process inside the app writes under `%LOCALAPPDATA%` lands in the app's own
   copy, and reading a file that exists outside works from inside. So a session can read Warden's
   settings and log and cannot change them, which suits the rule that the settings are the
-  owner's. How Warden and Drover are installed is not chosen: today both run from this
-  repository's checkout, or from a project's submodule of it at a tag.
+  owner's. Warden is installed by release
+  ([installed-warden.md](installed-warden.md)), and Drover runs from a project's submodule of this repository at a tag.
 - **WSL.** Warden's budget covers the virtual machine too: WSL sees all 16 logical processors, so work
   there uses the same cores. A Linux process cannot connect to a Windows server here (NAT mode; mirrored
   networking needs Windows 11). Built: a Windows Drover starts each WSL process through `wsl.exe`
@@ -210,8 +210,8 @@ is why units must be small.
 ### 4.2 What the budget counts
 
 **As built:** the count, the refusal of what cannot fit, a lowered budget and the `budget`
-message to Drover are built. Learned weights are not (there is no history): a weight is what
-the offer declares. Nothing shows "over budget" but the figures in `status`.
+message to Drover are built. Learned weights are not: a weight is what
+the offer declares. Lanes in use above the budget are in `status`, and have rows of their own in Lookout.
 
 - **In use** is the weights of all open grants, plus lanes kept for a wide unit (4.4). (In the
   code: the open grants of every job.
@@ -309,7 +309,7 @@ for the job's other units and holds up nobody. The rules and the reasons are in
 
 ### 4.4 Wide units, tools with a width, and the overdraft
 
-**As built:** all of it, in `dispatch.py`, but what the window was to show. Two details differ
+**As built:** all of it, in `dispatch.py`; what the window shows is in `lookout.md`. Two details differ
 and are marked.
 
 - **A unit with a weight above one starts when that many lanes are free.** There is one rule, and no
@@ -530,7 +530,7 @@ stands still for a paused holder.
 | A copy without a unit is closed, once wanted, after | 30 s | 5 | Not built |
 | A Drover pings every | 5 s | 8.1 | In Drover, `PING_EVERY` |
 | A Drover says Warden is silent after | 10 s; it ends its job after 5 minutes | 8.1 | In Drover, `SILENT_SAY` and `SILENT_END` |
-| A gap in a clock that restarts what it was timing | 2 s | 8.1 | In Drover, `CLOCK_GAP`. Not built in Warden |
+| A gap in a clock that restarts what it was timing | 2 s | 8.1 | In Drover, `CLOCK_GAP`. Warden leaves out a gap of 5 s, below |
 | A Drover that does not read is shown after | 60 s, and closed after 60 s more | 8.1 | In `server.py`, `NOT_READING` and `NOT_READING_CLOSE` |
 | The grace before Warden ends a Drover | 30 s (the owner's) | 8.1, 8.2 | `grace` in the settings file |
 | Warden ends a Drover that pinged and sends nothing after | 5 minutes (the owner's); it is shown after 60 s | 8.2 | `silence` in the settings file, `null` for never; `SILENCE_SHOWN` in `server.py` |
@@ -543,7 +543,8 @@ stands still for a paused holder.
 
 The budget, the allowance, the grace and the silence are the owner's. The rest are the
 designer's guesses. Those in `dispatch.py` run in daily use and none has been tuned; the
-settings file reaches only the budget, the grace, the silence and the temporary root.
+settings file reaches the budget, the grace, the silence, the temporary root and what is no setting of this section: the
+history's days, the ports, the brake and the default wall limit.
 
 ## 5. Named resources
 
@@ -551,8 +552,8 @@ A resource has a name and a count. A lock is a resource of count one.
 
 **As built:** a job holds a tree, or a name, for its whole run exclusively or shared, as its
 header asks (`mode`); a job waiting to hold it exclusively, and a unit on offer that needs a
-place in it, keep later shared jobs waiting. That is in `server.py`, at the job's `welcome`, and
-not in `dispatch.py`. Also built: the three reaches of a declaration, counts and shared holders,
+place in it, keep later shared jobs waiting. That is in `dispatch.py` too (`want`, `admit`), asked before the job's
+`welcome`. Also built: the three reaches of a declaration, counts and shared holders,
 the smaller of two counts, a unit's and a job's lifetime, turns by job, all or none, and both
 kinds of stop, in `dispatch.py` and `server.py`; the cycle check for what a job holds for its
 whole run ("A cycle is found", below); and `system-load`, a resource of Warden's own that no job
@@ -829,8 +830,8 @@ that needs a private desktop still takes one from tbbroker.
 done, lanes in use, the units running by name, what the job waits for and who holds it, and the
 time since its `hello`; `drover status` prints that. It is told a
 job's units by name, and works out which wait, which are held back and the job's total
-(`monitor-api.md` section 6), and it is told a unit's CPU time at its end. It is not told a
-unit's progress, its result's meaning or its cases, and it reckons no expected end. Drover writes every
+(`monitor-api.md` section 6), and it is told a unit's CPU time at its end and every 5 s while it runs. It is not told a
+unit's progress, its result's meaning or its cases. A job's expected end it reckons by the history (section 7). Drover writes every
 unit's result, times and cases to the run's `result.json`.
 
 **Progress** between units needs no messages of its own: Warden started each unit and is told when each
@@ -864,8 +865,9 @@ detailed feedback from everything that runs on its lanes."
 **As built:** Warden keeps each unit's last ten passing wall times in
 memory and shows a unit's expected time and a job's expected end (`monitor-api.md` section 9).
 It also keeps what ran in a SQLite file, and begins with the times that file
-has (`history-store.md` section 8). Nothing else that needs a history is built: no prediction, no order by recorded
-time, no learned weight, no grouping, no limit from history. The limits of the last paragraph are Drover's and are
+has (`history-store.md` section 8). Drover gets its units' times in the `welcome` and offers the longest chain first
+([chain-order.md](chain-order.md)), and a one-lane unit that is short by its times is let through on a lane kept for a wide one. Not built: learned
+weights, grouping, limits from history, test cases. The limits of the last paragraph are Drover's and are
 built.
 
 Per job: project, plan, selection and parameters, checkout, branch, commit, start, end, result, wall time,
@@ -881,8 +883,8 @@ Uses: the expected end shown in the window and in Drover's first line; weights a
 longest chains first, which replaces hand-kept tables of the order and works in a fresh worktree);
 **grouping** of small cases into units (4.6); and trends across projects.
 
-A unit with no history uses the expected time its plan gives, or is unknown. Old names age out. The store's
-format is not chosen; it is Warden's alone.
+A unit with no history uses the expected time its plan gives, or is unknown. Old names age out. The store
+is a SQLite file, and Warden's alone ([history-store.md](history-store.md)).
 
 **Limits.** A job has a total CPU time and a wall time, and a unit may have its own of each; a
 unit with none may use what the job has left (design-runner section 5.6). Drover enforces them,
@@ -890,7 +892,7 @@ since it holds the processes. Warden records which limit ended a unit or a job, 
 is what shows a unit using many times its usual CPU time.
 
 Built in Drover: wall limits; CPU time measured for each process's tree and CPU limits
-enforced, of a unit and of the job, on Windows and inside WSL (`wsl-cpu.md`). A process with slots reports its units'
+enforced, of a unit and of the job, on Windows, on Linux (`linux.md`) and inside WSL (`wsl-cpu.md`). A process with slots reports its units'
 CPU time as they run, and a unit that ends over its limit is `error`. Not built:
 Warden's default limits for a job that names none, the limit from history, and any record at
 Warden of which limit ended what (design-runner 5.6).
@@ -913,8 +915,8 @@ that it throws away every round taken under outside load, and one recorded sweep
 Points 1 and 2 are in the first version. Point 3 stays in the design as a later addition, to be
 decided from the records that points 1 and 2 produce.
 
-**As built:** point 1 on Windows. Point 2 is not: a run's record does not say how busy the
-machine was. Point 4 needs the history.
+**As built:** point 1, on Windows, on Linux and inside WSL for root. Of point 2, the history has the lanes in use as a unit began and
+the machine's load every 10 s, and a run's own record has neither. Points 3 and 4 are not.
 
 ## 8. When things go wrong
 
@@ -1030,7 +1032,8 @@ The connection closes without a goodbye. Warden must not free the job's lanes an
 may still be running.
 
 **As built:** the Windows half, Drover's watchdog, and Warden's end of a Drover that has pinged
-and sends nothing (all below). Not built: everything about WSL.
+and sends nothing (all below). Inside WSL each copy has a cgroup, for a user who is root, by which its Drover ends it and reads
+its CPU time (`wsl-cpu.md`). Not built: what ends it where that Drover was killed.
 
 - **On Windows**, Drover keeps its units in a job object that is ended when Drover goes. Built:
   Drover puts itself in one, so every process it starts is in it, with or without Warden. What
@@ -1078,7 +1081,8 @@ and sends nothing (all below). Not built: everything about WSL.
   ending `wsl.exe` ends a process's session and nothing that has left it (measured). The Linux
   Drover cannot be relied on to end its units, since it is killed with its channel. Proposed,
   untried: each job's Linux side runs in a cgroup of its own, which the Windows Drover, or Warden, ends
-  with `cgroup.kill` by a second short `wsl.exe` call; the same cgroup gives the job's Linux CPU time.
+  with `cgroup.kill` by a second short `wsl.exe` call; the same cgroup gives the job's Linux CPU time (built since for each copy, by
+  the Windows Drover alone).
   Until that is shown to hold, Warden keeps the exclusive resources of a job that used WSL for a settable
   time after its Drover has gone. A job says in its `hello` that it uses WSL. A job started inside WSL
   reaches Warden through a relay, and the process Warden then waits for is the relay; that case is
@@ -1127,12 +1131,11 @@ and the deliberate way out when Warden is broken and something must be run. Not 
 
 **As built:** `python -m drover run JOBFILE --alone`, or the variable `DROVER_STANDALONE`. The
 width is `--width N`, else the variable's number, else three quarters of the logical
-processors. A project-wide or machine-wide resource is then a named mutex of Windows with a
-count of one, seen by other runs alone and not by Warden. Such a run is outside Warden's
-account, which is why `--width N` under Warden exists (4.3). Both are for special circumstances
-only.
-
-Continuous integration on Linux uses neither Warden nor Drover (design-runner section 7a).
+processors. The rules of section 4 decide its starts, in Drover's own process, with this job as the only one
+([alone-dispatch.md](alone-dispatch.md)). A project-wide or machine-wide resource is then a named mutex of Windows, or a lock file on Linux, with a
+count of one between runs, seen by other runs alone and not by Warden. Such a run is outside Warden's
+account, which is why `--width N` under Warden exists (4.3). On Windows both are for special circumstances
+only; on Linux, where there is no Warden, every run goes so by itself, a project's CI among them ([linux.md](linux.md)).
 
 ## 9. Adoption by degrees
 
@@ -1152,15 +1155,13 @@ finds the width it was granted in `DROVER_WIDTH`, so a knob needs no argument of
 Each project's move is made from a session the owner starts in that project.
 
 The prototype is the routine way to
-run. Still open: desktops, memory inside WSL, the history store,
-Lookout.
+run. Still open: desktops, memory inside WSL.
 
 ## 10. Lookout, the window
 
-**As built:** no window. The design that is being built is in `lookout.md`, with three views
-and no controls at first, and replaces the one view described below; its first three steps are
-built: the waiting units by name, the lanes by number, the watch that stays open and,
-of the fourth, the past on request for two hours back.
+**As built:** Lookout, in C (`lookout/`), by the design in `lookout.md`, which has three views
+and no controls, and replaces the one view described below. It shows the waiting units by name, the lanes by
+number and the past, as far back as the history goes.
 `python -m drover status --watch` prints, in a terminal, the budget, the
 lanes in use and the most so far, whether Warden is stopping, each job with its lanes, running
 units and what it waits for, each service, and the folders being removed. Of the controls,
@@ -1186,7 +1187,8 @@ something a paused job holds; the same state as text, for sessions (`drover stat
 - It does not start itself again after a crash: the next run, or the next logon, does.
 - It does not limit memory or disk, though a counted resource can stand in for either.
 - It does not constrain what does not take part: the IDEs the owner runs by hand, the sessions themselves.
-- It does not survive its own restart with jobs in hand.
+- It does not survive its own end with jobs in hand; another can take them over while it runs
+  ([replace-under-jobs.md](replace-under-jobs.md)).
 - It is one machine, one user.
 
 ## 12. Open points
@@ -1200,7 +1202,7 @@ The findings that argue against a decision of the owner's, not acted on, are in
 ### 12b. Not designed, or untried
 
 - **Section 4 has run in a simulator and in daily use** by the projects' jobs. What daily use has
-  not shown: a build beside a wide unit over the pipe, lanes kept for a wide unit. The dispatch text and the code have had no review since the simulator.
+  not shown: a build beside a wide unit over the pipe, lanes kept for a wide unit. The code has been reviewed four times since the simulator (`review-0.17.2.md` and those after it).
 - **A burst is averaged away.** A unit of ten threads for a few seconds learns a weight of three;
   only its declaration says otherwise.
 - **What a timing-sensitive unit gets** beyond a whole lane and no overdraft beside it. A native C
@@ -1210,16 +1212,15 @@ The findings that argue against a decision of the owner's, not acted on, are in
   warns of a directory that is not empty at `done` and records it, also under Warden. Making it a
   failure, by the job's choice, is not built.
 - **A hang that holds a machine-wide resource blocks other jobs** until its own job's wall limit.
-  Suggested: a default wall limit for units that hold one, from history or a setting.
-- **Containment inside WSL** by a cgroup for each job (8.2).
+  A unit that names none, in a job that names none, has the settings' `wall`, 2 hours.
+- **Containment inside WSL** for a user who is not root, and for a job whose Drover was killed (8.2).
 - **Memory and disk** are not budgeted. WSL has 8 GB for every job that uses it; a counted
   resource can stand in.
 - **Services** (section 5a): not tried, more than one service with lanes in one job. Not decided:
   whether a service that dies is started again for the jobs that hold it; whether a service that
   says `"busy": "start"` may stand above the lanes that system load has raised.
 
-Not chosen: Warden's final language (the prototype is Python), the format of its history store,
-and how Warden and Drover are installed. The remaining open points of the design are in
+Not chosen: Warden's final language (the prototype is Python), and how Drover is installed. The remaining open points of the design are in
 design-runner section 11.
 
 ### 12c. Turned up by the comparison with the code

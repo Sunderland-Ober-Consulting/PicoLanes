@@ -31,7 +31,7 @@ Where this text and the code differ, the code is what was tried: `python/warden/
 
 - **Who speaks it:** Drover, once per job; `python -m drover status`; and `python -m warden` with
   `--stop`, `--reload`, `--abort` and `--background`, which ask a listening Warden for its state
-  or give it an order. Lookout, the window, is to speak it and is not built. Nothing else does: a
+  or give it an order. Lookout, the window, speaks it, as a monitor (`spec/monitor.md`). Nothing else does: a
   tool with a runner of its own (vitest) is a process under Drover and never reaches Warden
   itself.
 - **Transport:** the Windows named pipe `\\.\pipe\warden.<user>`, or the name in the variable
@@ -308,7 +308,7 @@ cannot start one and hand it over: a process never leaves the job object it was 
   ping says otherwise, and `done` then says the whole. It costs no wake more, and an earlier Warden ignores it.
   Units inside WSL are not in it: their time is read only for a limit's sake, and at their end.
 - **Not built: `predict`**, which was to return the recorded time and weight of every unit Warden
-  knows for this project and job. There is no history.
+  knows for this project and job. The times are in `welcome` (`times`); no weight is recorded.
 
 ## 3. Warden to Drover
 
