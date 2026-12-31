@@ -54,6 +54,8 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
   no longer a block, and older and newer releases together.
 - [system-load.md](system-load.md): the load Warden makes for a job that asks for
   `system-load`, and what is not tried.
+- [short-processes.md](short-processes.md): whose the processes are that end between two of Warden's readings, and the ways
+  to catch them (a note, nothing built).
 - [brake.md](brake.md): new grants held back while the whole machine is busy, and the dotted
   lanes in Lookout; what it cost, measured; and the snapshots of what kept the machine busy, with the job
   or the Claude session of each process.

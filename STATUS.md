@@ -45,9 +45,8 @@ owner's decisions in `topics/owner-decisions.md`.
 2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. Four small changes are built and in
    no release ("In hand"). What else could come is
    under "In hand" and "Open"; none is chosen. The rate of short units is not minded at the moment (the owner,
-   2026-12-31; "later we may tackle it"). The session's own suggestion, put on 2026-12-31 and not taken up: find out whose the
-   short processes are ("The load that is not the units'", below), beginning with a note of the ways to catch them, what each
-   costs and whether it needs an administrator. Held by the owner: a Linux Drover inside
+   2026-12-31; "later we may tackle it"). The note on the short processes is written ("The load that is not
+   the units'", below), and what to build of it is the owner's to say. Held by the owner: a Linux Drover inside
    WSL as a client of the Windows Warden ("Not now", 2026-12-29). Each mend has a test that fails on
    the code before, run on a copy (`topics/testing.md`). Work is started only at the owner's word.
 3. For work on Lookout, Warden's messages or the history, read `topics/lookout.md` (sections 3, 9
@@ -114,8 +113,9 @@ owner's decisions in `topics/owner-decisions.md`.
   says its session (`topics/brake.md` section 9).
 - **The load that is not the units'** was over half of the machine's in the week to 2026-12-29 (`topics/brake.md` section 8), and 42% in
   the 28 hours after (section 11, the snapshots added up on 2026-12-31). No one program stands out. The largest part with no name is processes
-  too short to be seen, some 2 processors while the brake is on; whose they are is not known, and catching them would take something
-  not built. Warden's snapshots tell since release 0.32.0, by a right click on a braked lane in Lookout, or
+  too short to be seen, some 2 processors while the brake is on. By short samples of 2026-12-31 they are mostly the jobs' own, and a part is interrupts
+  (`topics/short-processes.md`, a note, with the ways to catch them and a recommendation that waits for the owner). The antivirus used 1.4 to 3.3
+  processors in the snapshots of that day from 10:00. Warden's snapshots tell since release 0.32.0, by a right click on a braked lane in Lookout, or
   `drover.monitor.history(None, "causes", start=..., earlier=True)`.
 - **Gathering experience of `--changed`, about a month from 2026-12-27** (the owner: "Let's
   turn it off for daily use. ~50% savings are good, but not good enough to warrant trusting it
