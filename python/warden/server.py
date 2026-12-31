@@ -1364,6 +1364,11 @@ class Server:
                 p["dropped"] = why or ""
 
     def _hello(self, conn, msg):
+        if conn in self.by_conn:
+            # The second job took the connection over, and the first, whose end nobody saw, kept
+            # what it held until Warden ended (the review of 0.17.2, SE10).
+            self._refuse(conn, msg, "a connection has one job, and this one has it")
+            return
         # One that comes from another Warden has its job here already, whatever else goes on.
         back = msg.get("resume")
         if self.draining and not back:

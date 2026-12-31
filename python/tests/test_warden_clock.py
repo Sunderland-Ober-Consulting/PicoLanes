@@ -66,6 +66,21 @@ class Case(unittest.TestCase):
         self.w.say_to(c, t="bye")
 
 
+class SecondHello(Case):
+    def test_a_connection_has_one_job(self):
+        # The review of 0.17.2, SE10: the first job stood as connected for ever, with what it held.
+        c, proc = self.holder()
+        job = {"project": "p", "job": "again", "pid": proc.pid}
+        self.w.say_to(c, t="hello", v="proto-1", job=job)
+        self.assertEqual([j["name"] for j in self.state()["jobs"]], ["p:a"])
+        self.assertTrue(self.w.said("has one job"), self.w.lines)
+        # Its connection is ended, and it goes the way of any job that lost it.
+        self.assertFalse(self.job_state("a")["connected"])
+        proc.exited = True
+        self.w.run(1.0)
+        self.assertFreed()
+
+
 class KeptLanes(Case):
     """Who is let through on a lane kept for a wide unit, by Warden's own history (the owner,
     2026-12-30: "Use the history"). The rule itself: `sim/test_scenarios.py`."""

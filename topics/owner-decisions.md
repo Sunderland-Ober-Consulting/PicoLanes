@@ -1945,7 +1945,8 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   dropped is the session's proposal, gone through one by one (the same day). Those that other mends took care of are closed (the same
   day, "Discard the mends that other mends have taken care of"). **Dropped, one by one:** PL-12 ("Drop it"). **Mended, against the
   session's recommendation:** PL-10 ("Mend it"), the usual pipe is named after the account and not by the shell's variables; SE13 ("Mend
-  it"), a job that names another process than the one that connected is refused.
+  it"), a job that names another process than the one that connected is refused. **Mended with it:** SE10 ("Mend it"), a
+  second `hello` on one connection ends it.
 
 ## Not answered or held
 
