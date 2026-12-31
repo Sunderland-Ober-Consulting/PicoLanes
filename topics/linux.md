@@ -51,7 +51,9 @@ codes, `check`, `try`, `--echo json`, `--logs` and `stop` behaved as on Windows.
   off; one before the job begins ends the run with exit code 2 and no traceback; once the terminal
   has gone, output goes to `/dev/null`; and a signal that was ignored when Drover started stays so,
   as `nohup` has it. A child that cannot be ended within 5 s, as another user's, is named and left
-  (`end_children`; LX-9). Not when Drover is used as a module,
+  (`end_children`; LX-9). **Decided and not built** (the owner, 2026-12-31): a second Ctrl+C during the ending
+  cuts it short, as on Windows, the run's processes killed first; `result.json` may then be missing. SIGTERM and
+  SIGHUP are still passed over then. Not when Drover is used as a module,
   as the tests do, where its process's other children are not its own.
 - **The run's folder** (`lanebase/posix.py`, `temp_base`): `<temp>/drover-<uid>`, made 0700; one
   that is no folder, or another user's, ends the run with one line, nothing started, exit code 2.

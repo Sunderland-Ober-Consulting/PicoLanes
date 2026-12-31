@@ -62,14 +62,13 @@ owner's decisions in `topics/owner-decisions.md`.
   older way removed (`DROVER_ALONE_RULES=own`), goes in the first release after a project has run real jobs
   alone on 0.35.0 or later without harm, a real build of compilers on Linux among them (the owner, 2026-12-31, "After real use").
 - **Choices of the session in 0.35.0, not answered by the owner** (each was in a report of 2026-12-31):
-  - Linux (LX-8, LX-9): a signal ignored as Drover starts stays ignored, as `nohup` has it; what cannot be ended is waited for 5 s. On Windows a second
-    Ctrl+C during the ending still cuts it short, as before;
   - the checker (SP-6): a key given twice and a `wrapper` that is not found are warnings and no errors, since such a file may have run so for long;
   - Warden: where Windows does not say who connected, the `pid` of a `hello` is believed (SE13); a jump of the clock is one of more than a week, and
     what is old is kept for a week after it; from its third on, a Warden writes over the last history it set aside itself (PL-11);
   - LANES_TEST_USER, a variable for the tests alone, in `lanebase.user` (PL-10); and the number 0.35, a new version of the text that adds no field,
     as 0.22 was.
-- **Decided and not built, for the next release:** in a run alone, a unit wider than the width still runs by itself, and Drover says so in a
+- **Decided and not built, for the next release:** on Linux a second Ctrl+C during the ending cuts it short, the run's processes killed first (the owner,
+  2026-12-31; `topics/linux.md`, "Drover as subreaper"). And in a run alone, a unit wider than the width still runs by itself, and Drover says so in a
   line (the owner, 2026-12-31, "Run it, and say so"; `topics/alone-dispatch.md` section 0).
 - **In release 0.34.3:** a ninja build on Linux (`topics/linux.md` section 5),
   and the rows "later" of the review of 0.33.0: WK-6, WK-7 and DV-8 in the package, LK-4's test and LK-6 in Lookout.
