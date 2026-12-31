@@ -62,8 +62,6 @@ owner's decisions in `topics/owner-decisions.md`.
   older way removed (`DROVER_ALONE_RULES=own`), goes in the first release after a project has run real jobs
   alone on 0.35.0 or later without harm, a real build of compilers on Linux among them (the owner, 2026-12-31, "After real use").
 - **Choices of the session in 0.35.0, not answered by the owner** (each was in a report of 2026-12-31):
-  - Warden: a jump of the clock is one of more than a week, and
-    what is old is kept for a week after it; from its third on, a Warden writes over the last history it set aside itself (PL-11);
   - LANES_TEST_USER, a variable for the tests alone, in `lanebase.user` (PL-10); and the number 0.35, a new version of the text that adds no field,
     as 0.22 was.
 - **Decided and not built, for the next release:** a key given twice in one object of a job file is an error, no longer a warning (the owner,

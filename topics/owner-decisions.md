@@ -1957,8 +1957,9 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   ("After real use", the same day; chosen over the next release and over keeping it for good); a service's lanes count only
   while a unit uses it ("Yes, as Warden does"). AR-11 ("Correct those"): what `design-server.md` said wrongly is corrected, chosen over a
   rewrite. The review of 0.17.2 is closed with it. **And against the recommendation:** PL-11 ("Mend both, please."), every history set
-  aside is kept under a dated name, and a clock that jumped far ahead deletes nothing for a week; a week for both was the
-  session's choice, not read yet. **How a signal ends a run** (LX-8, LX-9; the same day, "Change one"): on Linux a second Ctrl+C
+  aside is kept under a dated name, and a clock that jumped far ahead deletes nothing for a week; a week for both, and
+  that a Warden writes over the last it set aside itself from its third on, so that a failing disk is not filled, were the session's choices, and stand
+  ("Both stand", the same day). **How a signal ends a run** (LX-8, LX-9; the same day, "Change one"): on Linux a second Ctrl+C
   during the ending is to cut it short, the run's processes killed first, though `result.json` may then be missing; chosen over passing it over, as
   0.35.0 does, which the session recommended. The rest stands: a signal ignored as Drover starts stays ignored, what cannot be ended is
   waited for 5 s, and on Windows a second Ctrl+C cuts the ending short. **A key given twice in one object of a job file is to be an
