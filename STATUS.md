@@ -22,9 +22,10 @@ owner's decisions in `topics/owner-decisions.md`.
   tbSkiaSVGInterop. On 2026-12-31, after 0.35.0 was made, the submodules in the checkouts of stride, PELoader, tbLauncher, z80js
   and tbIDEAutomation (`ext/PicoLanes`) were at `spec-0.34.3`. Each has GitHub's URL for its submodule, so it gets a tag only once the owner has
   pushed it. Moving a pin is each project's, at the owner's word there.
-- **What the projects were told:** of 0.36.0, on 2027-01-01, and that its tag is not on GitHub yet: stride-42, PELoader-10, tbLauncher-10,
+- **What the projects were told:** of 0.36.0, and then that its tag is on GitHub, on 2027-01-01: stride-42, PELoader-10, tbLauncher-10,
   tbIDEAutomation-10, z80js-11, z80js-10 and two projects no file here names, the second of them for the first time. These are told of each release that is not Warden's
-  alone. Whether their being told of a push too is wanted each time is asked: the owner said yes for 0.34.2, 0.34.3 and 0.35.0, no for 0.34.1.
+  alone. Whether their being told of a push too is wanted each time is asked: the owner said yes for 0.34.2, 0.34.3, 0.35.0 and 0.36.0, no for 0.34.1.
+  stride-10, which was told of 0.35.0, was open again by the second notice and was sent neither: which of stride's two is to be told is asked.
   tbdocs had no session open since 0.33.1, and knows of no later release; tbSkiaSVGInterop and VideoCreator none since 0.29.5.
   Whether a notice was read is not known, and a session's name passes to a new one as it is cleared, so a notice is written
   to stand on its own.
