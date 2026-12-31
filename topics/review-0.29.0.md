@@ -141,7 +141,7 @@ version 0.30 of the text, which the README's first run uses; its tests in `test_
 and `test_docs.Examples` fail on the code before.
 
 **The rest, closed on 2026-12-31** (the owner: "Let's close out the findings from the 0.29 review", then "Yes, start
-mending" on the split the session proposed), committed after release 0.34.3. Each was checked in the code first. Mended,
+mending" on the split the session proposed), in release 0.35.0. Each was checked in the code first. Mended,
 each with a test that fails on the code before. WK-4: a unit that its own job's width holds back keeps no job's hold out
 of a free resource (`_goes_first` and `placed` in `dispatch.py`). WK-5: a thread asks the install manager's alias for its
 interpreter, and the job waits meanwhile (`Services._found`). LX-8: a signal during the ending is passed over, one before the job

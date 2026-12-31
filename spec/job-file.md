@@ -1,6 +1,6 @@
 # The job file
 
-**Version 0.34.** See [README.md](README.md) for status, for what works, and for open points.
+**Version 0.35.** See [README.md](README.md) for status, for what works, and for open points.
 
 A job file is short, static JSON: a header and a list of processes. It also replaces a chained
 command line: a session that needs three commands run one after another writes three plain
@@ -562,7 +562,7 @@ services its units use:
   not run.
 - **In a job run with `--width N`** a service's lanes are not among the N: they count as in any
   job.
-- **With `--alone`** they count in the same way within the run's width, while a unit that uses the service runs (after release 0.34.3;
+- **With `--alone`** they count in the same way within the run's width, while a unit that uses the service runs (since release 0.35.0;
   they came off the width for the whole run). A width that leaves no lane beside a service that is waited for is refused.
 
 ## 6c. A width that follows the lanes
@@ -745,8 +745,8 @@ some lanes and leaves them idle.
   `"start"` may still bring its lanes above the budget.
 - **More lanes than the budget has** in all: the process is not run, and the job fails.
 - **With `--alone`** the lanes come off the run's width. A process that wants more than the whole
-  width runs by itself, and lanes are kept for it once it has waited 5 s, as for any wide unit under Warden (after release
-  0.34.3: it began when nothing else happened to run).
+  width runs by itself, and lanes are kept for it once it has waited 5 s, as for any wide unit under Warden (since release
+  0.35.0: it began when nothing else happened to run).
 - **A unit that a process lists says its own,** since version 0.23 (droverish.md section 3), or the
   process says it for all of them in `defaults`: `"defaults": { "backstop": 2 }`. `w` is then the lanes
   the unit works on, and the rest is as above. An older Drover refuses it in `defaults`, and in a list

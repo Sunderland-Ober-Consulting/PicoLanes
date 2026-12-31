@@ -7,7 +7,7 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## Where things stand
 
-- **The spec is at version 0.34; the newest release is `spec-0.34.3`.** `spec/CHANGES.md` says
+- **The spec is at version 0.35; the newest release is `spec-0.35.0`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.34.3..` lists what is committed since.
 - **Pushed by the owner,** as read with `git ls-remote` on 2026-12-31: every tag up to `spec-0.34.3`
   (commit `56ea88d`), and `main` at `bc25d2e`, with the work since that release.
@@ -54,21 +54,9 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## In hand
 
-- **Committed since 0.34.3, in no release:** the last findings of the review of 0.29.0 (`topics/review-0.29.0.md`, "The rest"). WK-4 and WK-5
-  are Warden's and need a release and a restart; the others are Drover's, on Linux but for one: Ctrl+C before a job begins
-  ends the run with exit code 2 on Windows too, where it was a traceback. A release needs its check, whole runs, so the owner is asked.
-  Run so far: `test_posix`, `test_drover` and `test_drover_clock` in WSL's clone; on Windows the tests of services, swaps, the set clocks and
-  `test_drover.Run`, and `--sim`. No whole run. Its row in `spec/CHANGES.md` is to be written with the release.
-- **Committed after that, in no release either:** five small findings of the review of 0.17.2 (its head, the row "RU13, SE11"). `--stop` is Warden's
-  command, the others Drover's. Run for them: `test_drover`, `test_drover_clock` and `test_posix` in WSL's clone; on Windows `test_drover.Run`, `Follows`
-  and `JobFile`, the set clock's, the swaps and the stops. A log's name changes only where two would have been one, or for a process named `lanes`.
-- **And after those:** PL-10 of that review, the usual pipe's name, in Python and in Lookout, whose job passes; `test_installed` whole. SE13 and SE10, Warden's: a job's process number is checked, and a connection has
-  one job; `--skew` whole for the first. PL-11, Warden's
-  history: `test_warden.Stored` whole. FA-11, Drover's. SP-10, the Node
-  module's: `--node` whole. RU14, Drover's: the tests of builds and of what follows, and
-  `--sim`. SP-9's hint, the checker's. **AR-8: a run alone goes by Warden's rules**
-  (`topics/alone-dispatch.md`), which every run on Linux does; the older way stays for one release (`DROVER_ALONE_RULES=own`), and is then to be
-  removed. Not tried on a project's job.
+- **In release 0.35.0:** what was left of the reviews of 0.29.0 and 0.17.2, each mended, dropped or decided (their heads), and with it **a run alone by
+  Warden's rules** (`topics/alone-dispatch.md`), which every run on Linux is. Not tried on a project's job. Step 5 of that design, the
+  older way removed (`DROVER_ALONE_RULES=own`), is due with the release after this one.
 - **Choices of the session in these, not read by the owner yet:** in PL-11, a week for the jump and for the wait after it, and that from the
   third on in one Warden's life a history set aside is written over; LANES_TEST_USER, a variable for the tests alone, in `lanebase.user`; that a signal ignored at Drover's start stays ignored (`nohup`), 5 s for what
   cannot be ended, and that on Windows a second Ctrl+C during the ending still cuts it short, as before.
@@ -173,7 +161,7 @@ owner's decisions in `topics/owner-decisions.md`.
 ## Open, none of it ordered
 
 - **Several runs on Linux share no budget** (the review of 0.29.0, DE-5): each goes to its own width. A pool of slot locks in
-  the user's lock folder would share it, with no fairness between jobs and no history.
+  the user's lock folder would share it, with no fairness between jobs and no history. Runs alone have Warden's rules since 0.35.0, each for itself.
 - **PicoLanes made public, Drover to run alone on Linux** (the owner, 2026-12-26;
   `topics/owner-decisions.md`, "Making PicoLanes public"). Found in the survey: a launcher project's 48 job
   files need Drover (43 start services from `modules/Warden/services/`), so it has no path

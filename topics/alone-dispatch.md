@@ -1,6 +1,6 @@
 # One set of rules for runs alone too
 
-**Built, steps 1 to 4 of section 4, after release 0.34.3.** The review of 0.17.2 proposed it (AR-8); the owner, 2026-12-31: "Plan it",
+**Built, steps 1 to 4 of section 4, in release 0.35.0.** The review of 0.17.2 proposed it (AR-8); the owner, 2026-12-31: "Plan it",
 then "The whole one". What is written below section 0 is the design as it was put.
 
 ## 0. As built

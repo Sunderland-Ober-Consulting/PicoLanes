@@ -4,7 +4,7 @@ This folder is the contract a project meets to run its builds and tests under Dr
 part of this repository a project needs to read. The reasoning behind it, the inventories and the
 superseded drafts are in `../topics/`; where the two differ, this folder is right.
 
-**Status: version 0.34 of the text, release 0.34.3, tagged `spec-0.34.3`. Its wording is approved
+**Status: version 0.35 of the text, release 0.35.0, tagged `spec-0.35.0`. Its wording is approved
 by the owner up to version 0.17, section 6a of the job file provisionally
 (`../topics/owner-decisions.md`).** A
 session new to this starts at [../README.md](../README.md).
@@ -49,7 +49,7 @@ This text describes Drover working with Warden. **A routine run is under Warden:
 drover run JOBFILE` starts a Warden in the background if none is listening, and `--alone` is the
 exception that runs with none. **On Linux there is no Warden, and a run goes alone by itself**
 (the row "Linux" below). Run alone, the runner decides the starts itself, by the rules Warden
-has (after release 0.34.3), and keeps what runs at once within its width; wherever the files say "Warden allows" or "the lanes on
+has (since release 0.35.0), and keeps what runs at once within its width; wherever the files say "Warden allows" or "the lanes on
 offer", read "the runner's width". A job file and a process written to this text run either way
 as they are.
 
@@ -60,7 +60,7 @@ own width and know nothing of each other, but for the named resources below.
 field that is not built is marked so in its row. Which release brought what is in
 [CHANGES.md](CHANGES.md).
 
-| Part | At 0.34 (release 0.34.3) |
+| Part | At 0.35 (release 0.35.0) |
 |---|---|
 | A run under Warden | On Windows. On Linux a run goes alone by itself (the row "Linux") |
 | CPU time and CPU limits (job-file.md section 5) | On Windows, on Linux, and inside WSL for a user who is root; for another nothing is measured or enforced, with a warning. On Linux since release 0.29.0 (the row "Linux") |
@@ -107,8 +107,8 @@ python -m drover status --json
 It prints **one JSON object on one line** on its standard output, and nothing else there.
 
 ```json
-{"warden": {"release": "0.34.3", "spec": "0.34"},
- "drover": {"release": "0.34.3", "spec": "0.34"},
+{"warden": {"release": "0.35.0", "spec": "0.35"},
+ "drover": {"release": "0.35.0", "spec": "0.35"},
  "state": { ... }}
 ```
 
@@ -124,7 +124,7 @@ It prints **one JSON object on one line** on its standard output, and nothing el
   no lane.
 - **A receiver ignores members it does not know,** here as in a line of Droverish.
 - **Without `--json`** the command prints the same for a person, among what Warden is doing:
-  `Warden is release 0.34.3, of version 0.34 of the specification`.
+  `Warden is release 0.35.0, of version 0.35 of the specification`.
   That text is not specified.
 - **A run does not refuse an older Warden.** `python -m drover run` under a Warden of an older
   release than itself prints one line saying so, puts it among
@@ -149,12 +149,12 @@ It prints **one JSON object on one line** on its standard output, and nothing el
 
 The language of the process interface is called **Droverish**.
 
-**This release is 0.34.3, tagged `spec-0.34.3`. The version of the text is 0.34.** A release
+**This release is 0.35.0, tagged `spec-0.35.0`. The version of the text is 0.35.** A release
 that adds nothing to the text changes Drover, Warden, Lookout or the files under `services/`. What
 each version and release brought is in [CHANGES.md](CHANGES.md), and which version a job file has to
 say for a field is in job-file.md section 1.
 
-- **This Drover speaks 0.1 to 0.34.** A job file that says `"version": "0.1"` and a process
+- **This Drover speaks 0.1 to 0.35.** A job file that says `"version": "0.1"` and a process
   that says `"v": "0.1"` run unchanged, but for the rows of [CHANGES.md](CHANGES.md) marked "Older
   files". A field newer than the version a job file says is refused.
 - **`drover.process` writes the lowest version that has what it sends** in its `listed` line: 0.4,
