@@ -151,9 +151,9 @@ lowered by the next reading, as root only), and seven tests of `test_drover.Run`
 limits that were Windows only (`METERED`). All but the test of a pass stamped ahead, added after
 the plain run, failed on the code before, on a copy in the clone.
 
-## 5. A ninja build, in no release yet
+## 5. A ninja build, in release 0.34.3
 
-Since 2026-12-31 (the owner: "Let's tackle other work that we could start now"), for release 0.34.3.
+Built 2026-12-31 (the owner: "Let's tackle other work that we could start now").
 
 - **The jobserver is a fifo** (`drover/builds.py`, `FifoSemaphore`), a token a byte that lies in it,
   as GNU make 4.4 has it and ninja 1.13 reads it: `--jobserver-auth=fifo:PATH` in `MAKEFLAGS`. The

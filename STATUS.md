@@ -7,8 +7,8 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## Where things stand
 
-- **The spec is at version 0.34; the newest release is `spec-0.34.2`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.34.2..` lists what is committed since.
+- **The spec is at version 0.34; the newest release is `spec-0.34.3`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.34.3..` lists what is committed since.
 - **Pushed by the owner,** as read with `git ls-remote` on 2026-12-31 after the push of 0.34.2: every tag up to `spec-0.34.2`,
   and `main` at `aa84294`, read again later that day.
   `git log origin/main..` lists what is not pushed.
@@ -58,11 +58,10 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## In hand
 
-- **Committed since 0.34.2, for a release 0.34.3 that is not made:** a ninja build on Linux (`topics/linux.md` section 5),
-  and the rows "later" of the review of 0.33.0: WK-6, WK-7 and DV-8 in the package, LK-4's test and LK-6 in Lookout. Run
-  on 2026-12-31: parts of the tests on Windows and in the WSL clone, `--sim` and Lookout's job; no whole run.
+- **In release 0.34.3:** a ninja build on Linux (`topics/linux.md` section 5),
+  and the rows "later" of the review of 0.33.0: WK-6, WK-7 and DV-8 in the package, LK-4's test and LK-6 in Lookout.
   A real ninja, 1.13.2, is in the clone's venv since that day, and the tests that want one pass with it
-  and are found by themselves; a real build, of compilers, was not tried there. The release's row in `spec/CHANGES.md` is to be written with it.
+  and are found by themselves; a real build, of compilers, was not tried there.
 - **Choices of the session in these, not read by the owner yet:** the fifo's place, that one a killed Drover leaves stays, and
   that a signal, SIGURG, calls off the thread that waits for tokens (`topics/linux.md` section 5); that a reading of `/proc` fails only for lack of descriptors or memory, against the reviewer's advice (WK-7).
 - **In release 0.34.2:** a Drover's standard input ends in that Drover, in the spec (job-file.md section 10)
@@ -87,7 +86,7 @@ owner's decisions in `topics/owner-decisions.md`.
   Mended: LK-1 to LK-3, and WK-1 to WK-3, in release 0.33.1. WK-4 and WK-5 in 0.34.0. DV-1, DV-5 and DV-6 in
   0.34.1 (Drover's; the owner, 2026-12-30, "Fix those"). DV-2 to DV-4 and DV-7, the tests' own tools, after it ("Mend the test
   tools"). WK-8, WK-9 and LK-5 after that, at the
-  owner's word, in 0.34.2. Its rows "later" since, in no release yet. None is left.
+  owner's word, in 0.34.2. Its rows "later" in 0.34.3. None is left.
 - **Warden looks for the install manager's launchers in every Drover's place** (the owner, 2026-12-30, "Build it"; `topics/llvm-cache.md`
   section 8h), since release 0.34.1. An idle Drover used 0.15 of a processor and uses none now. It needs
   both: a Warden of the release, which the machine's is, and each project's pin moved to it. Measured on 2026-12-30 over 15 s:
@@ -168,7 +167,7 @@ owner's decisions in `topics/owner-decisions.md`.
   files need Drover (43 start services from `modules/Warden/services/`), so it has no path
   without it. The alone mode's locks, containment
   and CPU time, Windows-only then, are built for Linux since (`topics/linux.md`), and `tool: "ninja"`
-  since 2026-12-31, in no release yet. **The history is filtered twice** (`git filter-repo` 2.47.0, 2026-12-26).
+  since release 0.34.3. **The history is filtered twice** (`git filter-repo` 2.47.0, 2026-12-26).
   The first: the rules file is `WIP.md` throughout, a gitignored `CLAUDE.md` of the line `@WIP.md`
   forwards to it, and no commit message carries a Claude line. The second: 25 notes about other
   projects are in no commit, and names, paths and session names are replaced in every past version

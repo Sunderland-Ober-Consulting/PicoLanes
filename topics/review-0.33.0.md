@@ -81,8 +81,8 @@ Then the tests' own tools (the owner, the same day: "Mend the test tools"), in n
 - **DV-7:** a chosen test that left no note fails the run
   (`test_suite.Verdict.test_a_chosen_test_that_left_no_note_is_missed`).
 
-Then the rows "later" (the owner, 2026-12-31: "Let's tackle other work that we could start now"), for release
-0.34.3, but for Lookout's, which is in none:
+Then the rows "later" (the owner, 2026-12-31: "Let's tackle other work that we could start now"), in release
+0.34.3, but for Lookout's, which no release carries:
 
 - **LK-4** was mended with LK-5: a sample is put after the one before it by time, not after the newest. A test of
   two samples 9.999 s apart among newer ones holds it (`tests.c`), and fails on `past.c` before LK-5.
