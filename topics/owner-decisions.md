@@ -1857,7 +1857,7 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   checkout's `main` when it is behind** (2026-12-27, "Reset it to main"), its stale changes
   discarded: then the 0.29.0 bump. Chosen over a second clone beside it, and over a stash.
 - **A ninja build runs on Linux, by a fifo** (2026-12-31, "Let's tackle other work that we could start now", of a
-  list that named it; `topics/linux.md` section 5). How is the session's choice, not read by the owner yet: the
+  list that named it; `topics/linux.md` section 5). How is the session's choice, which stands (2026-12-31, "They stand"): the
   fifo lies in the folder of the user's locks, one that a killed Drover leaves is not cleaned up, and a signal calls off
   the thread that waits for tokens. A real ninja, 1.13.2, is in the test venv of WSL (the same day, "Install ninja").
 - **The licence is MIT** (2026-12-26, "MIT"), as in the owner's public projects; chosen
