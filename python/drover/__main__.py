@@ -33,6 +33,7 @@ from . import jobfile, launch
 from .drive import TICKS, drive
 from .match import matches
 from .process import take_stdin
+from .run import ENDING
 from .run import run as run_job
 
 ANSWER = 10.0  # seconds `status` waits for Warden's answer
@@ -266,16 +267,45 @@ def cmd_run(a):
             repeat=a.repeat,
             progress=_progress(a),
         )
+    except KeyboardInterrupt:
+        # Outside the job's loop, which takes one itself: while the run waited to begin, as a
+        # rule. It ended with a traceback (the review of 0.29.0, LX-8).
+        ENDING.set()
+        if a.echo != "json":  # whose last object is said already
+            print("drover: interrupted")
+        return 2
     finally:
+        ENDING.set()
         if posix is not None:
             # What the processes left behind, and what came back to Drover from them: ended
             # with the run, as a job object of Windows ends it (topics/linux.md).
             posix.end_all_groups()
-            posix.end_children()
+            left = posix.end_children()
+            if left:
+                print(
+                    "drover: %d process(es) the run left could not be ended: %s"
+                    % (len(left), ", ".join(map(str, left))),
+                    file=sys.stderr,
+                )
 
 
 def _interrupted(signum, frame):
-    raise KeyboardInterrupt
+    """Off Windows, a signal that ends the run. One that comes once the job is being ended is
+    passed over: it broke the ending off, with processes left and no `result.json` (the review of
+    0.29.0, LX-8)."""
+    import signal
+    import stat
+
+    if signum == signal.SIGHUP:
+        # The terminal has gone: what is still said would fail, and end the ending. (`isatty`
+        # says no of one that has gone.)
+        for fd in (1, 2):
+            if stat.S_ISCHR(os.fstat(fd).st_mode):
+                null = os.open(os.devnull, os.O_WRONLY)
+                os.dup2(null, fd)
+                os.close(null)
+    if not ENDING.is_set():
+        raise KeyboardInterrupt
 
 
 def _as_program():
@@ -289,8 +319,10 @@ def _as_program():
     from lanebase import posix
 
     posix.subreaper()
-    for name in ("SIGTERM", "SIGHUP"):
-        signal.signal(getattr(signal, name), _interrupted)
+    for name in ("SIGINT", "SIGTERM", "SIGHUP"):
+        # One that whoever started the run has ignored stays so, as `nohup` does with SIGHUP.
+        if signal.getsignal(getattr(signal, name)) is not signal.SIG_IGN:
+            signal.signal(getattr(signal, name), _interrupted)
     return posix
 
 

@@ -72,6 +72,7 @@ field that is not built is marked so in its row. Which release brought what is i
 | `priority` (section 6f) | On Windows, on Linux, and inside WSL for a user who is root; for another not, with a warning. On Linux by `nice`, since release 0.29.0 |
 | `tool: "ninja"` (section 6a) | On Windows and on Linux. It needs ninja 1.13 or later. On Linux since release 0.34.3; before, such a job file was refused there. Refused for a WSL process |
 | `lock` on a tree request (section 6) | On Windows. Refused on Linux |
+| `ready` by `pipe` on a service (section 6b) | On Windows. Refused on Linux, where there is no such pipe |
 | `follows` (section 6c) | On Windows; inside WSL not tried |
 | `expect` | The unit's expected time: for the order within the job while Warden has no runs of it, for the allowance, and for who is let through on a kept lane, which is only a unit expected to be short. For the last, a unit whose list says none goes by the middle of its last ten passing runs |
 | Jobs that each hold what another waits for (section 6) | Found under Warden. Alone they wait until their wait limits |

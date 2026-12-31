@@ -3094,6 +3094,55 @@ class ServicesAlone(unittest.TestCase):
         return longest
 
 
+class ServicePrograms(ServicesAlone):
+    """The install manager's `python` alias as a service's program (the review of 0.29.0, WK-5)."""
+
+    def test_the_alias_is_asked_for_its_interpreter_beside_the_loop(self):
+        import threading
+
+        from lanebase import command
+
+        asked, answer = [], threading.Event()
+        self.addCleanup(answer.set)
+
+        def slow(path, env=None):
+            key = (path.lower(), (env or {}).get("PYTHON_MANAGER_DEFAULT"))
+            if key not in command._resolved:
+                asked.append(threading.current_thread())
+                answer.wait(0 if threading.current_thread() is threading.main_thread() else 60)
+                command._resolved[key] = path
+            return path
+
+        for name, stand_in in (
+            ("interpreter", slow),
+            ("_alias", lambda path: path.lower() == sys.executable.lower()),
+            ("_resolved", {}),
+        ):
+            patch = mock.patch.object(command, name, stand_in)
+            patch.start()
+            self.addCleanup(patch.stop)
+        decl = self.decl("import sys; print('is listening', flush=True); sys.stdin.read()")
+
+        def want():
+            return self.services.want("m|srv", decl, "J-1", time.monotonic())
+
+        self.assertEqual(want()[0], "wait")
+        self.assertEqual(want()[0], "wait")  # asked once, however often the loop looks
+        deadline = time.time() + 30
+        while not asked and time.time() < deadline:
+            time.sleep(0.01)
+        self.assertEqual(len(asked), 1)
+        self.assertIsNot(asked[0], threading.current_thread())
+        self.assertEqual(self.services.by_key, {})
+        answer.set()
+        deadline = time.time() + 30
+        while want()[0] != "ready" and time.time() < deadline:
+            self.ticks(0.1)
+        self.assertEqual(want()[0], "ready", self.said)
+        self.assertEqual(len(asked), 1)
+        self.assertEqual(self.services.lookups, {})
+
+
 class ServiceEnds(ServicesAlone):
     """What the review of 0.17.2 found in `Services` (SE5, SE6)."""
 

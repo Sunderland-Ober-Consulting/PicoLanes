@@ -75,6 +75,14 @@ fault, 3 if it ran under Warden and Warden was lost, 4 if the job was ended at i
 it was stopped on request. It leaves `result.json`, `lanes.log` and a log for each process.
 `python -m drover status` prints what Warden knows of every job.
 
+**On Windows the first run leaves a Warden running,** which serves the runs after it and keeps its
+log, settings and history in `%LOCALAPPDATA%\Lanes`. `bin\warden.cmd --stop` ends it once its jobs have. It
+runs from the checkout that started it, whose folder cannot be moved or removed meanwhile;
+`bin\warden.cmd --install X.Y.Z`, given in a checkout that has the tag `spec-X.Y.Z`, puts that release in a
+folder of its own, which every later start takes. **In CI give `--alone`,** or set
+`DROVER_STANDALONE` to the width the run is to have (1 is one unit at a time): a run then looks for no Warden and
+starts none, so that nothing outlives the job.
+
 `{python}` is the Python that Drover runs under, so the same file runs on Windows and on Linux,
 also where no `python` is on the `PATH`, as on a stock Ubuntu.
 

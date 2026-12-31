@@ -1295,6 +1295,25 @@ class Stalls(unittest.TestCase):
         d.done("B", 2, 4.0)
         self.assertIsNotNone(d.admit("A", 4.0))
 
+    def test_WK4_a_unit_its_job_s_width_holds_back_keeps_no_job_from_a_free_resource(self):
+        # The review of 0.29.0, WK-4: r stood free for as long as j1 ran.
+        for mode in ("place", "shared"):
+            with self.subTest(mode=mode):
+                d = Warden(Settings(budget=8))
+                d.declare("r")
+                d.hello("J", 0.0, width=1)
+                d.hello("K", 0.0)
+                d.offer("K", 0.0, "k1", needs=["r"])
+                d.offer("J", 0.0, "j1")
+                self.assertEqual(len(gos(d.dispatch(0.0))), 2)
+                d.offer("J", 0.5, "j2", needs=["r"])
+                self.assertEqual(gos(d.dispatch(0.5)), [])
+                d.want("B", 1.0, [("r", mode)])
+                self.assertIsNone(d.admit("B", 1.0))
+                d.done("K", "k1", 2.0)
+                self.assertEqual(gos(d.dispatch(2.0)), [])  # j2: J is at its width
+                self.assertIsNotNone(d.admit("B", 2.0))
+
     def test_DI7_a_job_that_waits_to_hold_a_resource_stops_new_shared_units(self):
         d = Warden(Settings())
         d.declare("gen")

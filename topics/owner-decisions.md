@@ -1802,7 +1802,8 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   kept (the same day, "Run it again"); the newest of a project's two sessions told, as for 0.29.1. **On
   Linux `/proc` is read every half second** ("Every half second"): one thread of the run reads
   every running copy's session together, keeping each process's latest figure, and a unit's end
-  or a limit's check reads once more; a process that lives half a second is counted, a limit is
+  reads once more (a limit's check did too until 2026-12-31, when it was given the last reading: the review
+  of 0.29.0, LX-11); a process that lives half a second is counted, a limit is
   late by half a second at most, and the same reading lowers what is above its level. Chosen
   over reading only when a figure is needed. **SIGTERM and SIGHUP end a
   run as Ctrl+C does** ("As Ctrl+C"): every tree ended at once, `result.json` written as
@@ -1935,6 +1936,10 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   in it: a unit with `retry` left that fails after a stop was asked for is final, and said so.
   **A design for a Linux Drover inside WSL as a client of the Windows Warden is not drafted for
   now** (the same day, "Not now").
+- **The review of 0.29.0 is closed** (2026-12-31, "Let's close out the findings from the 0.29 review"; "Yes, start
+  mending" on the session's split): mended WK-4, WK-5, LX-8, LX-9, LX-11, LX-13 and LX-14; said in the documents LX-5 and
+  DE-4; dropped DE-5 (kept as an open wish), DE-9, DE-10, DE-11, SW-7 and SW-10 (`topics/review-0.29.0.md`). Chosen over
+  going through them one by one.
 
 ## Not answered or held
 

@@ -80,6 +80,14 @@ LOCK = Part(
     other=False,
     lacking="a tree's `lock` is held on Windows only",
 )
+READY_PIPE = Part(
+    row="`ready` by `pipe` on a service",
+    windows=True,
+    linux=False,
+    wsl=None,
+    other=False,
+    lacking="a service that is ready by a named `pipe` is started on Windows only",
+)
 ARTEFACTS = Part(
     row="`artefacts`",
     windows=True,
@@ -112,4 +120,4 @@ INSIDE_WSL = Part(
     other=False,
     lacking="a process inside WSL is started from Windows only",
 )
-PARTS = (CPU, PRIORITY, NINJA, LOCK, ARTEFACTS, LIST, WARDEN, INSIDE_WSL)
+PARTS = (CPU, PRIORITY, NINJA, LOCK, READY_PIPE, ARTEFACTS, LIST, WARDEN, INSIDE_WSL)

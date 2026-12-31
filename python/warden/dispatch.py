@@ -308,9 +308,10 @@ class Warden:
     def _admit_out(self, a, stops):
         def placed(n):
             # A hold for a whole run, taken shared, would keep a unit that waits for a place
-            # out for that whole run: it waits for the unit first, however new the unit is.
+            # out for that whole run: it waits for the unit first, however new the unit is. Not
+            # for one that its own job's width holds back (the review of 0.29.0, WK-4).
             return any(
-                (n, "place") in o.needs
+                (n, "place") in o.needs and not self.over_width(o)
                 for j in self.jobs.values()
                 if not j.paused
                 for o in j.offers
@@ -329,9 +330,11 @@ class Warden:
         it for its run, is to have it first: one unit of each such job, so that the unit does
         not wait for every later job's whole run, nor the later job for a whole queue (owner,
         2026-12-18: "One unit per job"; review of 0.21.2, DS-3). Only a unit that nothing but
-        the resource and lanes holds up, or the resource would stand free for nothing."""
+        the resource and lanes holds up, or the resource would stand free for nothing: so not
+        one that its own job's width holds back (the review of 0.29.0, WK-4)."""
         return any(
             o.held_up.get(name, a.t_offer) < a.t_offer
+            and not self.over_width(o)
             and not self.timing_bars(o)
             and not (o.timing and self.load_taken())
             and (o.width[0] if o.kind == "tool" else o.w) + self._beside(o)

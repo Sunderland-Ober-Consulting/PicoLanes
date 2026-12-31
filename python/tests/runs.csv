@@ -212,3 +212,8 @@ when,platform,commit,dirty,kind,words,tests,ran,passed,failed,skipped,wall,verdi
 2026-12-31 01:38:20,windows,f3d289be39f6,yes,part,--only tests/test_docs.*,941,15,15,0,0,9,PASS,,,,,,
 2026-12-31 01:41:22,windows,d9ac2624cf7e,yes,part,--only tests/test_docs.* --only tests/test_style.* --only tests/test_release.*,941,35,35,0,0,5,PASS,,,,,,
 2026-12-31 01:41:38,windows,d9ac2624cf7e,yes,part,--only tests/test_docs.*,941,15,15,0,0,6,PASS,,,,,,
+2026-12-31 01:49:30,windows,efa0d5f930eb,yes,part,--only tests/test_warden.ServicePrograms.*,953,1,0,1,0,2,FAIL,test_warden.ServicePrograms.test_the_alias_is_asked_for_its_interpreter_beside_the_loop,,,,,
+2026-12-31 01:53:33,windows,efa0d5f930eb,yes,part,--only tests/test_warden.Service* --only tests/test_warden_clock.* --only tests/test_drover_clock.* --only tests/test_drover.Watch.* --only tests/test_installed.* --only tests/test_shared_services.* --only tests/test_drover.JobFile.* --only tests/test_warden.Swaps* --only tests/test_warden.Resources.*,953,311,311,0,0,156,PASS,,,,,,
+2026-12-31 01:58:17,windows,efa0d5f930eb,yes,part,--only tests/test_drover.Run.* --only tests/test_drover.Services* --only tests/test_drover.Echo* --only tests/test_warden.Services.* --only tests/test_warden.Defaults.*,953,140,138,0,2,181,PASS,,,,,,
+2026-12-31 01:59:06,windows,efa0d5f930eb,yes,part,--only tests/test_style.* --only tests/test_docs.* --only tests/test_release.*,953,35,35,0,0,7,PASS,,,,,,
+2026-12-31 01:59:21,windows,efa0d5f930eb,yes,part,--only tests/test_docs.* --only tests/test_style.* --only tests/test_release.*,953,35,35,0,0,7,PASS,,,,,,

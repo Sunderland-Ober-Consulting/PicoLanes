@@ -241,13 +241,19 @@ class Proc:
         #                              was said that it will never list
 
 
+# Set once a job is being ended. A signal that comes after that is passed over where Drover is
+# the program (`__main__`): it would cut the ending short, whose steps the watchdog bounds.
+ENDING = threading.Event()
+
+
 class Watchdog:
     """Ends the process outright when a step of ending the job stands still (design-server 8.2;
     owner, 2026-12-04: "Yes, both"). The path that ends a job ends processes, closes files and
     pipes and removes folders, and any of those can hang; a Drover that hangs there keeps its
     lanes and its resources. A thread of its own looks at the step under way, and when one has
     taken longer than it was given it says so on standard error and ends the process with
-    `code`. The job object then ends what the process started, and Warden sees it exit.
+    `code`. The job object then ends what the process started, and Warden sees it exit; off
+    Windows its processes' sessions are ended first.
 
     The time is counted by the looks of that thread, a look counting for a second at most, so
     that a machine that slept, or a process stopped in a debugger, is not taken for a hang."""
@@ -320,6 +326,11 @@ class Watchdog:
         teller = threading.Thread(target=tell, daemon=True)
         teller.start()
         teller.join(1.0)
+        if os.name != "nt":
+            # No job object ends them here (the review of 0.29.0, LX-8).
+            from lanebase.posix import end_all_groups
+
+            end_all_groups()
         self.die(self.code)
 
 
@@ -2061,6 +2072,10 @@ class Runner(BuildPolicy):
                 )
         if self.lock_files and not supported.LOCK.on():
             return self._refuse(supported.LOCK.lacking)
+        if not supported.READY_PIPE.on():
+            for s in self.job.services:
+                if "pipe" in s.ready:
+                    return self._refuse("service %s: %s" % (s.name, supported.READY_PIPE.lacking))
         self.cpu.note_job()
         self.select()
         for p in self.procs:
@@ -2186,6 +2201,7 @@ class Runner(BuildPolicy):
         except KeyboardInterrupt:
             stopped = "interrupted"
         finally:
+            ENDING.set()
             self.way.wind_up()
             # From here a watchdog ends the process if a step stands still (design-server 8.2).
             self.dog.code = self._ended_code() or 2

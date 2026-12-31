@@ -140,6 +140,21 @@ what this repository's tests need and that on Windows they leave a Warden on the
 version 0.30 of the text, which the README's first run uses; its tests in `test_drover.JobFile`
 and `test_docs.Examples` fail on the code before.
 
+**The rest, closed on 2026-12-31** (the owner: "Let's close out the findings from the 0.29 review", then "Yes, start
+mending" on the split the session proposed), committed after release 0.34.3. Each was checked in the code first. Mended,
+each with a test that fails on the code before. WK-4: a unit that its own job's width holds back keeps no job's hold out
+of a free resource (`_goes_first` and `placed` in `dispatch.py`). WK-5: a thread asks the install manager's alias for its
+interpreter, and the job waits meanwhile (`Services._found`). LX-8: a signal during the ending is passed over, one before the job
+begins gives exit code 2, a closed terminal costs no `result.json`, and the watchdog ends the sessions; found by it, a run under
+`nohup` was ended by the hangup. LX-9: what cannot be ended is waited for 5 s and named. LX-11: a limit's check
+takes the last reading. LX-13: `ready` by `pipe` is refused on Linux, a bare name is not looked for in the process's folder there,
+and a user with no name goes by the number. LX-14: `poll` for `select`. LX-12 was mended by LX-1's mend where Drover is
+the program, and stands where it is a module. Said in the documents: LX-5 (`spec/limits.md`; WSL's kernel has no
+autogroups, so nothing was tried), DE-4 (README.md: a Warden stays, how it is stopped and installed, and CI). Dropped: DE-5, a
+feature, now under "Open" in `STATUS.md`; DE-9, the refusal says why, and less isolation than a benchmark asks for is worse; DE-10
+and DE-11, which argue against decisions that stand; SW-7 and SW-10, with no fault behind them, left to the next
+change of Warden's messages. None is open.
+
 ## Verdict
 
 Warden's everyday paths and the mends of the two earlier reviews hold: no reviewer found a wrong

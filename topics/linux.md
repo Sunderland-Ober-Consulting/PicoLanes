@@ -46,7 +46,12 @@ codes, `check`, `try`, `--echo json`, `--logs` and `stop` behaved as on Windows.
   each reading of `/proc` (`posix.reap`; the review of 0.29.0, LX-1: it was a zombie, which
   `kill -0` takes for running, until the run ended), ends every session and every child
   when the run ends, and takes SIGTERM and SIGHUP as Ctrl+C: every tree ended, `result.json`
-  written as interrupted, exit code 2 (the owner, 2026-12-26). Not when Drover is used as a module,
+  written as interrupted, exit code 2 (the owner, 2026-12-26). **A signal that comes while the job
+  is being ended is passed over** (`run.ENDING`; the review of 0.29.0, LX-8), since it broke the ending
+  off; one before the job begins ends the run with exit code 2 and no traceback; once the terminal
+  has gone, output goes to `/dev/null`; and a signal that was ignored when Drover started stays so,
+  as `nohup` has it. A child that cannot be ended within 5 s, as another user's, is named and left
+  (`end_children`; LX-9). Not when Drover is used as a module,
   as the tests do, where its process's other children are not its own.
 - **The run's folder** (`lanebase/posix.py`, `temp_base`): `<temp>/drover-<uid>`, made 0700; one
   that is no folder, or another user's, ends the run with one line, nothing started, exit code 2.
@@ -72,7 +77,8 @@ first ran under the Linux bootstrap (section 3), and pass.
   true of the session at once, and of what left it only at the run's end.
 - What a process left that keeps no pipe open lives on beside later processes until the run ends,
   as on Windows a copy that left by itself keeps what it left.
-- A Drover ended by SIGKILL, or by its own watchdog (`os._exit`), ends nothing.
+- A Drover ended by SIGKILL ends nothing. Its own watchdog ends each session's first process group, and not
+  a group made inside it.
 
 ## 3. The tests on Linux, in release 0.29.0
 
@@ -107,7 +113,7 @@ process inside WSL of the Windows job. **The first such release is the small one
   found by the first Linux run, which no release has yet: **a unit's standard error before its
   `done`** was lost from its record and given to the next unit, since the read off Windows took
   bytes from the pipe while `ReadPipe.idle` took the pipe as read (`lanebase/win.py`; it waits by
-  `select` now, as on Windows by a read of nothing); and **`drive` never reaped a process it
+  `poll` now, as on Windows by a read of nothing); and **`drive` never reaped a process it
   ended**, which off Windows `Popen` warns of as still running (`drover/drive.py`).
 
 **Tried** in a clone in WSL (`/root/lanes-trial`, as root, with a venv of
@@ -125,7 +131,9 @@ clone in WSL as root.
   with what it has collected of its children. Each process's figure is kept as last seen, also
   once it has gone; one collected by a process of the session went into that one's, and is not
   counted twice. **One thread of the run reads every metered session every half second**
-  (`Reader`, `EVERY`), and a unit's end, a limit's check and the job's total read once more. As a
+  (`Reader`, `EVERY`), and a unit's end and the job's total read once more. A limit's check goes by the last
+  reading (`ProcMeter.latest`; the owner, 2026-12-31; the review of 0.29.0, LX-11): the loop checks at each pass,
+  and a unit that printed all the time had `/proc` walked up to 50 times a second. As a
   copy exits it is read once more before it is collected (`ProcMeter.last`, by `waitid` with
   `WNOWAIT`), so its own last half second is counted. `cpu` limits and the job's are enforced as
   on Windows. **Not counted:** a process that lived and went between two readings and that no

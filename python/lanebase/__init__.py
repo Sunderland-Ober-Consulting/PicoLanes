@@ -92,9 +92,20 @@ def release_key(release):
     return None
 
 
+def user():
+    """The user's name; a user of Linux who has none, as `docker run -u 12345` makes one, by the
+    number (the review of 0.29.0, LX-13)."""
+    try:
+        return getpass.getuser()
+    except (KeyError, OSError):
+        if not hasattr(os, "getuid"):
+            raise
+        return str(os.getuid())
+
+
 def pipe_name():
     """The pipe Warden listens on: WARDEN_PIPE if set, else one for this user."""
-    return os.environ.get("WARDEN_PIPE") or r"\\.\pipe\warden.%s" % getpass.getuser()
+    return os.environ.get("WARDEN_PIPE") or r"\\.\pipe\warden.%s" % user()
 
 
 def connect(pipe):

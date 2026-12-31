@@ -47,6 +47,10 @@ Not to be used: `judge` and `cases` in the job file; `runs`, `fresh`,
 - a run under Warden and a run alone do not see each other's named resources, and a run alone
   holds a shared request exclusively;
 - a stop of Warden cannot be taken back;
+- on a Linux whose kernel groups processes by session (`/proc/sys/kernel/sched_autogroup_enabled` is
+  1, as on many desktops), `nice` may do little against the desktop's other sessions, since each
+  process Drover starts has a session, and so a group, of its own (not tried);
+- on Linux a `cpu` limit is looked at by a reading up to half a second old;
 - two job files in different folders that leave out a service's `cwd` differ in it;
 - a wide unit beside long units still does not start; a suite wider than the budget cannot be
   wrapped whole (15 threads, no width argument, a budget of 12);

@@ -498,6 +498,17 @@ def _pipe_api():
     return _API
 
 
+def _poll(fd, ms):
+    """Off Windows: whether `fd` has bytes to read or has come to its end, waiting `ms` for it, or
+    with None as long as it takes. `select` takes no descriptor above 1023, and such a pipe was
+    taken for ended (the review of 0.29.0, LX-14)."""
+    import select
+
+    look = select.poll()
+    look.register(fd, select.POLLIN)
+    return bool(look.poll(ms))
+
+
 class ReadPipe:
     """A pipe for a child's output that one thread reads while another asks, without waiting,
     whether it is all read (`idle`). On Windows its read end is opened for overlapped I/O: on a
@@ -562,14 +573,12 @@ class ReadPipe:
     def read(self, n):
         """Up to `n` bytes, waiting for them; b"" at the pipe's end. One thread reads."""
         if os.name != "nt":
-            import select
-
             # As on Windows, the wait takes nothing from the pipe: bytes written into a waiting
             # `os.read` left the pipe before it returned, and `idle` took them to be handed on.
             self._gen += 1
             self._waiting = True
             try:
-                select.select([self._h], [], [])
+                _poll(self._h, None)
             except (OSError, ValueError):
                 return b""
             finally:
@@ -621,16 +630,14 @@ class ReadPipe:
         before this call has been read and handed on by that thread. Bytes leave the pipe only
         by a read the thread makes once it has stopped waiting, so a wait that is the same
         before the look and after it (`_gen`) had nothing to take; elsewhere the same, with
-        `select` for the wait and the look."""
+        `poll` for the wait and the look."""
         with self._lock:
             gen = self._gen
             if self._h is None or not self._waiting:
                 return False
             if os.name != "nt":
-                import select
-
                 try:
-                    empty = not select.select([self._h], [], [], 0)[0]
+                    empty = not _poll(self._h, 0)
                 except (OSError, ValueError):
                     return False
             else:

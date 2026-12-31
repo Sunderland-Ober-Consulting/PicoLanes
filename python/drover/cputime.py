@@ -77,11 +77,18 @@ class CpuTime:
         u.meter = None
         return over
 
-    def used(self, u):
+    @staticmethod
+    def _latest(meter):
+        """What a meter says for the look at a limit, made at each pass of the loop: on Linux by
+        its last reading, half a second old at most, since a new one walks all of /proc (the
+        review of 0.29.0, LX-11; the owner, 2026-12-31). A unit's end reads anew (`settle`)."""
+        return getattr(meter, "latest", meter.seconds)()
+
+    def used(self, u, latest=False):
         """CPU seconds of a running unit's present try, or None if they are not known. Inside
-        WSL, by the latest reading (wslcpu.py)."""
+        WSL, by the latest reading (wslcpu.py); with `latest`, on Linux too."""
         if u.meter is not None:
-            now = u.meter.seconds()
+            now = self._latest(u.meter) if latest else u.meter.seconds()
             return None if now is None else max(0.0, now - u.base)
         return u.said
 
@@ -101,7 +108,7 @@ class CpuTime:
     def over(self, u):
         """Whether a running unit is past its limit, and that is enforced."""
         limit = u.spec.cpu
-        used = self.used(u) if limit is not None else None
+        used = self.used(u, latest=True) if limit is not None else None
         return used is not None and used > limit and self.kept(u)
 
     # ------------------------------------------------------------------ what is enforced
@@ -191,19 +198,22 @@ class CpuTime:
 
     # ------------------------------------------------------------------ the job
 
-    def total(self):
-        """CPU seconds of every copy the job has started; None if none was measured."""
+    def total(self, latest=False):
+        """CPU seconds of every copy the job has started; None if none was measured. `latest` as
+        for `used`."""
         total = None
         for p in self.procs:
             for c in p.copies:
-                now = c.meter.seconds() if c.meter is not None else None
+                if c.meter is None:
+                    continue
+                now = self._latest(c.meter) if latest else c.meter.seconds()
                 if now is not None:
                     total = (total or 0.0) + now
         return total
 
     def job_over(self):
         """What ends the job if it is past its limit while it runs, else None."""
-        if self.limit and (self.total() or 0) > self.limit:
+        if self.limit and (self.total(latest=True) or 0) > self.limit:
             return "the job reached its CPU limit of %g s" % self.limit
         return None
 
@@ -235,11 +245,11 @@ class CpuTime:
         # Not "if it keeps to its lanes": a unit of one lane whose tree ran on three processors
         # was ended at three times its limit (2026-12-04).
         due = [
-            self._soonest(now, u.spec.cpu - (self.used(u) or 0.0))
+            self._soonest(now, u.spec.cpu - (self.used(u, latest=True) or 0.0))
             for u in flying
             if u.spec.cpu is not None and u.meter is not None and u.by.spec.host != "wsl"
         ]
-        total = self.total() if self.limit else None
+        total = self.total(latest=True) if self.limit else None
         if total is not None:
             due.append(self._soonest(now, self.limit - total))
         due += [t for t in map(self._ask_at, self._inside()) if t is not None]

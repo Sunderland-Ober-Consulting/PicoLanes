@@ -336,15 +336,23 @@ def _children():
     return out
 
 
-def end_children(rounds=20):
+LEFT_WITHIN = 5.0  # seconds that what is left of the run has to go, at the run's end
+
+
+def end_children():
     """End every child of this process, what came back to it as a subreaper among them, and
     reap them; again while new ones come back, as their own children are handed on. For a
     Drover that is the program, at its end: in a process that is more than Drover it would
-    end that program's children too."""
-    for _ in range(rounds):
+    end that program's children too. Returns the pids of those that have not gone within
+    LEFT_WITHIN, as another user's process, which may not be ended, or one that waits on a disk:
+    the run ends without them (the review of 0.29.0, LX-9)."""
+    import time
+
+    until = time.monotonic() + LEFT_WITHIN
+    while True:
         kids = _children()
-        if not kids:
-            return
+        if not kids or time.monotonic() > until:
+            return kids
         for pid in kids:
             for kill in (os.killpg, os.kill):
                 try:
@@ -353,9 +361,10 @@ def end_children(rounds=20):
                     pass
         for pid in kids:
             try:
-                os.waitpid(pid, 0)
+                os.waitpid(pid, os.WNOHANG)
             except ChildProcessError:
                 pass
+        time.sleep(0.01)
 
 
 # ---------------------------------------------------------------- CPU time and priority, by /proc
@@ -474,6 +483,12 @@ class ProcMeter:
     def seconds(self):
         """CPU seconds the tree has used so far."""
         self.read()
+        with self._lock:
+            return (self.gone + sum(t for t, _ in self.live.values())) / TICK
+
+    def latest(self):
+        """CPU seconds as of the last reading, `EVERY` ago at most, with none made for it: for the
+        look at a limit, which the loop makes at each pass."""
         with self._lock:
             return (self.gone + sum(t for t, _ in self.live.values())) / TICK
 

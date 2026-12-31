@@ -43,7 +43,13 @@ def find(cmd, cwd, path=None):
             if ext and os.path.isfile(full + ext):
                 return full + ext
         return None
-    return shutil.which(cmd, path=path) or shutil.which(cmd, path=cwd)
+    found = shutil.which(cmd, path=path)
+    if not found and os.name == "nt":
+        # Off Windows a bare name is not looked for in the process's folder as it is started,
+        # so that one found there alone would pass the checker and fail to start (the review of
+        # 0.29.0, LX-13).
+        found = shutil.which(cmd, path=cwd)
+    return found
 
 
 def with_env(base, changes):
@@ -83,7 +89,7 @@ def interpreter(path, env=None):
     job object and so are its children."""
     if os.path.basename(path).lower() not in _PYTHONS or not _alias(path):
         return path
-    key = (path.lower(), (env or {}).get("PYTHON_MANAGER_DEFAULT"))
+    key = _key(path, env)
     if key not in _resolved:
         try:
             got = subprocess.run(
@@ -103,6 +109,23 @@ def interpreter(path, env=None):
             found = ""
         _resolved[key] = found if found and os.path.isfile(found) and not _alias(found) else path
     return _resolved[key]
+
+
+def asks(cmd, cwd=None, env=None):
+    """Whether `args` would ask an alias for its interpreter now, which takes a process's start
+    and up to 60 s: one that it has not asked yet. Warden's loop has that done beside it."""
+    if os.name != "nt" or not cmd:
+        return False
+    path = next((v for k, v in (env or {}).items() if k.upper() == "PATH"), None)
+    found = find(cmd[0], cwd or os.getcwd(), path)
+    if not found or os.path.basename(found).lower() not in _PYTHONS or not _alias(found):
+        return False
+    return _key(os.path.abspath(found), env) not in _resolved
+
+
+def _key(path, env):
+    """What an alias's answer goes by: which one it is, and the variable that chooses for it."""
+    return path.lower(), (env or {}).get("PYTHON_MANAGER_DEFAULT")
 
 
 def python_first(env):

@@ -31,8 +31,7 @@ owner's decisions in `topics/owner-decisions.md`.
   Whether a notice was read is not known, and a session's name passes to a new one as it is cleared, so a notice is written
   to stand on its own.
 - **The reviews of 0.17.2, 0.21.2 and 0.29.0 are worked through** (`topics/review-0.17.2.md`,
-  `topics/review-0.21.2.md`, `topics/review-0.29.0.md`): each one's head says what is mended, in which release. What is left of
-  the last is under "In hand".
+  `topics/review-0.21.2.md`, `topics/review-0.29.0.md`): each one's head says what is mended, in which release.
 - **The session's choices up to 0.33.0's build stand** (the owner, 2026-12-29, "They all stand"). Those made in
   building what was decided after that are under "In hand".
 
@@ -55,6 +54,13 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## In hand
 
+- **Committed since 0.34.3, in no release:** the last findings of the review of 0.29.0 (`topics/review-0.29.0.md`, "The rest"). WK-4 and WK-5
+  are Warden's and need a release and a restart; the others are Drover's, on Linux but for one: Ctrl+C before a job begins
+  ends the run with exit code 2 on Windows too, where it was a traceback. A release needs its check, whole runs, so the owner is asked.
+  Run so far: `test_posix`, `test_drover` and `test_drover_clock` in WSL's clone; on Windows the tests of services, swaps, the set clocks and
+  `test_drover.Run`, and `--sim`. No whole run. Its row in `spec/CHANGES.md` is to be written with the release.
+- **Choices of the session in these, not read by the owner yet:** that a signal ignored at Drover's start stays ignored (`nohup`), 5 s for what
+  cannot be ended, and that on Windows a second Ctrl+C during the ending still cuts it short, as before.
 - **In release 0.34.3:** a ninja build on Linux (`topics/linux.md` section 5),
   and the rows "later" of the review of 0.33.0: WK-6, WK-7 and DV-8 in the package, LK-4's test and LK-6 in Lookout.
   A real ninja, 1.13.2, is in the clone's venv since that day, and the tests that want one pass with it
@@ -102,11 +108,6 @@ owner's decisions in `topics/owner-decisions.md`.
   too short to be seen, some 2 processors while the brake is on; whose they are is not known, and catching them would take something
   not built. Warden's snapshots tell since release 0.32.0, by a right click on a braked lane in Lookout, or
   `drover.monitor.history(None, "causes", start=..., earlier=True)`.
-- **Of the review of 0.29.0,** to be weighed as use shows them: DE-4, DE-5, DE-9, DE-10, DE-11, LX-5, LX-8 to
-  LX-14, WK-4 and WK-5 (`topics/review-0.29.0.md`, "Findings, by cause", where each row says whether the session
-  checked it); and SW-7 and SW-10, step 7 of the factoring plan (`topics/review-0.29.0/factoring.md` section 4), which waits
-  for a change to Warden's messages, as the reviewer advised. The plan's other steps are done. A move of code is held to the
-  old by jobs on the set clock run on both (`tests/drover_virtual.py`; 352 for step 6, by a script not kept).
 - **Gathering experience of `--changed`, about a month from 2026-12-27** (the owner: "Let's
   turn it off for daily use. ~50% savings are good, but not good enough to warrant trusting it
   *yet*."; `topics/testing.md`, `topics/owner-decisions.md`). Daily runs are whole runs. One in
@@ -160,6 +161,8 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## Open, none of it ordered
 
+- **Several runs on Linux share no budget** (the review of 0.29.0, DE-5): each goes to its own width. A pool of slot locks in
+  the user's lock folder would share it, with no fairness between jobs and no history.
 - **PicoLanes made public, Drover to run alone on Linux** (the owner, 2026-12-26;
   `topics/owner-decisions.md`, "Making PicoLanes public"). Found in the survey: a launcher project's 48 job
   files need Drover (43 start services from `modules/Warden/services/`), so it has no path

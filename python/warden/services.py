@@ -27,6 +27,7 @@ import json
 import os
 import re
 import subprocess
+import threading
 import time
 
 from lanebase import command
@@ -182,6 +183,7 @@ class Services:
         self.folder, self.say = folder, say
         self.by_key = {}
         self.ending = []  # processes ended and not yet seen to have exited
+        self.lookups = {}  # (key, ident) -> the thread that finds its programs (`_found`)
 
     # ------------------------------------------------------------------ what a job asks
 
@@ -190,6 +192,8 @@ class Services:
         ("no", why)."""
         s = self.by_key.get(key)
         if s is None:
+            if not self._found(key, decl):
+                return "wait", "the interpreter that its `python` stands for is looked up"
             try:
                 s = self._start(key, decl, now)
             except OSError as e:
@@ -255,6 +259,34 @@ class Services:
             s.users.discard(job)
 
     # ------------------------------------------------------------------ starting and ending
+
+    def _found(self, key, decl):
+        """Whether the service's commands can be started with no wait. The Python install manager's
+        alias is asked once for the interpreter it starts, up to 60 s, and on Warden's loop that
+        held every grant and message (the review of 0.29.0, WK-5): a thread asks it, and the job
+        waits meanwhile. Once the thread is over the service is started, whatever it found."""
+        this = (key, ident(decl))
+        thread = self.lookups.get(this)
+        if thread is None:
+            env = command.with_env(os.environ, decl["env"])
+            cmds = [c for c in (decl["run"], decl["stop"]) if c]
+            if not any(command.asks(c, decl["cwd"], env) for c in cmds):
+                return True
+
+            def look():
+                for cmd in cmds:
+                    try:
+                        command.args(cmd, decl["cwd"], env)
+                    except OSError:
+                        pass  # it is said when the command is started
+
+            thread = threading.Thread(target=look, name="find-python", daemon=True)
+            self.lookups[this] = thread
+            thread.start()
+        if thread.is_alive():
+            return False
+        del self.lookups[this]
+        return True
 
     def _start(self, key, decl, now):
         s = Service(key, decl, now)
@@ -539,6 +571,7 @@ class Services:
             return "service %s cannot be taken over: %s" % (g["decl"]["name"], e.strerror or e)
         for s in got:
             self.by_key[s.key] = s
+            self._found(s.key, s.decl)  # its stop command's, before it is needed
             self.say("warden: service %s, process %d, is taken over" % (s.name, s.proc.pid))
         return None
 

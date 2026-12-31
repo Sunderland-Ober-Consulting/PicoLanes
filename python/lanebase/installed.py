@@ -10,10 +10,9 @@ test's, runs the code of the checkout that starts it, unless WARDEN_INSTALLED na
 releases: then that folder's are taken, on any pipe.
 """
 
-import getpass
 import os
 
-from . import release_key
+from . import release_key, user
 
 PARTS = ("warden", "lanebase")  # the packages a release is made of
 
@@ -42,7 +41,7 @@ def listed(where=None):
 
 def usual(pipe):
     """True if `pipe` is the one the machine's Warden listens on."""
-    return pipe.lower() == (r"\\.\pipe\warden.%s" % getpass.getuser()).lower()
+    return pipe.lower() == (r"\\.\pipe\warden.%s" % user()).lower()
 
 
 def newest(pipe):

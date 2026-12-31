@@ -12,6 +12,7 @@ import textwrap
 import threading
 import time
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -323,7 +324,14 @@ class Program(unittest.TestCase):
             json.dump({"project": "t", "job": "posix", "version": "0.17", "processes": [proc]}, f)
         return path
 
-    def drover(self, path, **kw):
+    def drover(self, path, version=None, needs=None, services=None, **kw):
+        more = {"version": version, "needs": needs, "services": services}
+        if any(more.values()):
+            with open(path, encoding="utf-8") as f:
+                job = json.load(f)
+            job.update({k: v for k, v in more.items() if v})
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(job, f)
         env = dict(os.environ, PYTHONPATH=os.path.dirname(HERE), TMPDIR=self.dir)
         env.pop("DROVER_STANDALONE", None)
         return subprocess.Popen(
@@ -425,6 +433,208 @@ class Program(unittest.TestCase):
         self.assertEqual(len(results), 1, out)
         left = self.read_pids()
         self.assertTrue(wait_for(lambda: not any(alive(x) for x in left)), out)
+
+    def result(self):
+        """The path of the run's result.json, or None."""
+        path = os.path.join(self.dir, "logs", "result.json")
+        return path if os.path.exists(path) else None
+
+    # Speaks Droverish, writes its pid, and does not leave when its standard input is closed.
+    STAYS = textwrap.dedent(
+        """\
+        import json, os, sys, time
+        def say(o): print('@drover ' + json.dumps(o), flush=True)
+        say(dict(units=[dict(name='a')]))
+        say(dict(listed=True, v='0.1'))
+        sys.stdin.readline()
+        with open(sys.argv[1], 'w') as f:
+            f.write(str(os.getpid()))
+        time.sleep(60)
+        """
+    )
+
+    def test_a_second_signal_does_not_cut_the_ending_short(self):
+        # The review of 0.29.0, LX-8: it was raised inside the ending, and no result was written.
+        p = self.drover(self.job(self.STAYS, plain=False, leave=2), version="0.19")
+        self.assertTrue(wait_for(self.read_pids, 30))
+        end = time.monotonic() + 30
+        while p.poll() is None and not self.result() and time.monotonic() < end:
+            p.send_signal(signal.SIGTERM)
+            time.sleep(0.2)
+        out, _ = p.communicate(timeout=60)
+        self.assertEqual(p.returncode, 2, out)
+        self.assertTrue(self.result(), out)
+        self.assertNotIn("Traceback", out)
+        self.assertTrue(wait_for(lambda: not any(alive(x) for x in self.read_pids())), out)
+
+    def test_a_signal_before_the_job_begins_ends_the_run_with_2(self):
+        # The review of 0.29.0, LX-8: a traceback, and exit code 130.
+        first = self.drover(self.job(self.LEAVES, env={"LINGER": "60"}), needs=[{"tree": "."}])
+        self.assertTrue(wait_for(lambda: len(self.read_pids()) == 2, 30))
+        second = self.drover(os.path.join(self.dir, "job.json"))
+        said = []
+        for line in second.stdout:
+            said.append(line)
+            if "waiting: " in line:
+                break
+        second.send_signal(signal.SIGTERM)
+        out, _ = second.communicate(timeout=60)
+        out = "".join(said) + out
+        first.send_signal(signal.SIGTERM)
+        first.communicate(timeout=60)
+        self.assertEqual(second.returncode, 2, out)
+        self.assertIn("drover: interrupted", out)
+        self.assertNotIn("Traceback", out)
+
+    def test_a_closed_terminal_ends_the_run_with_its_result_written(self):
+        # The review of 0.29.0, LX-8: what is said after the terminal has gone fails with EIO.
+        import fcntl
+        import pty
+        import termios
+
+        ours, theirs = pty.openpty()
+        path = self.job(self.LEAVES, env={"LINGER": "60"})
+        env = dict(os.environ, PYTHONPATH=os.path.dirname(HERE), TMPDIR=self.dir)
+        env.pop("DROVER_STANDALONE", None)
+        p = subprocess.Popen(
+            [sys.executable, "-m", "drover", "run", path, "--logs", os.path.join(self.dir, "logs")],
+            env=env,
+            stdin=theirs,
+            stdout=theirs,
+            stderr=theirs,
+            start_new_session=True,
+            preexec_fn=lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0),
+        )
+        os.close(theirs)
+        self.assertTrue(wait_for(lambda: len(self.read_pids()) == 2, 30))
+        os.close(ours)
+        self.assertEqual(p.wait(60), 2)
+        self.assertTrue(self.result())
+        self.assertTrue(wait_for(lambda: not any(alive(x) for x in self.read_pids())))
+
+    def test_a_run_under_nohup_outlives_the_hangup(self):
+        path = self.job(self.LEAVES, env={"LINGER": "2"})
+        p = self.drover(path, preexec_fn=lambda: signal.signal(signal.SIGHUP, signal.SIG_IGN))
+        self.assertTrue(wait_for(lambda: len(self.read_pids()) == 2, 30))
+        p.send_signal(signal.SIGHUP)
+        out, _ = p.communicate(timeout=60)
+        self.assertEqual(p.returncode, 0, out)
+
+    def test_the_watchdog_ends_what_the_run_started(self):
+        # The review of 0.29.0, LX-8: with no job object, its `_exit` left them all running.
+        code = (
+            "import sys, time\n"
+            "sys.path.insert(0, sys.argv[1])\n"
+            "import drover.run, drover.start\n"
+            "drover.run.END_STEP = 1.0\n"
+            "drover.start.Copy.end = lambda copy: time.sleep(600)\n"
+            "from lanebase import posix\n"
+            "posix.ProcMeter.end = lambda meter: True\n"
+            "sys.exit(drover.run.run(sys.argv[2], logs=sys.argv[3], warden=False))\n"
+        )
+        stays = (
+            "import os, sys, time\nopen(sys.argv[1], 'w').write(str(os.getpid()))\ntime.sleep(60)\n"
+        )
+        path = self.job(stays)
+        with open(path, encoding="utf-8") as f:
+            job = json.load(f)
+        with open(path, "w", encoding="utf-8") as f:  # the job's limit: its end is the watched one
+            json.dump(dict(job, limits={"wall": 3}), f)
+        said = os.path.join(self.dir, "said")  # a file: what lives on would hold a pipe open
+        with open(said, "w") as f:
+            done = subprocess.run(
+                [sys.executable, "-c", code, os.path.dirname(HERE), path]
+                + [os.path.join(self.dir, "l")],
+                env=dict(os.environ, TMPDIR=self.dir),
+                stdin=subprocess.DEVNULL,
+                stdout=f,
+                stderr=f,
+                timeout=40,
+            )
+        with open(said) as f:
+            out = f.read()
+        self.assertEqual(done.returncode, 2, out)
+        self.assertIn("Drover's watchdog ends the process", out)
+        (pid,) = self.read_pids()
+        self.assertTrue(wait_for(lambda: not alive(pid)), "its unit outlived it")
+
+    def test_what_cannot_be_ended_does_not_hold_the_run_s_end(self):
+        # The review of 0.29.0, LX-9: another user's process, as `sudo` starts one, was waited for.
+        code = (
+            "import subprocess, sys\n"
+            "sys.path.insert(0, sys.argv[1])\n"
+            "from lanebase import posix\n"
+            "child = subprocess.Popen(['sleep', '4'])\n"
+            "def refused(pid, sig): raise PermissionError\n"
+            "posix.os.kill = posix.os.killpg = refused\n"
+            "posix.LEFT_WITHIN = 0.5\n"
+            "print(posix.end_children() == [child.pid], child.poll() is None)\n"
+            "child.wait()\n"
+        )
+        out = subprocess.run(
+            [sys.executable, "-c", code, os.path.dirname(HERE)], capture_output=True, text=True
+        )
+        self.assertEqual(out.stdout.split(), ["True", "True"], out.stderr)
+
+    def test_a_service_that_is_ready_by_a_pipe_is_refused_here(self):
+        # The review of 0.29.0, LX-13: it was not ready within 30 s, whatever it did.
+        path = self.job("open('ran', 'w').close()")
+        ready = {"pipe": r"\\.\pipe\x"}
+        service = {"name": "s", "scope": "job", "run": ["sleep", "60"], "ready": ready}
+        p = self.drover(path, services=[service])
+        out, _ = p.communicate(timeout=60)
+        self.assertEqual(p.returncode, 2, out)
+        self.assertIn("service s: a service that is ready by a named `pipe`", out)
+
+
+@unittest.skipUnless(LINUX, "Linux only")
+class Seams(unittest.TestCase):
+    """What Linux does otherwise than Windows (the review of 0.29.0, LX-13 and LX-14)."""
+
+    def test_a_program_in_the_process_s_folder_alone_is_not_found_by_its_name(self):
+        from lanebase import command
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "a-tool-of-its-own")
+            with open(path, "w") as f:
+                f.write("#!/bin/sh\n")
+            os.chmod(path, 0o755)
+            self.assertIsNone(command.find("a-tool-of-its-own", folder))
+            self.assertTrue(command.find("./a-tool-of-its-own", folder))
+
+    def test_a_user_with_no_name_has_a_pipe_s_name_all_the_same(self):
+        import getpass
+        from unittest import mock
+
+        import lanebase
+        from lanebase import installed
+
+        with mock.patch.object(getpass, "getuser", side_effect=KeyError("uid not found: 12345")):
+            with mock.patch.dict(os.environ):
+                os.environ.pop("WARDEN_PIPE", None)
+                self.assertIn(str(os.getuid()), lanebase.pipe_name())
+                self.assertTrue(installed.usual(lanebase.pipe_name()))
+
+    def test_a_pipe_of_a_high_number_is_read(self):
+        import fcntl
+        import resource
+
+        from lanebase.win import ReadPipe
+
+        soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+        if hard != resource.RLIM_INFINITY and hard < 2048:
+            self.skipTest("this user may not open 2048 files")
+        self.addCleanup(resource.setrlimit, resource.RLIMIT_NOFILE, (soft, hard))
+        resource.setrlimit(resource.RLIMIT_NOFILE, (max(soft, 2048), hard))
+        low, write = os.pipe()
+        high = fcntl.fcntl(low, fcntl.F_DUPFD_CLOEXEC, 1500)
+        os.close(low)
+        pipe = ReadPipe(high, write)
+        self.addCleanup(pipe.close)
+        os.write(write, b"here")
+        self.assertEqual(pipe.read(10), b"here")
+        pipe.close_child()
+        self.assertEqual(pipe.read(10), b"")
 
 
 # A busy loop of `s` CPU seconds, for a process's own code.
@@ -701,6 +911,45 @@ class Levels(unittest.TestCase):
         self.assertNotEqual(code, 0, out)
         self.assertIn("CPU limit of 1 s", out)
         self.assertNotIn("not enforced", out)
+
+    def test_a_limit_s_look_reads_no_proc_of_its_own(self):
+        # The review of 0.29.0, LX-11 (the owner, 2026-12-31): up to 50 passes over /proc a second
+        # for a unit that prints all the time.
+        import drover.run
+
+        chatty = (
+            "import time\nend = time.monotonic() + 3\n"
+            "while time.monotonic() < end:\n    print('x', flush=True)\n    time.sleep(0.002)\n"
+        )
+        path = os.path.join(self.dir, "job.json")
+        unit = {"name": "u", "plain": True, "run": [sys.executable, "-c", chatty]}
+        with open(path, "w") as f:
+            json.dump(
+                {
+                    "project": "t",
+                    "job": "chatty",
+                    "version": "0.17",
+                    "limits": {"cpu": 600},
+                    "processes": [dict(unit, defaults={"cpu": 500})],
+                },
+                f,
+            )
+        real, passes, said = posix.reading, set(), []
+
+        def reading(fresh=0.02):
+            got = real(fresh)
+            passes.add(got[0])
+            return got
+
+        t0 = time.monotonic()
+        with mock.patch.object(posix, "reading", reading):
+            code = drover.run.run(
+                path, warden=False, logs=os.path.join(self.dir, "logs"), say=said.append
+            )
+        took = time.monotonic() - t0
+        self.assertEqual(code, 0, said)
+        # Two a second, and a few as the unit starts and ends.
+        self.assertLess(len(passes), 2 * took + 10)
 
     def test_drive_s_process_runs_below_normal(self):
         from drover.drive import drive
