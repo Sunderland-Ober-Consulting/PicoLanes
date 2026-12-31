@@ -52,7 +52,7 @@ codes, `check`, `try`, `--echo json`, `--logs` and `stop` behaved as on Windows.
   has gone, output goes to `/dev/null`; and a signal that was ignored when Drover started stays so,
   as `nohup` has it. A child that cannot be ended within 5 s, as another user's, is named and left
   (`end_children`; LX-9). **A second Ctrl+C during the ending** cuts
-  it short, as on Windows (the owner, 2026-12-31): the sessions the run started are killed first, by a thread, since what the signal
+  it short, as on Windows (the owner, 2026-12-31; since release 0.36.0): the sessions the run started are killed first, by a thread, since what the signal
   interrupted may hold their lock, and `result.json` may be missing. One within half a second of the first is passed over, since a
   wrapper may pass one key press on twice; so are SIGTERM and SIGHUP, and any signal once the last of the run is being killed. Not when Drover is used as a module,
   as the tests do, where its process's other children are not its own.

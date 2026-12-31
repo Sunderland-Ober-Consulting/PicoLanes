@@ -7,7 +7,7 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## Where things stand
 
-- **The spec is at version 0.35; the newest release is `spec-0.35.0`.** `spec/CHANGES.md` says
+- **The spec is at version 0.36; the newest release is `spec-0.36.0`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.35.0..` lists what is committed since.
 - **Pushed by the owner,** as read with `git ls-remote` on 2026-12-31: every tag up to `spec-0.35.0`,
   and `main` at its commit, `76d0efa`.
@@ -42,8 +42,7 @@ owner's decisions in `topics/owner-decisions.md`.
    whether Warden is up, which release it is, with what budget and which jobs. A
    `python/tests/runs.csv` changed and not committed holds the lines of runs since the last
    commit: commit it (below, "In hand").
-2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. Some small changes are built and in
-   no release ("In hand"). What else could come is
+2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. What else could come is
    under "In hand" and "Open"; none is chosen. The rate of short units is not minded at the moment (the owner,
    2026-12-31; "later we may tackle it"). What the antivirus uses with git passed over too is to be read from the snapshots ("The load that is not
    the units'", below). Held by the owner: a Linux Drover inside
@@ -61,17 +60,9 @@ owner's decisions in `topics/owner-decisions.md`.
   older way removed (`DROVER_ALONE_RULES=own`), goes in the first release after a project has run real jobs
   alone on 0.35.0 or later without harm, a real build of compilers on Linux among them (the owner, 2026-12-31, "After real use").
 - **The session's choices in 0.35.0 and 0.34.3 are answered, one by one** (the owner, 2026-12-31; `topics/owner-decisions.md`): what they changed is next.
-- **Built after 0.35.0 and in no release yet** (the owner, 2026-12-31, "Build them"; `topics/owner-decisions.md`). By the rule for versions the next
-  release is 0.36, and its row in `spec/CHANGES.md` is to say these, the first under "Older files":
-  - a key given twice in one object of a job file is an error, no longer a warning (Drover);
-  - Warden writes a line in its log for a job whose process Windows did not name, and believes it as before (Warden);
-  - on Linux a second Ctrl+C during the ending cuts it short, what the run started killed first (Drover; `topics/linux.md`);
-  - in a run alone, a warning says that a unit is wider than the width and runs by itself, and of one above the limit of `timing` (Drover).
-  Each has a test that fails on the code before. Parts of the tests were run, on Windows and in the WSL clone, and no whole run.
-  And after them, in Warden and Lookout (the owner, 2026-12-31, "Build the two cheap improvements"; `topics/short-processes.md`): a snapshot of what kept the
-  machine busy has the processes that ended between its two ends, where a reading had them, and `interrupts` as a member of its own, so that `unseen` is less.
-  Of the four: put to the owner before they were built, and not objected to: SIGTERM and SIGHUP are still passed over during the ending; a second Ctrl+C within half a
-  second of the first does not count; the older way alone gives no warning. **The session's choice, not answered:** the warning is given for the
+- **In release 0.36.0** (the owner, 2026-12-31, "Build them", "Build the two cheap improvements" and "Make the release"; `spec/CHANGES.md`): the error for a key given twice, Warden's log line
+  for a job whose process Windows did not name, the second Ctrl+C on Linux, the warning of a unit too wide for a run alone, and the snapshots that have what
+  ended between two readings, with interrupts by themselves. **The session's choice, not answered:** the warning is given for the
   first such unit of each process, not for every one.
 - **In release 0.34.3:** a ninja build on Linux (`topics/linux.md` section 5),
   and the rows "later" of the review of 0.33.0: WK-6, WK-7 and DV-8 in the package, LK-4's test and LK-6 in Lookout.

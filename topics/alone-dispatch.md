@@ -10,7 +10,7 @@ then "The whole one". What is written below section 0 is the design as it was pu
   `Alone` does before and after.
 - **A unit wider than the width still runs by itself:** it asks for the whole width. One of priority `timing` that wants more than
   the limit runs beside no other such unit, as before. A warning says so in both cases (the owner, 2026-12-31, "Run it, and say
-  so"), for the first such unit of each process, since hundreds may be as wide. The older way says nothing.
+  so"; since release 0.36.0), for the first such unit of each process, since hundreds may be as wide. The older way says nothing.
 - **A service's lanes count while a unit that uses it runs** (section 5, 3; the owner, 2026-12-31: "Yes, as Warden does"). Where it says
   `"busy": "start"`, the run stands above its width meanwhile. A width that leaves no lane beside a service that is waited for is refused, as before.
 - **A resource another run holds** is looked for at each pass that wants it, at most a second apart, and taken before the rules are asked,

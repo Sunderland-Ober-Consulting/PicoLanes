@@ -2,7 +2,7 @@
 
 A note, asked for by the owner (2026-12-31, "Write the note"): whose the processes are that begin and end between two of
 Warden's readings, the ways to catch them, what each costs, and whether it needs an administrator. **Ways A and B are built** (the owner, 2026-12-31, "Build the two cheap
-improvements"; `causes.compare`, `win.interrupt_time`), and in no release yet; the rest is not. What the
+improvements"; `causes.compare`, `win.interrupt_time`), in release 0.36.0; the rest is not. What the
 readings are is in [brake.md](brake.md) sections 9 to 11, where these processes are the `unseen` of a snapshot: 2.2 processors on the
 average of 28 hours while the brake was on.
 

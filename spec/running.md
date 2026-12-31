@@ -1,6 +1,6 @@
 # Running a job
 
-**Version 0.35.** See [README.md](README.md) for status, for what works, and for open points.
+**Version 0.36.** See [README.md](README.md) for status, for what works, and for open points.
 
 This file is for whoever starts Drover, by hand or from a script: the commands, their exit
 codes, where a run leaves its logs, and `result.json` member by member. What a job file says is
@@ -255,4 +255,4 @@ A plain process is one unit, named by the process alone. A selected unit whose `
   since the job began, is not run; one above a budget that was lowered while its job ran waits. The
   lanes that system load raises count only for a job that asks for the load itself. A unit wider than
   the lanes of a job run with `--width N` is not run either. **In a run alone** a unit wider than the width runs by itself,
-  on fewer lanes than it was written for, and a warning says so, for the first of each process.
+  on fewer lanes than it was written for, and since release 0.36.0 a warning says so, for the first of each process.

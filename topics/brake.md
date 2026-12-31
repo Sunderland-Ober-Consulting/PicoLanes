@@ -161,7 +161,7 @@ back shows which processes caused it. The contract is `spec/monitor.md` section 
 - **No command line is read, and no other program's environment:** both may hold a key or a token. So a script shows
   as its `python.exe`.
 - **Not seen:** a process that began and ended between two readings. What the machine was busy with
-  beyond the processes read is said as `unseen`, 0.5 to 3.7 processors where tried. After release 0.35.0 a process that only the
+  beyond the processes read is said as `unseen`, 0.5 to 3.7 processors where tried. Since release 0.36.0 a process that only the
   reading in the middle of the 2 s has is seen too, and interrupts are a figure of their own (`short-processes.md`). Work inside WSL
   is one process, `vmmem`, with no owner.
 - **Kept** for two hours in memory and in the history's table `cause` for as long as its records.

@@ -966,7 +966,7 @@ static void test_what_kept_the_machine_busy(void)
     CHECK(strcmp(line[5].what, "bash.exe  Claude session stride-10") == 0 && strcmp(line[5].much, "0.1") == 0);
     CHECK(strcmp(line[6].what, "other processes") == 0 && strcmp(line[6].much, "0.8") == 0);
     CHECK(strcmp(line[7].what, "processes that had ended, and interrupts") == 0);
-    /* A Warden after 0.35.0 says the interrupts by themselves. */
+    /* A Warden of 0.36.0 says the interrupts by themselves. */
     CHECK(session_ask_causes(&s, 4990, 0, 5000));
     CHECK(!hear(&s, "{\"t\": \"history\", \"key\": \"why4\", \"what\": \"causes\", \"causes\": ["
                     "{\"at\": 4991, \"processors\": 16, \"busy\": 14.9, \"interrupts\": 0.4, \"unseen\": 0.3, \"processes\": []}]}", 5000));

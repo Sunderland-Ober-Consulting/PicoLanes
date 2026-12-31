@@ -1,10 +1,10 @@
 # The job file
 
-**Version 0.35.** See [README.md](README.md) for status, for what works, and for open points.
+**Version 0.36.** See [README.md](README.md) for status, for what works, and for open points.
 
 A job file is short, static JSON: a header and a list of processes. It also replaces a chained
 command line: a session that needs three commands run one after another writes three plain
-processes with `after`. A key given twice in one object is a mistake, and the job is not run.
+processes with `after`. A key given twice in one object is a mistake, and the job is not run (since release 0.36.0).
 
 ```json
 { "project": "demo", "job": "batch", "version": "0.1",
