@@ -9,8 +9,8 @@ owner's decisions in `topics/owner-decisions.md`.
 
 - **The spec is at version 0.36; the newest release is `spec-0.36.0`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.36.0..` lists what is committed since.
-- **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: `main` at the commit of 0.36.0, `719715d`, and every tag up to `spec-0.35.0`;
-  **`spec-0.36.0` was not on GitHub yet.** `git log origin/main..` lists what is not pushed.
+- **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: every tag up to `spec-0.36.0`, and `main` at the commit of 0.36.0, `719715d`.
+  `git log origin/main..` lists what is not pushed.
 - **The machine's Warden runs 0.36.0** (process 17092, since the restart of the machine, 2027-01-01 00:13). The tag was made and the release installed at 00:10, not by the session: by the owner, as it takes it.
   0.34.3 and 0.35.0 are there too, the last three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`). The history as it was before 0.34.2 is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
   deleted at the owner's word, once 0.34.2 or later has run for some days. Warden has the defaults for what its settings do not name: the
