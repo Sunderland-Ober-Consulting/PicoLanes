@@ -18,7 +18,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
 
 import lanebase  # noqa: E402
-from drover import SPEC, report, tries  # noqa: E402
+from drover import SPEC, alone, report, tries  # noqa: E402
 from drover import run as running  # noqa: E402
 from drover import start as drover_start  # noqa: E402
 from drover.start import Copy as RealCopy  # noqa: E402
@@ -457,6 +457,31 @@ class Mistaken(Case):
         out = self.v.run(job, plans, warden=False, script=crash)
         results = {u["name"]: u["result"] for u in out.record["units"]}
         self.assertEqual(results, {"p/a": "error", "p/b": "pass", "p/c": "pass"}, out.said)
+
+    def test_a_run_alone_makes_one_lock_for_a_resource(self):
+        # FA-11: one was made at every take, and each left a handle open until the run ended.
+        made = []
+
+        class Free:
+            def __init__(self, label):
+                made.append(label)
+
+            def take(self):
+                return True
+
+            def give(self):
+                pass
+
+        wants = {"defaults": {"needs": ["dev"]}, "plain": True, "run": self.PASS}
+        names = ["a", "b", "c", "d"]
+        job = self.v.job(
+            [dict(wants, name=n) for n in names],
+            resources=[{"name": "dev", "scope": "machine"}],
+        )
+        with mock.patch.object(alone, "Lock", Free):
+            out = self.v.run(job, {}, warden=False)
+        self.assertEqual(out.code, 0, out.said)
+        self.assertEqual(made, ["res::dev"])
 
     def test_a_plain_process_that_lists_units_is_warned_of(self):
         # SP-12: it passed with nothing run and nothing said.

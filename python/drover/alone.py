@@ -99,11 +99,10 @@ class Alone:
         got = []
         for name, _mode in reqs:
             if r.scope(name) != "job" and name != LOAD:  # (alone, system load is nothing)
-                lock = self.locks.setdefault(
-                    name,
-                    Lock("res:%s:%s" % (r.job.project if r.scope(name) == "project" else "", name)),
-                )
-                if not lock.take():
+                if name not in self.locks:  # one made at every take left a handle open each time
+                    project = r.job.project if r.scope(name) == "project" else ""
+                    self.locks[name] = Lock("res:%s:%s" % (project, name))
+                if not self.locks[name].take():
                     for n in got:
                         self.locks[n].give()
                     self.taken = name
