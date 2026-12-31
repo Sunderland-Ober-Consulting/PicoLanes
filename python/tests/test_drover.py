@@ -5762,7 +5762,8 @@ class Moves(unittest.TestCase):
         from unittest import mock
 
         from drover.builds import Follower
-        from drover.session import Grant, Session
+        from drover.offers import Grant
+        from drover.session import Session
         from drover.waits import Silence, Stuck
 
         patch = mock.patch.object(Session, "_seek", staticmethod(lambda q, pipe: None))
