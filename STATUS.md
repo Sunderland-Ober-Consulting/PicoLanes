@@ -40,10 +40,9 @@ owner's decisions in `topics/owner-decisions.md`.
    whether Warden is up, which release it is, with what budget and which jobs. A
    `python/tests/runs.csv` changed and not committed holds the lines of runs since the last
    commit: commit it (below, "In hand").
-2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. Of what is due:
+2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. One thing is due:
    - **the antivirus compared,** once the machine has worked some hours since 2027-01-01 00:30 with the protection on ("The load that is not the units'", below;
-     how, in `topics/short-processes.md` section 4). It only reads Warden's history, and the owner has been told to ask for it;
-   - one choice of the session's in 0.36.0, not answered ("In hand").
+     how, in `topics/short-processes.md` section 4). It only reads Warden's history, and the owner has been told to ask for it.
 
    What else could come is under "In hand" and "Open"; none is chosen. The rate of short units is not minded at the moment (the owner,
    2026-12-31; "later we may tackle it"). Held by the owner: a Linux Drover inside
@@ -63,8 +62,8 @@ owner's decisions in `topics/owner-decisions.md`.
 - **The session's choices in 0.35.0 and 0.34.3 are answered, one by one** (the owner, 2026-12-31; `topics/owner-decisions.md`): what they changed is next.
 - **In release 0.36.0** (the owner, 2026-12-31, "Build them", "Build the two cheap improvements" and "Make the release"; `spec/CHANGES.md`): the error for a key given twice, Warden's log line
   for a job whose process Windows did not name, the second Ctrl+C on Linux, the warning of a unit too wide for a run alone, and the snapshots that have what
-  ended between two readings, with interrupts by themselves. **The session's choice, not answered:** the warning is given for the
-  first such unit of each process, not for every one.
+  ended between two readings, with interrupts by themselves. The session's choice in it, that the warning is given for the
+  first such unit of each process, stands (the owner, 2027-01-01).
 - **In release 0.34.3:** a ninja build on Linux (`topics/linux.md` section 5),
   and the rows "later" of the review of 0.33.0: WK-6, WK-7 and DV-8 in the package, LK-4's test and LK-6 in Lookout.
   A real ninja, 1.13.2, is in the clone's venv since that day, and the tests that want one pass with it
