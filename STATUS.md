@@ -45,7 +45,7 @@ owner's decisions in `topics/owner-decisions.md`.
 2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. Some small changes are built and in
    no release ("In hand"). What else could come is
    under "In hand" and "Open"; none is chosen. The rate of short units is not minded at the moment (the owner,
-   2026-12-31; "later we may tackle it"). What the exclusions of two folders from the antivirus are worth waits for the owner's second recording ("The load that is not
+   2026-12-31; "later we may tackle it"). Whether the antivirus is to pass git over too is with the owner ("The load that is not
    the units'", below). Held by the owner: a Linux Drover inside
    WSL as a client of the Windows Warden ("Not now", 2026-12-29). Each mend has a test that fails on
    the code before, run on a copy (`topics/testing.md`). Work is started only at the owner's word.
@@ -117,9 +117,9 @@ owner's decisions in `topics/owner-decisions.md`.
   the 28 hours after (section 11, the snapshots added up on 2026-12-31). No one program stands out. The largest part with no name is processes
   too short to be seen, some 2 processors while the brake is on. By short samples of 2026-12-31 they are mostly the jobs' own, and a part is interrupts
   (`topics/short-processes.md`). The antivirus used 1.4 to 3.3
-  processors in the snapshots of that day from 10:00; the owner turns it off every few hours and it comes back. Recorded for an hour on 2026-12-31 (section 4 of
-  that file): 1.6 processors while the brake is on, and neither `D:\wc` nor `C:\lt` was excluded, though stride's setup names both. The owner has set the exclusions and removed
-  the obsolete ones (told 2026-12-31 16:31), and records another hour: compare its report, and the snapshots after, with that figure. Warden's snapshots tell since release 0.32.0, by a right click on a braked lane in Lookout, or
+  processors in the snapshots of that day from 10:00; the owner turns it off every few hours and it comes back. Recorded twice on 2026-12-31 (section 4 of
+  that file), before and after the owner excluded `D:\wc` and `C:\lt`: 1.6 processors while the brake is on, then 1.2; the scans there are gone, and most of the cost was not in
+  scans. Whether git's program is excluded too, as stride measured, is the owner's to say. Warden's snapshots tell since release 0.32.0, by a right click on a braked lane in Lookout, or
   `drover.monitor.history(None, "causes", start=..., earlier=True)`.
 - **Gathering experience of `--changed`, about a month from 2026-12-27** (the owner: "Let's
   turn it off for daily use. ~50% savings are good, but not good enough to warrant trusting it

@@ -72,11 +72,29 @@ is more than all the short processes.
 - **The scans themselves took 971 s,** by their durations: 0.27 processor over the hour, and at most 0.33 over the fifty busy minutes. So most of the CPU time is not in the scans
   the recorder times. What it is, is not known, and how far an exclusion of a folder lessens it cannot be said beforehand.
 - **Where the scans' time went:** the checkouts' folder `D:\wc` 48%, Warden's `C:\lt` 30%, the user's own folder 18%, all else 4%.
-- **Neither of the two is excluded now.** stride's documents name both as the machine's setup; its probe found both scanned at 15:42. Its survey of
+- **Neither of the two was excluded then.** stride's documents name both as the machine's setup; its probe found both scanned at 15:42. Its survey of
   2026-11-17 has the exclusions as `D:\OCP\wc` and below, where the checkouts were then and which is no more. The list itself is read only by an administrator.
 - **What an exclusion is worth is not shown.** That survey found no gain in a run's time, in a comparison it calls confounded, and a run with both folders excluded still had 0.97 processor.
 - One file stands out: the log of the broker of desktops was scanned 3,789 times, 32 s, which looks like a scan for each line written. The broker is
   not this repository's.
+
+**Again with both excluded** (the owner set it and removed the obsolete entries), 16:31 to 19:18 the same day. The mix of jobs was another, so only what is
+far apart says anything:
+
+| | Before | After |
+|---|---|---|
+| Recorded, and lane-hours of jobs in it | 60 min, 8.7 | 167 min, 28.3 |
+| Scans, seconds for each lane-hour | 112 | 36 |
+| of them in the two folders | 87 | 2.5 |
+| The antivirus while the brake is on, processors: mean, and the highest | 1.6, 4.4 | 1.2, 4.3 |
+| Beside stride's runs, processors | 1.73 (one run) | 0.85 to 1.31 (four runs) |
+
+- **The exclusions hold,** and the scans of the two folders are all but gone. **The CPU time fell by a quarter only:** the scans are now 0.1 of a processor, so
+  1.1 of the 1.2 is not in them.
+- **What is likely of the rest:** the watching of processes and what they open. stride measured it for git on 2026-11-21, with the two folders excluded, in alternating
+  rounds of one test that starts some 5,900 git processes: 59 to 68 s of the antivirus without an exclusion of git's own program, 19 to 22 s with one, 65 to 71 s once it
+  was taken off (its Task 96.23). The test itself took as long either way.
+- **The scans left** are in the user's folder: the sessions' own records and outputs, and the broker's log (16,064 scans, 142 s in all).
 
 **To record again,** in a PowerShell started as administrator, with the protection on and jobs running (an hour gave 1 GB, and its report took some ten minutes):
 
