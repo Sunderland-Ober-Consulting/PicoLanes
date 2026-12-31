@@ -19,7 +19,8 @@ then "The whole one". What is written below section 0 is the design as it was pu
   same exit code. The time of a job, new to old: 1.00 at the median, 1.02 to 1.03 on average, 0.77 to 1.52 at the ends. The rest is
   the price of keeping lanes: they stand idle until the wide unit has enough. 40 such jobs are in the tests
   (`test_drover_clock.AloneByWardensRules`), which hold the width and the counts at every pass too.
-- **Left, step 5:** the older way (`Alone.dispatch`, `bear`, and the branches of `Builds` for no Warden) goes after one release.
+- **Left, step 5:** the older way (`Alone.dispatch`, `bear`, and the branches of `Builds` for no Warden) goes in the first release after a project
+  has run real jobs alone on 0.35.0 or later without harm, a real build of compilers on Linux among them (the owner, 2026-12-31, "After real use").
   Until then `DROVER_ALONE_RULES=own` has it.
 
 ## 1. What there is

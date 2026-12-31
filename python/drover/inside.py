@@ -244,5 +244,6 @@ def way(run):
 
 
 # "warden": Warden's rules, here; "own": `Alone.dispatch`, as up to release 0.34.3, by the variable
-# DROVER_ALONE_RULES. The older way is kept for one release, to go back to and to compare with.
+# DROVER_ALONE_RULES. The older way is kept until this one has been used on real jobs,
+# to go back to and to compare with.
 RULES = os.environ.get("DROVER_ALONE_RULES") or "warden"

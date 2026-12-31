@@ -1952,7 +1952,9 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   into `defaults`; the simpler job file it proposed is dropped. AR-8 ("Plan it", then "The whole
   one", against the recommendation to keep lanes for a wide unit alone): a run alone goes by Warden's rules, in Drover's process
   (`topics/alone-dispatch.md`). A unit wider than the width goes on running by itself there, and Drover is to say so in a line and
-  the spec to state it for any unit ("Run it, and say so", 2026-12-31; chosen over leaving it silent and over refusing it, as Warden does); a service's lanes count only
+  the spec to state it for any unit ("Run it, and say so", 2026-12-31; chosen over leaving it silent and over refusing it, as Warden does); the older way
+  goes in the first release after a project has run real jobs alone on 0.35.0 or later without harm, a real build of compilers on Linux among them
+  ("After real use", the same day; chosen over the next release and over keeping it for good); a service's lanes count only
   while a unit uses it ("Yes, as Warden does"). AR-11 ("Correct those"): what `design-server.md` said wrongly is corrected, chosen over a
   rewrite. The review of 0.17.2 is closed with it. **And against the recommendation:** PL-11 ("Mend both, please."), every history set
   aside is kept under a dated name, and a clock that jumped far ahead deletes nothing for a week; a week for both was the

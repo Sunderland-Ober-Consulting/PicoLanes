@@ -43,7 +43,7 @@ owner's decisions in `topics/owner-decisions.md`.
    `python/tests/runs.csv` changed and not committed holds the lines of runs since the last
    commit: commit it (below, "In hand").
 2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. Of what is due: the session's choices
-   that the owner has not read ("In hand"), one at a time; and step 5 of `topics/alone-dispatch.md`, in the release after 0.35.0. What else could come is
+   that the owner has not read ("In hand"), one at a time. What else could come is
    under "In hand" and "Open"; none is chosen. The rate of short units is not minded at the moment (the owner,
    2026-12-31; "later we may tackle it"). The session's own suggestion, put on 2026-12-31 and not taken up: find out whose the
    short processes are ("The load that is not the units'", below), beginning with a note of the ways to catch them, what each
@@ -59,9 +59,9 @@ owner's decisions in `topics/owner-decisions.md`.
 - **In release 0.35.0:** what was left of the reviews of 0.29.0 and 0.17.2, each mended, dropped or decided (their heads), and with it **a run alone by
   Warden's rules** (`topics/alone-dispatch.md`), which every run on Linux is. **To watch:** it was not tried on a project's job, nor on a real build of compilers;
   the sessions were asked to report a job that it harms. Step 5 of that design, the
-  older way removed (`DROVER_ALONE_RULES=own`), is due with the release after this one.
+  older way removed (`DROVER_ALONE_RULES=own`), goes in the first release after a project has run real jobs
+  alone on 0.35.0 or later without harm, a real build of compilers on Linux among them (the owner, 2026-12-31, "After real use").
 - **Choices of the session in 0.35.0, not answered by the owner** (each was in a report of 2026-12-31):
-  - runs alone: the older way stays for one release;
   - Linux (LX-8, LX-9): a signal ignored as Drover starts stays ignored, as `nohup` has it; what cannot be ended is waited for 5 s. On Windows a second
     Ctrl+C during the ending still cuts it short, as before;
   - the checker (SP-6): a key given twice and a `wrapper` that is not found are warnings and no errors, since such a file may have run so for long;
