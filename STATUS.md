@@ -69,7 +69,7 @@ owner's decisions in `topics/owner-decisions.md`.
   `--sim`. SP-9's hint, the checker's. **AR-8: a run alone goes by Warden's rules**
   (`topics/alone-dispatch.md`), which every run on Linux does; the older way stays for one release (`DROVER_ALONE_RULES=own`), and is then to be
   removed. Not tried on a project's job.
-- **Being put to the owner, one by one:** whether a service's lanes count only while they are used in a run alone (`topics/alone-dispatch.md` section 0), and that AR-11 of 0.17.2 be dropped (the same head, "Design"); its small findings are all
+- **Being put to the owner, one by one:** that AR-11 of 0.17.2 be dropped (the same head, "Design"); its small findings are all
   settled.
 - **Choices of the session in these, not read by the owner yet:** in PL-11, a week for the jump and for the wait after it, and that from the
   third on in one Warden's life a history set aside is written over; LANES_TEST_USER, a variable for the tests alone, in `lanebase.user`; that a signal ignored at Drover's start stays ignored (`nohup`), 5 s for what

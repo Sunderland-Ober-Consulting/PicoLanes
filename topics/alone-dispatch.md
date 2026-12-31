@@ -10,8 +10,8 @@ then "The whole one". What is written below section 0 is the design as it was pu
   `Alone` does before and after.
 - **A unit wider than the width still runs by itself:** it asks for the whole width. One of priority `timing` that wants more than
   the limit runs beside no other such unit, as before.
-- **A service's lanes still come off the width for the whole run.** Counting them only while they are used (section 5, 3) is not built: it is
-  the owner's to say.
+- **A service's lanes count while a unit that uses it runs** (section 5, 3; the owner, 2026-12-31: "Yes, as Warden does"). Where it says
+  `"busy": "start"`, the run stands above its width meanwhile. A width that leaves no lane beside a service that is waited for is refused, as before.
 - **A resource another run holds** is looked for at each pass that wants it, at most a second apart, and taken before the rules are asked,
   so that no grant has to be given back. While another run has it, something stands in its places.
 - **How it was compared.** 400 random jobs on the set clock, by both ways: every unit with the same result and as many tries, and the

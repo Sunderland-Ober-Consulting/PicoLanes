@@ -591,6 +591,72 @@ class AloneByWardensRules(Case):
         self.assertEqual(out.code, 4, out.said)
         self.assertTrue([s for s in out.texts() if "dev, held by another job" in s], out.said)
 
+    def with_service(self, procs, plans, width=4, **service):
+        """Run `procs`, of which some use the service `s`, on the set clock. Returns the result, and
+        the units in flight at each moment that changed them."""
+
+        class Local:
+            def __init__(self, decl, logdir):
+                self.decl = decl
+
+            def start(self):
+                return None
+
+            def end(self, kill):
+                pass
+
+        flights, real = [], inside.Inside.dispatch
+
+        def looked(way):
+            real(way)
+            now = set(way.run.flight)
+            if not flights or flights[-1] != now:
+                flights.append(now)
+
+        service = dict({"name": "s", "run": self.PASS, "lanes": 2}, **service)
+        with (
+            mock.patch.object(alone, "Local", Local),
+            mock.patch.object(inside.Inside, "dispatch", looked),
+        ):
+            job = self.v.job(procs, services=[service], version=SPEC)
+            return self.v.run(job, plans, warden=False, width=width), flights
+
+    def test_a_service_s_lanes_count_only_while_a_unit_uses_it(self):
+        # The owner, 2026-12-31: "Yes, as Warden does". They came off the width for the whole run.
+        plans = {"n%d" % i: Plan(1.0) for i in range(8)}
+        after = ["n0", "n1", "n2", "n3"]
+        procs = [self.plain("n%d" % i) for i in range(4)]
+        procs += [self.plain("user", uses=["s"], after=after)]
+        procs += [self.plain("n%d" % i, after=after) for i in range(4, 8)]
+        plans["user"] = Plan(3.0)
+        out, flights = self.with_service(procs, plans)
+        self.assertEqual(out.code, 0, out.said)
+        self.assertEqual(max(len(f) for f in flights if "user" not in f), 4, flights)
+        self.assertEqual(max(len(f) for f in flights if "user" in f), 2, flights)
+        # `user` last, as the first of four others ends: it waits for the service's two lanes
+        # too. Where the service says `start` it does not, and the lanes stand above the width.
+        procs.append(procs.pop(4))
+        most = {}
+        for busy in ("wait", "start"):
+            out, flights = self.with_service(procs, dict(plans, n4=Plan(0.5)), busy=busy)
+            self.assertEqual(out.code, 0, out.said)
+            most[busy] = max(len(f) for f in flights if "user" in f)
+        self.assertLessEqual(most["wait"], 2)
+        self.assertEqual(most["start"], 4)
+
+    def test_a_wide_unit_beside_a_service_s_lanes_runs_by_itself_or_the_job_is_refused(self):
+        wide = self.plain("wide", uses=["s"], defaults={"w": 9})
+        procs = [self.plain("a"), wide, self.plain("b")]
+        out, flights = self.with_service(procs, {"wide": Plan(2.0)})
+        self.assertEqual(out.code, 0, out.said)
+        self.assertIn({"wide"}, flights)
+        self.assertFalse([f for f in flights if "wide" in f and len(f) > 1], flights)
+        out, _ = self.with_service(procs, {}, width=2)
+        self.assertEqual(out.code, 2)
+        self.assertTrue([s for s in out.texts() if "leaves no lane for a unit" in s], out.said)
+        out, _ = self.with_service(procs, {"wide": Plan(2.0)}, width=2, busy="start")
+        self.assertEqual(out.code, 0, out.said)
+
     def test_random_jobs_keep_to_the_width_and_the_counts_and_end_as_by_the_older_way(self):
         import random
 

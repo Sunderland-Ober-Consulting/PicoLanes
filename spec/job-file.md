@@ -562,8 +562,8 @@ services its units use:
   not run.
 - **In a job run with `--width N`** a service's lanes are not among the N: they count as in any
   job.
-- **With `--alone`** the lanes of every service that a selected process uses come off the
-  run's width, for the whole run. A width that leaves no lane for a unit is refused.
+- **With `--alone`** they count in the same way within the run's width, while a unit that uses the service runs (after release 0.34.3;
+  they came off the width for the whole run). A width that leaves no lane beside a service that is waited for is refused.
 
 ## 6c. A width that follows the lanes
 

@@ -224,22 +224,7 @@ class Alone:
         if not refusal:
             refusal = r.own_ports()  # alone, as a run alone takes its resources
         if not refusal:
-            # Alone, the lanes of the services that a selected process uses come off the run's
-            # width, for the whole run (job-file.md section 6b).
-            used = {n for p in r.procs if p.selected for n in p.spec.uses}
-            lanes = sum(s.lanes for s in r.job.services if s.name in used)
-            if lanes and r.width - lanes < 1:
-                refusal = (
-                    "a width of %d leaves no lane for a unit beside the %d lane(s) of the "
-                    "job's services (%s): give a larger --width"
-                    % (r.width, lanes, ", ".join(sorted(used)))
-                )
-            elif lanes:
-                r.width -= lanes
-                r.say(
-                    "drover: %d lane(s) are the job's services' (%s); %d are left for its "
-                    "units" % (lanes, ", ".join(sorted(used)), r.width)
-                )
+            refusal = self.service_lanes()
         if not refusal:
             # With no Warden the job's services are started here, inside this run's own job
             # object, and end with the run: alone, nobody else shares them.
@@ -251,6 +236,30 @@ class Alone:
                     break
                 r.say("drover: service %s is ready" % decl.name)
         return refusal
+
+    def service_lanes(self):
+        """The lanes of the services that a selected process uses come off the run's width, for the
+        whole run. Returns a refusal, or None."""
+        r = self.run
+        used = {n for p in r.procs if p.selected for n in p.spec.uses}
+        lanes = sum(s.lanes for s in r.job.services if s.name in used)
+        if not lanes:
+            return None
+        if r.width - lanes < 1:
+            return self.no_lane(lanes, used)
+        r.width -= lanes
+        r.say(
+            "drover: %d lane(s) are the job's services' (%s); %d are left for its "
+            "units" % (lanes, ", ".join(sorted(used)), r.width)
+        )
+        return None
+
+    def no_lane(self, lanes, names):
+        return (
+            "a width of %d leaves no lane for a unit beside the %d lane(s) of the "
+            "job's services (%s): give a larger --width"
+            % (self.run.width, lanes, ", ".join(sorted(names)))
+        )
 
     def end_services(self, dog=None, secs=None):
         """End the services started here; with `dog`, each in a step of `secs` seconds."""

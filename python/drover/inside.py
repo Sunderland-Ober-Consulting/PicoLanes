@@ -32,9 +32,10 @@ class Elsewhere:
 class Rules:
     """The rules, with the messages a job sends to Warden and those it gets."""
 
-    def __init__(self, now, width, resources, label):
+    def __init__(self, now, width, resources, label, services=()):
         """`now()` is the run's clock. `resources`: {name: (count, scope)}. `label(name)` is a
-        resource's name for its lock, where it is another run's too."""
+        resource's name for its lock, where it is another run's too. `services`: [(name, the
+        lanes its own work takes, "wait" or "start")]."""
         from warden.dispatch import Settings, Warden
 
         self.now, self.width, self.label = now, width, label
@@ -43,6 +44,10 @@ class Rules:
         self.shared = {n for n, (_, scope) in resources.items() if scope != "job"}
         for name, (count, _) in resources.items():
             self.rules.declare(name, count)
+        for name, lanes, busy in services:
+            self.rules.service(name, lanes, busy)
+        # The lanes that have to be free beside a unit, for each service it waits for.
+        self.beside = {name: lanes for name, lanes, busy in services if busy == "wait"}
         self.rules.hello(JOB, now())
         self.job = self.rules.jobs[JOB]
         self.least = {}  # the number of an offer -> the lanes its unit has at least
@@ -79,11 +84,14 @@ class Rules:
             "sensitive": bool(u.get("sensitive")),
             "timing": u.get("priority") == "timing",
             "chain": u["chain"],
+            "uses": u.get("uses") or (),
         }
         width = u.get("width") or [u["w"], u["w"]]
         self.least[k] = width[0]
-        # A unit that wants more than the whole width runs by itself: it asks for all of it.
-        least, most = (min(n, self.width) for n in width)
+        # A unit that wants more than the whole width runs by itself: it asks for all of it, but
+        # for the lanes of the services it uses.
+        room = self.width - sum(self.beside.get(n, 0) for n in set(spec["uses"]))
+        least, most = (min(n, room) for n in width)
         spec.update({"kind": "tool", "width": (least, most)} if "width" in u else {"w": least})
         idle = min(u.get("backstop") or 0, least - 1)
         if spec["timing"]:  # and one that wants more `timing` lanes than there are, beside no other
@@ -177,7 +185,19 @@ class Inside(Offers, Alone):
             if name is not None and name != LOAD:
                 self.job_held.add(name)  # held by the job: its units pass
         resources = {n: (v.get("count", 1), v["scope"]) for n, v in r.job.resources.items()}
-        self.link = Rules(r.time.now, r.width, resources, self._label)
+        services = [(s.name, s.lanes, s.busy) for s in r.job.services]
+        self.link = Rules(r.time.now, r.width, resources, self._label, services)
+        return None
+
+    def service_lanes(self):
+        """A service's lanes count while a unit that uses it runs, as under Warden (the owner,
+        2026-12-31: "Yes, as Warden does"). One that is waited for has to leave a lane."""
+        lanes = {s.name: s.lanes for s in self.run.job.services if s.busy == "wait"}
+        for p in self.run.procs:
+            names = [n for n in set(p.spec.uses) if lanes.get(n)]
+            taken = sum(lanes[n] for n in names)
+            if p.selected and taken and taken >= self.run.width:
+                return self.no_lane(taken, names)
         return None
 
     def _label(self, name):

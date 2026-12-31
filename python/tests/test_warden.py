@@ -4313,9 +4313,10 @@ class ServiceLanes(ServicesCase):
         self.assertTrue(any("more than the budget of 4" in s for s in said), said)
         self.assertEqual(self.pids(), [])
 
-    def test_alone_the_services_lanes_come_off_the_width(self):
-        # Each unit holds its lane until two have run at once, however far apart a full machine
-        # starts them (fixtures/unit.py).
+    def test_alone_a_service_s_lanes_leave_its_unit_a_lane_or_the_job_is_refused(self):
+        # What they leave beside such a unit is in `test_drover_clock.AloneByWardensRules`. Each
+        # unit holds its lane until two have run at once, however far apart a full machine starts
+        # them (fixtures/unit.py).
         two = (self.times, "", 2)
         path = self.write(
             "alone",
@@ -4333,10 +4334,8 @@ class ServiceLanes(ServicesCase):
             warden=False,
         )
         self.assertEqual(code, 0, said)
-        self.assertTrue(
-            any("2 lane(s) are the job's services' (svc); 2 are left" in s for s in said), said
-        )
-        self.assertEqual(self.most_at_once(), 2)
+        self.assertGreaterEqual(self.most_at_once(), 2)
+        self.assertFalse(any("are the job's services'" in s for s in said), said)
         # A width that leaves no lane for a unit is refused before anything starts.
         said = []
         code = run(

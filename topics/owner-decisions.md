@@ -1951,8 +1951,8 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   a following process could not be told of are taken back. SP-9 ("Only the hint"), the checker says that a unit's attribute goes
   into `defaults`; the simpler job file it proposed is dropped. AR-8 ("Plan it", then "The whole
   one", against the recommendation to keep lanes for a wide unit alone): a run alone goes by Warden's rules, in Drover's process
-  (`topics/alone-dispatch.md`). A unit wider than the width goes on running by itself there, the session's choice; whether a service's lanes count only
-  while they are used is not answered. **And against the recommendation:** PL-11 ("Mend both, please."), every history set
+  (`topics/alone-dispatch.md`). A unit wider than the width goes on running by itself there, the session's choice; a service's lanes count only
+  while a unit uses it ("Yes, as Warden does"). **And against the recommendation:** PL-11 ("Mend both, please."), every history set
   aside is kept under a dated name, and a clock that jumped far ahead deletes nothing for a week; a week for both was the
   session's choice, not read yet.
 
