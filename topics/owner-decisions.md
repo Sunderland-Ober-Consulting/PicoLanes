@@ -1250,7 +1250,7 @@ accident, add one line "replaces the choice of DATE to ...".
   leak to the public. Chosen over naming it.
   **So does a second one** (2027-01-01, "Keep it unnamed"), seen here since 2026-12-31.
   **Both of z80js's sessions, and a session of the project that no file here names, are told from now on** (2026-12-31, "from now on,
-  please"; before it, one of z80js's two).
+  please"; before it, one of z80js's two). **Of stride's two, stride-42 alone** (2027-01-01, "stride-42 is enough"); chosen over both.
 - **What a docs site's Node.js tools asked for, all taken** (2026-12-13; the request for their
   screenshot runner, one Node process that runs about 100 IDE jobs, 10 to 150 s each, and has
   to stay one process). In `node/drover.mjs`: 1, `slots` in `serve`; 2, a unit's own output;
