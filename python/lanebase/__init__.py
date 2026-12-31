@@ -93,8 +93,18 @@ def release_key(release):
 
 
 def user():
-    """The user's name; a user of Linux who has none, as `docker run -u 12345` makes one, by the
-    number (the review of 0.29.0, LX-13)."""
+    """The user's name, on Windows as the account has it: `getpass` takes the first of LOGNAME,
+    USER, LNAME and USERNAME that is set, and a shell that sets one of the first three otherwise
+    started a second Warden, with a budget of its own (the review of 0.17.2, PL-10; the owner,
+    2026-12-31, "Mend it"). LANES_TEST_USER stands in for it, for the tests of the usual pipe.
+    A user of Linux who has no name, as `docker run -u 12345` makes one, goes by the number (the
+    review of 0.29.0, LX-13)."""
+    if os.name == "nt":
+        from .win import user_name
+
+        name = os.environ.get("LANES_TEST_USER") or user_name()
+        if name:
+            return name
     try:
         return getpass.getuser()
     except (KeyError, OSError):

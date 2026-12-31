@@ -667,6 +667,18 @@ class ReadPipe:
             self._event = None
 
 
+def user_name():
+    """The name of the account this process runs as, or None if Windows does not say."""
+    import ctypes
+    from ctypes import wintypes
+
+    get = ctypes.WinDLL("advapi32", use_last_error=True).GetUserNameW
+    get.argtypes = [ctypes.c_wchar_p, ctypes.POINTER(wintypes.DWORD)]
+    room = wintypes.DWORD(257)  # UNLEN and the end
+    name = ctypes.create_unicode_buffer(room.value)
+    return name.value if get(name, ctypes.byref(room)) else None
+
+
 def pipe_there(name):
     """Does a named pipe of this name exist? Asked without opening it, which would use up an
     instance that a client is meant to get."""

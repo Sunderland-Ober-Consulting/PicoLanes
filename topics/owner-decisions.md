@@ -1943,7 +1943,8 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
 - **Five small findings of the review of 0.17.2 are mended** (2026-12-31, "Mend those five"): RU13, SE11, two of SP-12 and one
   of SP-6. They had been left with no word on them. The others left so are listed in the head of `topics/review-0.17.2.md`; that they be
   dropped is the session's proposal, gone through one by one (the same day). Those that other mends took care of are closed (the same
-  day, "Discard the mends that other mends have taken care of"). **Dropped, one by one:** PL-12 ("Drop it").
+  day, "Discard the mends that other mends have taken care of"). **Dropped, one by one:** PL-12 ("Drop it"). **Mended, against the
+  session's recommendation:** PL-10 ("Mend it"), the usual pipe is named after the account and not by the shell's variables.
 
 ## Not answered or held
 

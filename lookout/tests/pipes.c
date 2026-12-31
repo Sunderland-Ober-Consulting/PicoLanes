@@ -102,8 +102,27 @@ static void say(HANDLE h, size_t n)
     free(m);
 }
 
+/* The usual pipe is the account's, whatever the shell's variables say (the review of 0.17.2, PL-10). */
+static void usual(void)
+{
+    static const wchar_t *const SAY[] = { L"LOGNAME", L"USER", L"LNAME", L"USERNAME" };
+    wchar_t account[257], want[300], got[300];
+    DWORD n = ARRAYSIZE(account);
+    CHECK(GetUserNameW(account, &n));
+    _snwprintf_s(want, ARRAYSIZE(want), _TRUNCATE, L"\\\\.\\pipe\\warden.%s", account);
+    SetEnvironmentVariableW(L"WARDEN_PIPE", NULL);
+    for (int i = 0; i < 4; i++)
+        SetEnvironmentVariableW(SAY[i], L"somebody-else");
+    pipe_usual_name(got, ARRAYSIZE(got));
+    CHECK(wcscmp(got, want) == 0);
+    SetEnvironmentVariableW(L"WARDEN_PIPE", L"named");
+    pipe_usual_name(got, ARRAYSIZE(got));
+    CHECK(wcscmp(got, L"named") == 0);
+}
+
 int main(void)
 {
+    usual();
     wchar_t name[96];
     _snwprintf_s(name, ARRAYSIZE(name), _TRUNCATE, L"\\\\.\\pipe\\lookout-pipe-test-%lu", GetCurrentProcessId());
     WNDCLASSW c = { .lpfnWndProc = on_message, .hInstance = GetModuleHandleW(NULL), .lpszClassName = L"lookout-pipe-test" };

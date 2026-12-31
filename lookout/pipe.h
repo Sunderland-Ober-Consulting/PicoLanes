@@ -14,6 +14,9 @@
 
 typedef struct pipe_link pipe_link;
 
+/* The usual pipe's name, into `to` with room for `room` characters. */
+void pipe_usual_name(wchar_t *to, DWORD room);
+
 /* `name` is the pipe's, or NULL for the usual one: `WARDEN_PIPE`, or the user's. NULL if no
    thread could be started. */
 pipe_link *pipe_start(HWND window, const wchar_t *name);

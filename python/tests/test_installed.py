@@ -30,7 +30,7 @@ sys.path.insert(0, PYTHON)
 
 from drover import link  # noqa: E402
 from drover.run import run  # noqa: E402
-from lanebase import installed, pipe_name  # noqa: E402
+from lanebase import installed, pipe_name, user  # noqa: E402
 from lanebase.files import remove_tree  # noqa: E402
 from warden import install  # noqa: E402
 from warden.server import ask_state  # noqa: E402
@@ -116,16 +116,25 @@ class Listed(Case):
             self.assertEqual(installed.newest(own), ("0.30.2", os.path.join(self.where, "0.30.2")))
 
     def test_the_usual_pipe_takes_the_newest(self):
-        import getpass
-
         local = os.path.join(self.dir, "local")
         self.where = os.path.join(local, "Lanes", "warden")
-        pipe = r"\\.\pipe\warden.%s" % getpass.getuser()
+        pipe = r"\\.\pipe\warden.%s" % user()
         with mock.patch.dict(os.environ, LOCALAPPDATA=local):
             os.environ.pop("WARDEN_INSTALLED", None)
             self.assertIsNone(installed.newest(pipe))
             self.have("0.30.1", "0.30.2")
             self.assertEqual(installed.newest(pipe)[0], "0.30.2")
+
+    def test_the_usual_pipe_is_the_account_s_whatever_the_shell_says(self):
+        # The review of 0.17.2, PL-10: a shell with a LOGNAME of its own started a second Warden.
+        account = subprocess.run(["whoami"], capture_output=True, text=True, check=True).stdout
+        account = account.strip().rsplit(chr(92), 1)[-1]
+        for name in ("LOGNAME", "USER", "LNAME", "USERNAME"):
+            with self.subTest(name=name), mock.patch.dict(os.environ, {name: "somebody-else"}):
+                os.environ.pop("WARDEN_PIPE", None)
+                os.environ.pop("LANES_TEST_USER", None)
+                self.assertEqual(pipe_name().lower(), (r"\\.\pipe\warden." + account).lower())
+                self.assertTrue(installed.usual(pipe_name()))
 
 
 class Put(Case):
@@ -490,7 +499,7 @@ class Starts(Case):
 
 class Replaced(Case):
     """`--replace` on a user's usual pipe (topics/replace-under-jobs.md). The user is one that the
-    test makes up, by the variable that `getpass` reads first, with a %LOCALAPPDATA% of its own: so
+    test makes up, by LANES_TEST_USER (`lanebase.user`), with a %LOCALAPPDATA% of its own: so
     the machine's Warden, its settings and its releases are not touched. The Warden that takes over
     is started through WMI and has the real user's environment: it goes by what it is given."""
 
@@ -512,7 +521,8 @@ class Replaced(Case):
         }
         with open(os.path.join(self.lanes, "warden.json"), "w", encoding="utf-8") as f:
             json.dump(self.settings, f)
-        self.env = dict(os.environ, LOGNAME=user, LOCALAPPDATA=local, PYTHONPATH=PYTHON)
+        self.env = dict(os.environ, LANES_TEST_USER=user, LOCALAPPDATA=local)
+        self.env["PYTHONPATH"] = PYTHON
         for name in ("WARDEN_PIPE", "WARDEN_INSTALLED", "DROVER_STANDALONE", "CLAUDECODE"):
             self.env.pop(name, None)
         # Every command names the pipe, and none is run unless that is this user's usual one.

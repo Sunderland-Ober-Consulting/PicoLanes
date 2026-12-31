@@ -22,19 +22,17 @@ struct pipe_link {
     int waiting;
 };
 
-/* The name Warden's pipe has, as Python's `getpass.getuser` finds the user. */
-static void usual_name(wchar_t *to, DWORD room)
+/* The name Warden's pipe has: the account's, as `lanebase.user` in Python takes it, and not what a
+   variable of the shell says (the review of 0.17.2, PL-10). */
+void pipe_usual_name(wchar_t *to, DWORD room)
 {
-    static const wchar_t *const USER[] = { L"LOGNAME", L"USER", L"LNAME", L"USERNAME" };
-    wchar_t user[128] = L"";
+    wchar_t user[257];                  /* UNLEN and the end */
     DWORD n = GetEnvironmentVariableW(L"WARDEN_PIPE", to, room);
     if (n > 0 && n < room)
         return;
-    for (int i = 0; i < 4 && !user[0]; i++) {
-        n = GetEnvironmentVariableW(USER[i], user, ARRAYSIZE(user));
-        if (n == 0 || n >= ARRAYSIZE(user))
-            user[0] = 0;
-    }
+    n = ARRAYSIZE(user);
+    if (!GetUserNameW(user, &n))
+        user[0] = 0;
     _snwprintf_s(to, room, _TRUNCATE, L"\\\\.\\pipe\\warden.%s", user);
 }
 
@@ -182,7 +180,7 @@ pipe_link *pipe_start(HWND window, const wchar_t *name)
     if (name)
         _snwprintf_s(p->name, ARRAYSIZE(p->name), _TRUNCATE, L"%s", name);
     else
-        usual_name(p->name, ARRAYSIZE(p->name));
+        pipe_usual_name(p->name, ARRAYSIZE(p->name));
     InitializeCriticalSection(&p->lock);
     p->stop = CreateEventW(NULL, TRUE, FALSE, NULL);
     p->wake = CreateEventW(NULL, FALSE, FALSE, NULL);

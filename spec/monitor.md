@@ -23,7 +23,8 @@ the state Warden would answer with at that moment.
 ## 2. The connection
 
 - Warden listens on the named pipe `\\.\pipe\warden.<user>`, where `<user>` is the name of
-  the user Warden runs as. If the variable `WARDEN_PIPE` is set, it names the pipe instead.
+  the account Warden runs under, as Windows' `GetUserNameW` gives it, whatever `LOGNAME`, `USER`, `LNAME` or `USERNAME`
+  say (up to release 0.34.3 the first of these that was set). If the variable `WARDEN_PIPE` is set, it names the pipe instead.
 - The pipe is in message mode. **One message of the pipe is one JSON object,** in UTF-8, in
   either direction. A monitor opens the pipe for reading and writing and sets it to read
   messages (`PIPE_READMODE_MESSAGE`).
