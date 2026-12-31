@@ -4504,18 +4504,23 @@ class Groups(unittest.TestCase):
         self.assertIn("its user is not root", rec["warnings"][0])
 
 
-NINJA = os.environ.get("DROVER_TEST_NINJA") or os.path.join(
-    os.environ.get("ProgramFiles", "C:/Program Files"),
-    "Microsoft Visual Studio",
-    "18",
-    "Community",
-    "Common7",
-    "IDE",
-    "CommonExtensions",
-    "Microsoft",
-    "CMake",
-    "Ninja",
-    "ninja.exe",
+# Visual Studio 18's, or off Windows one that pip put beside this Python: Ubuntu's own is older.
+NINJA = os.environ.get("DROVER_TEST_NINJA") or (
+    os.path.join(
+        os.environ.get("ProgramFiles", "C:/Program Files"),
+        "Microsoft Visual Studio",
+        "18",
+        "Community",
+        "Common7",
+        "IDE",
+        "CommonExtensions",
+        "Microsoft",
+        "CMake",
+        "Ninja",
+        "ninja.exe",
+    )
+    if sys.platform == "win32"
+    else os.path.join(os.path.dirname(sys.executable), "ninja")
 )
 
 
@@ -4588,7 +4593,28 @@ class Ninja(unittest.TestCase):
         before = set(os.listdir("/proc/self/fd"))
         js.close()
         self.assertFalse(os.path.exists(path))
-        self.assertEqual(len(before - set(os.listdir("/proc/self/fd"))), 3)
+        self.assertEqual(len(before - set(os.listdir("/proc/self/fd"))), 2)
+
+    def test_a_wait_that_is_called_off_again_and_again_loses_no_token(self):
+        # On Linux the thread is called off by a signal, which may come before it is in its read.
+        import queue
+
+        from drover.run import Jobserver
+
+        posted = queue.Queue()
+        js = Jobserver(posted.put)
+        self.addCleanup(js.close)
+        for i in range(200):
+            js.put(1)
+            js.reclaim(1)
+            if i % 3 == 0:
+                time.sleep(0.001)
+            js.reclaim(0)
+            for _ in range(js.came):
+                posted.get(timeout=10)
+                js.arrived()
+            js.take(1)
+            self.assertEqual((js.out, js.came), (0, 0), i)
 
     def test_the_wait_for_tokens_is_lowered_and_raised(self):
         import queue

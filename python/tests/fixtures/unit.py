@@ -20,7 +20,9 @@ def born():
     if sys.platform.startswith("linux"):
         with open("/proc/self/stat", "rb") as f:
             text = f.read()
-        ticks = int(text[text.rfind(b")") + 2 :].split()[19])  # since the system's start
+        # Since the system's start, in whole ticks of 10 ms, rounded down: the end of that tick, or
+        # a process is noted as begun before the one whose lane it has had ended.
+        ticks = int(text[text.rfind(b")") + 2 :].split()[19]) + 1
         ago = time.clock_gettime(time.CLOCK_BOOTTIME) - ticks / os.sysconf("SC_CLK_TCK")
         return time.time() - ago
     k = ctypes.WinDLL("kernel32")

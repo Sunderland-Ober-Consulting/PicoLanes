@@ -157,9 +157,15 @@ Since 2026-12-31 (the owner: "Let's tackle other work that we could start now"),
 
 - **The jobserver is a fifo** (`drover/builds.py`, `FifoSemaphore`), a token a byte that lies in it,
   as GNU make 4.4 has it and ninja 1.13 reads it: `--jobserver-auth=fifo:PATH` in `MAKEFLAGS`. The
-  thread that waits for tokens is the one of Windows (`Semaphore`), which holds what the two share;
-  here it waits by `poll` on the fifo and on a pipe that wakes it. What the runner does with the
-  tokens is the same code on both.
+  thread that waits for tokens is the one of Windows (`Semaphore`), which holds what the two share.
+  What the runner does with the tokens is the same code on both.
+- **That thread stands in a read that blocks.** Windows hands a token that is given back to who waits for it;
+  a fifo does not, and ninja looks for a token for its next edge right after it has put one in. A thread that waited by
+  `poll` and then read was woken 18 times and had 2 or 3 tokens, the most of them at the build's end; one already in its read had
+  all three within half a second, in each of four tries, two of them beside other work. By `poll`, units that waited for a
+  lane got none until the build was over. It is still a race: a token it loses it gets at a later edge's end.
+- **A signal calls that thread off,** SIGURG, sent to it alone, with a handler of C's that does nothing: a read of a fifo
+  ends by nothing else. It is sent again every 2 ms until the thread is back, as one that comes before the read is lost.
 - **It is `js-<pid>-<random>` in `/tmp/drover-<uid>`,** the folder of the user's locks, 0600, and not
   in the run's folder: `MAKEFLAGS` is split at its spaces, which a `TMPDIR` may have. It goes with
   the build. A Drover ended by SIGKILL leaves it, a file of no size that nothing cleans up.
@@ -170,8 +176,12 @@ Since 2026-12-31 (the owner: "Let's tackle other work that we could start now"),
 
 **Tested** by `test_drover.Ninja` and the three tests of a build beside a tool that follows, on Linux as on
 Windows, with the stand-in ninja (`fixtures/fakeninja.py`), which opens the fifo as ninja's documentation
-says. **Not tried with a real ninja of 1.13 on Linux:** there is none in WSL
-here. `DROVER_TEST_NINJA` names one for the two tests that want it.
+says, and with a real one, 1.13.2 from PyPI (`/root/lanes-venv/bin/ninja`, the owner, 2026-12-31, "Install ninja"):
+a toy build beside units, and one that first brings its manifest up to date. The two tests find a
+ninja beside the Python that runs them, so the release check's Linux step has them too. They showed the fault of `poll`,
+which the stand-in, slower between its edges, did not. Before that they failed at first for the fixtures' clock and not for the
+build: `/proc` rounds a process's start down to 10 ms, so an edge was noted as begun some ms before the one it followed had
+ended. **Not tried on Linux:** a real build, of compilers.
 
 ## 6. Not yet put
 

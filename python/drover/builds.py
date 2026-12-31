@@ -12,6 +12,7 @@ import os
 import re
 import sys
 import threading
+import time
 
 # What a ninja build is told to start every status line with: edges finished, edges in all, edges
 # running. Ninja prints one such line as each edge finishes, and counts that edge as running.
@@ -119,6 +120,8 @@ class Semaphore:
     (`_make`), how a token is put (`release`) and taken (`try_take`), how the thread waits for one
     or to be woken (`_token`, `_wake`), and how all of it goes (`_unmake`)."""
 
+    AGAIN = 1.0  # seconds after which a thread that has not come back is woken again
+
     def __init__(self, post):
         self._make()
         self._lock = threading.Condition()
@@ -151,7 +154,8 @@ class Semaphore:
             if not self._idle:
                 self._wake()
                 while not self._idle and self._thread.is_alive():
-                    self._lock.wait(1.0)
+                    if not self._lock.wait(self.AGAIN):
+                        self._wake()
             return self.came
 
     def wanted(self):
@@ -173,8 +177,10 @@ class Semaphore:
         with self._lock:
             self._stop = True
             self._lock.notify_all()
-        self._wake()
-        self._thread.join(2)
+        end = time.monotonic() + 2
+        while self._thread.is_alive() and time.monotonic() < end:
+            self._wake()
+            self._thread.join(self.AGAIN)
         if not self._thread.is_alive():
             self._unmake()
 
@@ -235,9 +241,22 @@ class WinSemaphore(Semaphore):
 class FifoSemaphore(Semaphore):
     """A fifo, for Linux: a token is a byte that lies in it (GNU make's jobserver, version 4.4,
     `--jobserver-auth=fifo:PATH`). It is in the folder of the user's locks and not in the run's:
-    MAKEFLAGS is split at its spaces, which a path under TMPDIR may have."""
+    MAKEFLAGS is split at its spaces, which a path under TMPDIR may have.
+
+    **The thread stands in a read that blocks.** No one hands a byte to who waits for it: ninja
+    puts an ended edge's token in and looks for one for its next edge at once, and whoever reads
+    first has it. A thread that waited by `poll` and then read came too late nearly each time, and
+    the build kept its lanes to its end (a real ninja, 2026-12-31; topics/linux.md section 5). One
+    that is in the read already comes first. Nothing but a signal ends such a read: SIGURG, which
+    is ignored unless someone asks for it, with a handler that does nothing, sent to that thread
+    alone, and again until it has come back, since one that comes just before the read is lost."""
+
+    AGAIN = 0.002
 
     def _make(self):
+        import ctypes
+        import signal
+
         from lanebase import posix
 
         self._path = os.path.join(
@@ -248,30 +267,25 @@ class FifoSemaphore(Semaphore):
         # Open for both, so that it opens with no ninja there, and what lies in it stays as one
         # ninja closes it and the next opens it.
         self._fifo = os.open(self._path, os.O_RDWR | os.O_NONBLOCK)
-        self._woken, self._waker = os.pipe()
-        os.set_blocking(self._woken, False)
-        os.set_blocking(self._waker, False)
+        self._blocking = os.open(self._path, os.O_RDWR)
+        # Python's own handlers run in the main thread, and its `os.read` goes on after a signal:
+        # so C's `read`, and for a handler a function of C's that does nothing.
+        libc = ctypes.CDLL(None, use_errno=True)
+        libc.signal.argtypes, libc.signal.restype = [ctypes.c_int, ctypes.c_void_p], ctypes.c_void_p
+        libc.read.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_size_t]
+        libc.read.restype = ctypes.c_ssize_t
+        libc.signal(signal.SIGURG, ctypes.cast(libc.getpid, ctypes.c_void_p))
+        libc.siginterrupt(signal.SIGURG, 1)  # it ends a read, which else begins again by itself
+        self._read, self._byte = libc.read, ctypes.create_string_buffer(1)
 
     def _token(self):
-        import select
-
-        poll = select.poll()
-        poll.register(self._woken, select.POLLIN)
-        poll.register(self._fifo, select.POLLIN)
-        while True:
-            ready = {fd for fd, _ in poll.poll()}
-            # The waker is looked at first, so once it is written to no token is taken.
-            if self._woken in ready:
-                os.read(self._woken, 4096)
-                return False
-            if self.try_take():  # else ninja was quicker
-                return True
+        return self._read(self._blocking, self._byte, 1) == 1
 
     def _wake(self):
-        try:
-            os.write(self._waker, b"!")
-        except BlockingIOError:
-            pass  # full of wakes that are not read yet
+        import signal
+
+        if self._thread.is_alive():
+            signal.pthread_kill(self._thread.ident, signal.SIGURG)
 
     def release(self, n):
         try:
@@ -286,7 +300,7 @@ class FifoSemaphore(Semaphore):
             return False
 
     def _unmake(self):
-        for fd in (self._fifo, self._woken, self._waker):
+        for fd in (self._fifo, self._blocking):
             os.close(fd)
         try:
             os.unlink(self._path)
