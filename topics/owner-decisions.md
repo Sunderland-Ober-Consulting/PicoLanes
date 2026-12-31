@@ -1967,7 +1967,9 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   pass, and none of some 2,000 job files read in the projects' checkouts has one. A `wrapper` that is not found stays a warning: its
   process fails to start anyway, and an earlier one may make it. Chosen over two warnings and over two errors. **Where Windows does not say
   who connected,** Warden goes on believing the `pid` of a `hello`, and is to write a line in its log (SE13; the same day, "Believe it and log it");
-  chosen over no line and over refusing the job.
+  chosen over no line and over refusing the job. **LANES_TEST_USER,** which stands in for the account's name in the tests of the usual pipe
+  (PL-10), stands; and so does the rule that a change of behaviour which projects can notice is a new version of the text, though it adds no field,
+  as 0.22 and 0.35 were (the same day, "Both stand").
 
 ## Not answered or held
 

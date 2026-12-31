@@ -61,9 +61,7 @@ owner's decisions in `topics/owner-decisions.md`.
   the sessions were asked to report a job that it harms. Step 5 of that design, the
   older way removed (`DROVER_ALONE_RULES=own`), goes in the first release after a project has run real jobs
   alone on 0.35.0 or later without harm, a real build of compilers on Linux among them (the owner, 2026-12-31, "After real use").
-- **Choices of the session in 0.35.0, not answered by the owner** (each was in a report of 2026-12-31):
-  - LANES_TEST_USER, a variable for the tests alone, in `lanebase.user` (PL-10); and the number 0.35, a new version of the text that adds no field,
-    as 0.22 was.
+- **The session's choices in 0.35.0 are answered, one by one** (the owner, 2026-12-31; `topics/owner-decisions.md`): what they changed is next.
 - **Decided and not built, for the next release:** a key given twice in one object of a job file is an error, no longer a warning (the owner,
   2026-12-31, "Make it an error"; `topics/owner-decisions.md`). Warden writes a line in its log for a job whose process Windows
   did not name, and believes it as now ("Believe it and log it", the same day). On Linux a second Ctrl+C during the ending cuts it short, the run's processes killed first (the owner,
