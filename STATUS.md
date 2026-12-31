@@ -8,14 +8,11 @@ owner's decisions in `topics/owner-decisions.md`.
 ## Where things stand
 
 - **The spec is at version 0.36; the newest release is `spec-0.36.0`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.35.0..` lists what is committed since.
-- **Pushed by the owner,** as read with `git ls-remote` on 2026-12-31: every tag up to `spec-0.35.0`,
-  and `main` at its commit, `76d0efa`.
-  `git log origin/main..` lists what is not pushed.
-- **The machine's Warden runs 0.34.3** (process 185052, since 2026-12-31 01:37:14: a run found 0.34.2 idle and had it
-  replaced). 0.35.0 is installed and takes its place when a run finds it idle, or by a swap, the owner's word;
-  0.34.2 is there too, the last three kept (`bin\warden.cmd --installed`;
-  `topics/installed-warden.md`). The history as it was before 0.34.2 is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
+  which release of Warden each feature needs. `git log spec-0.36.0..` lists what is committed since.
+- **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: `main` at the commit of 0.36.0, `719715d`, and every tag up to `spec-0.35.0`;
+  **`spec-0.36.0` was not on GitHub yet.** `git log origin/main..` lists what is not pushed.
+- **The machine's Warden runs 0.36.0** (process 17092, since the restart of the machine, 2027-01-01 00:13). The tag was made and the release installed at 00:10, not by the session: by the owner, as it takes it.
+  0.34.3 and 0.35.0 are there too, the last three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`). The history as it was before 0.34.2 is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
   deleted at the owner's word, once 0.34.2 or later has run for some days. Warden has the defaults for what its settings do not name: the
   brake (14, 13 and 2 s) and `wall`, 2 hours. A swap under running jobs is `bin\warden.cmd --replace`, each use the
   owner's word (`topics/replace-under-jobs.md`): done sixteen times to 2026-12-31, with up to twelve
@@ -25,8 +22,8 @@ owner's decisions in `topics/owner-decisions.md`.
   tbSkiaSVGInterop. On 2026-12-31, after 0.35.0 was made, the submodules in the checkouts of stride, PELoader, tbLauncher, z80js
   and tbIDEAutomation (`ext/PicoLanes`) were at `spec-0.34.3`. Each has GitHub's URL for its submodule, so it gets a tag only once the owner has
   pushed it. Moving a pin is each project's, at the owner's word there.
-- **What the projects were told:** of 0.35.0, and then that its tag is on GitHub, on 2026-12-31: stride-10, PELoader-10, tbLauncher-10,
-  tbIDEAutomation-10, z80js-11, z80js-10 and the project no file here names. These seven are told of each release that is not Warden's
+- **What the projects were told:** of 0.36.0, on 2027-01-01, and that its tag is not on GitHub yet: stride-42, PELoader-10, tbLauncher-10,
+  tbIDEAutomation-10, z80js-11, z80js-10 and two projects no file here names, the second of them for the first time. These are told of each release that is not Warden's
   alone. Whether their being told of a push too is wanted each time is asked: the owner said yes for 0.34.2, 0.34.3 and 0.35.0, no for 0.34.1.
   tbdocs had no session open since 0.33.1, and knows of no later release; tbSkiaSVGInterop and VideoCreator none since 0.29.5.
   Whether a notice was read is not known, and a session's name passes to a new one as it is cleared, so a notice is written
@@ -79,7 +76,7 @@ owner's decisions in `topics/owner-decisions.md`.
   fix"; `topics/design-protocol.md`, "Questions and liveness"), each 5 s with Drover's ping. It needs a Drover and a Warden of that release.
 - **Jobs are run sparingly for now** (the owner, 2026-12-30: "run job parts selectively, only to test/try what we directly work on. For
   now."): no whole run of the tests without the owner's word while this stands. A release's check has whole runs, so it is asked for too
-  (0.34.3's was: "Run the check"; 0.35.0's: "Make the release").
+  (0.34.3's was: "Run the check"; 0.35.0's and 0.36.0's: "Make the release").
 - **The shared services keep no checkout, once each project's job files say so** (stride's request; the owner, 2026-12-30, "Do it now"):
   the declarations in `spec/shared-services.md` have `"cwd": "/"` and the path through `{root}`, at the same `version`. Until every
   project has copied them anew, the checkout of one that has not is kept when its job starts the service. Told on 2026-12-30:
@@ -98,9 +95,6 @@ owner's decisions in `topics/owner-decisions.md`.
   z80js's six Drovers of 0.33.0 used 0.21 to 0.23 of a processor each, PELoader's of 0.34.1 0.008.
   To look at then: how often a real job has a launcher of its own, which is what the saving hangs on.
 - **The session's choices up to 0.34.2 that were listed here as not read stand** (the owner, 2026-12-31, one by one).
-- **To look at after the owner's next logoff or shutdown:** `warden.log` is to have `process N ends: Windows logs the user
-  off`, or `shuts down or starts again`. It is tested by Windows' message sent to Warden's window, and a real one
-  was not tried. Without the line, the next Warden's first lines say that the one before `ended without a word`.
 - **To look at once a project pins 0.33.0:** that its jobs put in the background name their Claude session in Lookout.
   Three of z80js's four named none on 2026-12-29, the shell that started them having exited; since 0.33.0 Drover
   says its session (`topics/brake.md` section 9).
@@ -117,7 +111,7 @@ owner's decisions in `topics/owner-decisions.md`.
   turn it off for daily use. ~50% savings are good, but not good enough to warrant trusting it
   *yet*."; `topics/testing.md`, `topics/owner-decisions.md`). Daily runs are whole runs. One in
   which tests fail runs each again alone, and those that fail again by `--changed` against the
-  map of the last whole run that passed on a clean tree (`bootstrap/impact.json`, of `76d0efa` now);
+  map of the last whole run that passed on a clean tree (`bootstrap/impact.json`, of the last such run);
   every run of the Python tests adds its line to `python/tests/runs.csv`, **which the session
   commits** with its next commit and before it ends a turn (`WIP.md`). **The line of
   2026-12-29 00:16:05 is not to be counted:** its `--changed` run was stopped by the session,
@@ -144,14 +138,14 @@ owner's decisions in `topics/owner-decisions.md`.
 - **The projects' Linux runs inside WSL go alone, outside Warden** (seen 2026-12-28: z80js's vitest and pe-ci's
   `batch/linux.job.json`), and the machine's Warden sees them only as load. A Linux Drover there as a client of the Windows
   Warden is held by the owner. Telling those sessions of their load was offered, and the owner chose tests that are robust to load instead.
-- **The WSL clone** (`/root/lanes-trial`) is at the commit the last release check checked, `76d0efa` by the check's record. The check resets
+- **The WSL clone** (`/root/lanes-trial`) is at the commit the last release check checked, `719715d` by the check's record. The check resets
   it; reset it by hand before a Linux run of one's own.
 - **The LLVM cache service at two threads and two lanes** (`lease-v6-t2-2`) was seen on 2026-12-31 held by two projects'
   jobs at once, its two lanes counted. How well it served them was not looked at.
 - **Not tried on real work:** the install manager's `python` alias kept in a project's real job (since 0.24.4, `topics/llvm-cache.md` section 8h).
 
-- **One more project runs jobs under this machine's Warden, and stays unnamed here:** it is private (`WIP.md`, "What is never
-  done"). It is told of releases since 2026-12-31. `drover status` shows it when it runs.
+- **Two more projects run jobs under this machine's Warden, and stay unnamed here:** one is private (`WIP.md`, "What is never
+  done"), and of the other, seen since 2026-12-31, it is not known. Both are told of releases. `drover status` shows them when they run.
 
 ## To look at once they have been used for some days
 
