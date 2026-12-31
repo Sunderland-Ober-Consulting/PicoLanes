@@ -574,12 +574,13 @@ class _Reading:
 
 
 def _object(c, path, pairs):
-    """An object of the file. A key it has twice is said, since JSON's reader keeps the last alone,
-    and an `after` could vanish so (the review of 0.17.2, SP-6)."""
+    """An object of the file. A key it has twice is a mistake: JSON's reader keeps the last alone,
+    and an `after` could vanish so, and the run still pass (the review of 0.17.2, SP-6; the owner,
+    2026-12-31, "Make it an error")."""
     out = {}
     for key, value in pairs:
         if key in out:
-            c.warn(path, "gives `%s` twice in one object; the last one counts" % key)
+            c.error(path, "gives `%s` twice in one object" % key)
         out[key] = value
     return out
 

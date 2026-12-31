@@ -467,6 +467,30 @@ class Program(unittest.TestCase):
         self.assertNotIn("Traceback", out)
         self.assertTrue(wait_for(lambda: not any(alive(x) for x in self.read_pids())), out)
 
+    def test_a_second_ctrl_c_cuts_the_ending_short_and_leaves_nothing(self):
+        # The owner, 2026-12-31. It was passed over, and the process had its 30 s to leave.
+        # Tests started with `&` by a script have Ctrl+C ignored, and Drover would leave it so.
+        heard = lambda: signal.signal(signal.SIGINT, signal.SIG_DFL)  # noqa: E731
+        path = self.job(self.STAYS, plain=False, leave=30)
+        p = self.drover(path, version="0.19", preexec_fn=heard)
+        self.assertTrue(wait_for(self.read_pids, 30))
+        p.send_signal(signal.SIGINT)
+        time.sleep(0.1)
+        p.send_signal(signal.SIGINT)  # the same key press, passed on twice
+        time.sleep(1.5)
+        self.assertIsNone(p.poll())
+        p.send_signal(signal.SIGTERM)  # passed over, as before
+        time.sleep(0.5)
+        self.assertIsNone(p.poll())
+        began = time.monotonic()
+        p.send_signal(signal.SIGINT)
+        out, _ = p.communicate(timeout=60)
+        self.assertLess(time.monotonic() - began, 15, out)
+        self.assertEqual(p.returncode, 2, out)
+        self.assertIn("its ending is cut short", out)
+        self.assertNotIn("Traceback", out)
+        self.assertTrue(wait_for(lambda: not any(alive(x) for x in self.read_pids())), out)
+
     def test_a_signal_before_the_job_begins_ends_the_run_with_2(self):
         # The review of 0.29.0, LX-8: a traceback, and exit code 130.
         first = self.drover(self.job(self.LEAVES, env={"LINGER": "60"}), needs=[{"tree": "."}])

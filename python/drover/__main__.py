@@ -36,6 +36,8 @@ from .process import take_stdin
 from .run import ENDING
 from .run import run as run_job
 
+AGAIN = 0.5  # seconds after a Ctrl+C before a further one counts: a wrapper may pass on one twice
+
 ANSWER = 10.0  # seconds `status` waits for Warden's answer
 
 
@@ -270,12 +272,14 @@ def cmd_run(a):
     except KeyboardInterrupt:
         # Outside the job's loop, which takes one itself: while the run waited to begin, as a
         # rule. It ended with a traceback (the review of 0.29.0, LX-8).
+        cut = ENDING.is_set()
         ENDING.set()
         if a.echo != "json":  # whose last object is said already
-            print("drover: interrupted")
+            print("drover: interrupted%s" % (" again: its ending is cut short" if cut else ""))
         return 2
     finally:
         ENDING.set()
+        _CtrlC.last = True
         if posix is not None:
             # What the processes left behind, and what came back to Drover from them: ended
             # with the run, as a job object of Windows ends it (topics/linux.md).
@@ -289,13 +293,35 @@ def cmd_run(a):
                 )
 
 
+class _CtrlC:
+    """What `_interrupted` knows of the Ctrl+C that came before."""
+
+    first = None  # when the first came, by `time.monotonic`
+    last = False  # what is left of the run is being killed, which nothing cuts short
+
+
 def _interrupted(signum, frame):
     """Off Windows, a signal that ends the run. One that comes once the job is being ended is
     passed over: it broke the ending off, with processes left and no `result.json` (the review of
-    0.29.0, LX-8)."""
+    0.29.0, LX-8). But a second Ctrl+C cuts the ending short, as on Windows, and what the run
+    started is killed first, by a thread, since what was interrupted may hold a lock (the owner,
+    2026-12-31); `result.json` may be missing then."""
     import signal
     import stat
+    import threading
+    import time
 
+    if signum == signal.SIGINT:
+        now = time.monotonic()
+        if _CtrlC.first is None:
+            _CtrlC.first = now
+        elif now - _CtrlC.first < AGAIN or _CtrlC.last:
+            return
+        elif ENDING.is_set():
+            from lanebase import posix
+
+            threading.Thread(target=posix.end_all_groups, daemon=True).start()
+            raise KeyboardInterrupt
     if signum == signal.SIGHUP:
         # The terminal has gone: what is still said would fail, and end the ending. (`isatty`
         # says no of one that has gone.)

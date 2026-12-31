@@ -1393,7 +1393,8 @@ class Server:
             )
             return
         # The process is watched, and may be ended: it has to be the one that says so (the review
-        # of 0.17.2, SE13; the owner, 2026-12-31, "Mend it"). Not known of a made-up client.
+        # of 0.17.2, SE13; the owner, 2026-12-31, "Mend it"). Where Windows does not say, the job
+        # is believed, and the log has it ("Believe it and log it"). A made-up client has none.
         said, client = (msg.get("job") or {}).get("pid"), getattr(conn, "client", None)
         if said is not None and client is not None and said != client:
             why = "the job says that its Drover is process %s, and process %d says it" % (
@@ -1403,6 +1404,11 @@ class Server:
             self.say("warden: a `hello` is refused: %s" % why)
             self._send(conn, {"t": "no", "why": why})
             return
+        if said is not None and client is None and hasattr(conn, "client"):
+            self.say(
+                "warden: Windows does not say which process connected; the job's word is taken, "
+                "that its Drover is process %s" % said
+            )
         known = None
         if back:
             known = self.swap.take(back["id"], said)

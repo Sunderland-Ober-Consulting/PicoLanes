@@ -539,6 +539,35 @@ class AloneByWardensRules(Case):
         self.assertGreater(starts["own"], 15)
         self.assertLess(starts["warden"], 10)
 
+    def test_a_unit_wider_than_the_run_runs_by_itself_and_is_said(self):
+        # The owner, 2026-12-31: "Run it, and say so". It ran so without a word.
+        wide = self.plain("wide", defaults={"w": 6, "retry": 1})
+        procs = [self.plain("a"), wide, self.plain("b")]
+        plans = {"a": Plan(1.0), "b": Plan(1.0), "wide": Plan(2.0)}
+        out = self.v.run(self.v.job(procs), plans, warden=False, width=4)
+        self.assertEqual(out.code, 0, out.said)
+        self.assertEqual(
+            out.record["warnings"], ["wide wants 6 lanes and the run has 4: it runs by itself"]
+        )
+        at = self.started(out)
+        for other in ("a", "b"):
+            self.assertTrue(
+                at[other] + 1.0 <= at["wide"] or at[other] >= at["wide"] + 2.0, (other, at)
+            )
+        # One that fits is no matter to speak of.
+        out = self.v.run(self.v.job(procs), plans, warden=False, width=6)
+        self.assertEqual((out.code, out.record["warnings"]), (0, []), out.said)
+
+    def test_a_timing_unit_above_the_limit_of_timing_lanes_is_said(self):
+        procs = [self.plain("t", priority="timing", defaults={"w": 3})]
+        with mock.patch.object(alone, "TIMING", 2):
+            out = self.v.run(self.v.job(procs, version="0.17"), {}, warden=False, width=4)
+        self.assertEqual(out.code, 0, out.said)
+        self.assertEqual(
+            out.record["warnings"],
+            ["t wants 3 lanes for `timing` and there are 2: no other such unit runs then"],
+        )
+
     def test_a_resource_another_run_holds_is_waited_for_and_the_rest_goes_on(self):
         free = []
 

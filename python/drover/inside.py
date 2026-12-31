@@ -32,13 +32,14 @@ class Elsewhere:
 class Rules:
     """The rules, with the messages a job sends to Warden and those it gets."""
 
-    def __init__(self, now, width, resources, label, services=()):
+    def __init__(self, now, width, resources, label, services=(), wide=lambda unit, text: None):
         """`now()` is the run's clock. `resources`: {name: (count, scope)}. `label(name)` is a
         resource's name for its lock, where it is another run's too. `services`: [(name, the
-        lanes its own work takes, "wait" or "start")]."""
+        lanes its own work takes, "wait" or "start")]. `wide(unit, text)` is told of a unit that
+        runs by itself for want of lanes, at each offer of it."""
         from warden.dispatch import Settings, Warden
 
-        self.now, self.width, self.label = now, width, label
+        self.now, self.width, self.label, self.wide = now, width, label, wide
         # No lane above the width: it is what the run was told to keep to.
         self.rules = Warden(Settings(budget=width, overdraft=0, timing=alone.TIMING))
         self.shared = {n for n, (_, scope) in resources.items() if scope != "job"}
@@ -91,10 +92,17 @@ class Rules:
         # A unit that wants more than the whole width runs by itself: it asks for all of it, but
         # for the lanes of the services it uses.
         room = self.width - sum(self.beside.get(n, 0) for n in set(spec["uses"]))
+        if width[0] > room:
+            beside = " beside its services" if room < self.width else ""
+            text = "wants %d lanes and the run has %d%s: it runs by itself"
+            self.wide(u["unit"], text % (width[0], room, beside))
         least, most = (min(n, room) for n in width)
         spec.update({"kind": "tool", "width": (least, most)} if "width" in u else {"w": least})
         idle = min(u.get("backstop") or 0, least - 1)
         if spec["timing"]:  # and one that wants more `timing` lanes than there are, beside no other
+            if width[0] <= room and least - idle > alone.TIMING:
+                text = "wants %d lanes for `timing` and there are %d: no other such unit runs then"
+                self.wide(u["unit"], text % (least - idle, alone.TIMING))
             idle = max(idle, least - alone.TIMING)
         spec["backstop"] = idle
         self.rules.offer(JOB, now, k, **spec)
@@ -174,6 +182,7 @@ class Inside(Offers, Alone):
         Offers.__init__(self, run)
         Alone.__init__(self, run)
         self.sated_ok = True
+        self.wide = set()  # the namespaces of which a too wide unit was said
 
     def begin(self):
         refusal = Alone.begin(self)
@@ -186,8 +195,18 @@ class Inside(Offers, Alone):
                 self.job_held.add(name)  # held by the job: its units pass
         resources = {n: (v.get("count", 1), v["scope"]) for n, v in r.job.resources.items()}
         services = [(s.name, s.lanes, s.busy) for s in r.job.services]
-        self.link = Rules(r.time.now, r.width, resources, self._label, services)
+        self.link = Rules(r.time.now, r.width, resources, self._label, services, self._wide)
         return None
+
+    def _wide(self, unit, text):
+        """Say of a unit that it is too wide for the run (the owner, 2026-12-31, "Run it, and say
+        so"): it is slower on fewer lanes than it was written for, and may reach its limit. Of a
+        process's units, the first alone, since hundreds may be as wide."""
+        space = unit.split("/", 1)[0]
+        if space not in self.wide:
+            self.wide.add(space)
+            more = "; no more is said of others of this process" if "/" in unit else ""
+            self.run.warnings.append("%s %s%s" % (unit, text, more))
 
     def service_lanes(self):
         """A service's lanes count while a unit that uses it runs, as under Warden (the owner,

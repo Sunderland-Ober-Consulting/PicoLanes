@@ -42,8 +42,8 @@ owner's decisions in `topics/owner-decisions.md`.
    whether Warden is up, which release it is, with what budget and which jobs. A
    `python/tests/runs.csv` changed and not committed holds the lines of runs since the last
    commit: commit it (below, "In hand").
-2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. What is decided and not built is
-   four small changes ("In hand"). What else could come is
+2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. Four small changes are built and in
+   no release ("In hand"). What else could come is
    under "In hand" and "Open"; none is chosen. The rate of short units is not minded at the moment (the owner,
    2026-12-31; "later we may tackle it"). The session's own suggestion, put on 2026-12-31 and not taken up: find out whose the
    short processes are ("The load that is not the units'", below), beginning with a note of the ways to catch them, what each
@@ -62,14 +62,16 @@ owner's decisions in `topics/owner-decisions.md`.
   older way removed (`DROVER_ALONE_RULES=own`), goes in the first release after a project has run real jobs
   alone on 0.35.0 or later without harm, a real build of compilers on Linux among them (the owner, 2026-12-31, "After real use").
 - **The session's choices in 0.35.0 and 0.34.3 are answered, one by one** (the owner, 2026-12-31; `topics/owner-decisions.md`): what they changed is next.
-- **Decided and not built, for the next release** (the owner, 2026-12-31; `topics/owner-decisions.md`):
-  - a key given twice in one object of a job file is an error, no longer a warning ("Make it an error");
-  - Warden writes a line in its log for a job whose process Windows did not name, and believes it as now ("Believe it and log it");
-  - on Linux a second Ctrl+C during the ending cuts it short, the run's processes killed first (`topics/linux.md`, "Drover as subreaper"). The
-    session's proposals, told to the owner and not answered: SIGTERM and SIGHUP are still passed over then, and a second Ctrl+C
-    within about half a second of the first does not count, since a wrapper may deliver one key press twice;
-  - in a run alone, a unit wider than the width still runs by itself, and Drover says so in a line; one of `timing` above its limit
-    too ("Run it, and say so"; `topics/alone-dispatch.md` section 0). In the newer way alone, the session's proposal.
+- **Built after 0.35.0 and in no release yet** (the owner, 2026-12-31, "Build them"; `topics/owner-decisions.md`). By the rule for versions the next
+  release is 0.36, and its row in `spec/CHANGES.md` is to say these, the first under "Older files":
+  - a key given twice in one object of a job file is an error, no longer a warning (Drover);
+  - Warden writes a line in its log for a job whose process Windows did not name, and believes it as before (Warden);
+  - on Linux a second Ctrl+C during the ending cuts it short, what the run started killed first (Drover; `topics/linux.md`);
+  - in a run alone, a warning says that a unit is wider than the width and runs by itself, and of one above the limit of `timing` (Drover).
+  Each has a test that fails on the code before. Parts of the tests were run, on Windows and in the WSL clone, and no whole run.
+  Put to the owner before they were built, and not objected to: SIGTERM and SIGHUP are still passed over during the ending; a second Ctrl+C within half a
+  second of the first does not count; the older way alone gives no warning. **The session's choice, not answered:** the warning is given for the
+  first such unit of each process, not for every one.
 - **In release 0.34.3:** a ninja build on Linux (`topics/linux.md` section 5),
   and the rows "later" of the review of 0.33.0: WK-6, WK-7 and DV-8 in the package, LK-4's test and LK-6 in Lookout.
   A real ninja, 1.13.2, is in the clone's venv since that day, and the tests that want one pass with it

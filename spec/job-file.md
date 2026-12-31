@@ -4,7 +4,7 @@
 
 A job file is short, static JSON: a header and a list of processes. It also replaces a chained
 command line: a session that needs three commands run one after another writes three plain
-processes with `after`.
+processes with `after`. A key given twice in one object is a mistake, and the job is not run.
 
 ```json
 { "project": "demo", "job": "batch", "version": "0.1",
@@ -746,7 +746,7 @@ some lanes and leaves them idle.
 - **More lanes than the budget has** in all: the process is not run, and the job fails.
 - **With `--alone`** the lanes come off the run's width. A process that wants more than the whole
   width runs by itself, and lanes are kept for it once it has waited 5 s, as for any wide unit under Warden (since release
-  0.35.0: it began when nothing else happened to run).
+  0.35.0: it began when nothing else happened to run). So does any unit, and a warning says so (running.md).
 - **A unit that a process lists says its own,** since version 0.23 (droverish.md section 3), or the
   process says it for all of them in `defaults`: `"defaults": { "backstop": 2 }`. `w` is then the lanes
   the unit works on, and the rest is as above. An older Drover refuses it in `defaults`, and in a list
@@ -809,7 +809,8 @@ The reasons are in `../topics/priority.md`.
 - **The Python install manager's `python`,** when the process's own program starts it, is a
   launcher and an interpreter outside the job, without the priority; what that starts has it once it is put back
   in the job (section 6b). Named in the job file, it is started as its interpreter, which has it.
-- **With `--alone`** the limit is kept within the run.
+- **With `--alone`** the limit is kept within the run. A unit that wants more than that by itself runs beside no other
+  `timing` unit, and a warning says so.
 
 ## 6g. A port
 

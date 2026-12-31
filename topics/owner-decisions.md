@@ -1951,8 +1951,8 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   a following process could not be told of are taken back. SP-9 ("Only the hint"), the checker says that a unit's attribute goes
   into `defaults`; the simpler job file it proposed is dropped. AR-8 ("Plan it", then "The whole
   one", against the recommendation to keep lanes for a wide unit alone): a run alone goes by Warden's rules, in Drover's process
-  (`topics/alone-dispatch.md`). A unit wider than the width goes on running by itself there, and Drover is to say so in a line and
-  the spec to state it for any unit ("Run it, and say so", 2026-12-31; chosen over leaving it silent and over refusing it, as Warden does); the older way
+  (`topics/alone-dispatch.md`). A unit wider than the width goes on running by itself there, and Drover says so in a warning and
+  the spec states it for any unit ("Run it, and say so", 2026-12-31; chosen over leaving it silent and over refusing it, as Warden does); the older way
   goes in the first release after a project has run real jobs alone on 0.35.0 or later without harm, a real build of compilers on Linux among them
   ("After real use", the same day; chosen over the next release and over keeping it for good); a service's lanes count only
   while a unit uses it ("Yes, as Warden does"). AR-11 ("Correct those"): what `design-server.md` said wrongly is corrected, chosen over a
@@ -1960,13 +1960,13 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   aside is kept under a dated name, and a clock that jumped far ahead deletes nothing for a week; a week for both, and
   that a Warden writes over the last it set aside itself from its third on, so that a failing disk is not filled, were the session's choices, and stand
   ("Both stand", the same day). **How a signal ends a run** (LX-8, LX-9; the same day, "Change one"): on Linux a second Ctrl+C
-  during the ending is to cut it short, the run's processes killed first, though `result.json` may then be missing; chosen over passing it over, as
+  during the ending cuts it short, the run's processes killed first, though `result.json` may then be missing; chosen over passing it over, as
   0.35.0 does, which the session recommended. The rest stands: a signal ignored as Drover starts stays ignored, what cannot be ended is
-  waited for 5 s, and on Windows a second Ctrl+C cuts the ending short. **A key given twice in one object of a job file is to be an
-  error** (SP-6; the same day, "Make it an error"), where 0.35.0 warns: the last one counts, so an `after` could vanish and the run still
+  waited for 5 s, and on Windows a second Ctrl+C cuts the ending short. **A key given twice in one object of a job file is an
+  error** (SP-6; the same day, "Make it an error"), where 0.35.0 warned: the last one counts, so an `after` could vanish and the run still
   pass, and none of some 2,000 job files read in the projects' checkouts has one. A `wrapper` that is not found stays a warning: its
   process fails to start anyway, and an earlier one may make it. Chosen over two warnings and over two errors. **Where Windows does not say
-  who connected,** Warden goes on believing the `pid` of a `hello`, and is to write a line in its log (SE13; the same day, "Believe it and log it");
+  who connected,** Warden goes on believing the `pid` of a `hello`, and writes a line in its log (SE13; the same day, "Believe it and log it");
   chosen over no line and over refusing the job. **LANES_TEST_USER,** which stands in for the account's name in the tests of the usual pipe
   (PL-10), stands; and so does the rule that a change of behaviour which projects can notice is a new version of the text, though it adds no field,
   as 0.22 and 0.35 were (the same day, "Both stand"). **A ninja build's fifo on Linux** (0.34.3, `topics/linux.md` section 5): its place

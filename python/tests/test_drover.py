@@ -843,12 +843,12 @@ class JobFile(unittest.TestCase):
         self.assertIn("header.params.exes", errors[0])
         self.assertIn("--param t", self.errors(j, params={"t": "{x}"})[0])
 
-    def test_a_key_given_twice_and_a_wrapper_that_is_not_there_are_said(self):
-        # The review of 0.17.2, SP-6. Neither stops a run: the file may have run so for long.
+    def test_a_key_given_twice_is_refused_and_a_wrapper_that_is_not_there_is_said(self):
+        # The review of 0.17.2, SP-6. An `after` could vanish so, and the run still pass (the
+        # owner, 2026-12-31, "Make it an error"); an earlier process may make the wrapper.
         twice = json.dumps(self.job(self.PY))[:-1] + ', "job": "again"}'
-        job, problems = self.check(twice)
-        self.assertEqual(job.job, "again")
-        self.assertEqual([p.level for p in problems], ["warning"])
+        _, problems = self.check(twice)
+        self.assertEqual([p.level for p in problems], ["error"])
         self.assertIn("gives `job` twice", problems[0].text)
         _, problems = self.check(self.job(dict(self.PY, wrapper=["no-such-program-here"])))
         self.assertEqual([p.level for p in problems], ["warning"])

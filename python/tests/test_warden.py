@@ -1624,6 +1624,20 @@ class Hung(WardenCase):
         )
         self.assertEqual(list(self.server.jobs), [])
 
+    def test_a_job_whose_process_windows_does_not_name_is_believed_and_logged(self):
+        # The owner, 2026-12-31: "Believe it and log it". It was believed without a word.
+        from warden import connections
+
+        with mock.patch.object(connections, "pipe_client", lambda handle: None):
+            link = Link.connect(self.pipe)
+            self.addCleanup(link.close)
+            job = {"project": "t", "job": "unnamed", "pid": os.getpid()}
+            got = link.ask({"t": "hello", "v": "proto-1", "job": job})
+        self.assertEqual(got["t"], "welcome", got)
+        said = [x for x in self.log if "Windows does not say which process connected" in x]
+        self.assertEqual(len(said), 1, self.log)
+        self.assertIn("process %d" % os.getpid(), said[0])
+
     def test_a_job_of_the_test_s_own_process_that_is_lost_does_not_end_the_test(self):
         # `NotThisProcess`: with the real `Processes` this process ended here, with code 3.
         link = Link.connect(self.pipe)

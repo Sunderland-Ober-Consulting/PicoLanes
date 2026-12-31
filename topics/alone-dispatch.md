@@ -9,8 +9,8 @@ then "The whole one". What is written below section 0 is the design as it was pu
   `Rules`, which stands where the pipe does and drives `warden.dispatch`, and `Inside`, the way of a run alone: `Offers`, and what
   `Alone` does before and after.
 - **A unit wider than the width still runs by itself:** it asks for the whole width. One of priority `timing` that wants more than
-  the limit runs beside no other such unit, as before. **Decided and not built** (the owner, 2026-12-31, "Run it, and say so"): Drover says so
-  in one line, in both cases, and `spec/job-file.md` states it for any unit, where it does only for a process with a backstop.
+  the limit runs beside no other such unit, as before. A warning says so in both cases (the owner, 2026-12-31, "Run it, and say
+  so"), for the first such unit of each process, since hundreds may be as wide. The older way says nothing.
 - **A service's lanes count while a unit that uses it runs** (section 5, 3; the owner, 2026-12-31: "Yes, as Warden does"). Where it says
   `"busy": "start"`, the run stands above its width meanwhile. A width that leaves no lane beside a service that is waited for is refused, as before.
 - **A resource another run holds** is looked for at each pass that wants it, at most a second apart, and taken before the rules are asked,
