@@ -1971,7 +1971,9 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   (PL-10), stands; and so does the rule that a change of behaviour which projects can notice is a new version of the text, though it adds no field,
   as 0.22 and 0.35 were (the same day, "Both stand"). **A ninja build's fifo on Linux** (0.34.3, `topics/linux.md` section 5): its place
   beside the user's locks, that one a killed Drover leaves stays, and SIGURG to call off the thread that waits for tokens, stand (the same day,
-  "They stand"); chosen over removing those over a day old whose process is gone.
+  "They stand"); chosen over removing those over a day old whose process is gone. **A reading of `/proc` fails** only where it cannot be listed, or for lack of
+  descriptors or memory (WK-7), against the reviewer's advice: this stands (the same day, "It stands"); chosen over failing it for any error but
+  "no such process" and "not permitted".
 
 ## Not answered or held
 

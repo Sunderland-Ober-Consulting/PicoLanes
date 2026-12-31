@@ -42,8 +42,8 @@ owner's decisions in `topics/owner-decisions.md`.
    whether Warden is up, which release it is, with what budget and which jobs. A
    `python/tests/runs.csv` changed and not committed holds the lines of runs since the last
    commit: commit it (below, "In hand").
-2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. Of what is due: the session's choices
-   that the owner has not read ("In hand"), one at a time. What else could come is
+2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. What is decided and not built is
+   four small changes ("In hand"). What else could come is
    under "In hand" and "Open"; none is chosen. The rate of short units is not minded at the moment (the owner,
    2026-12-31; "later we may tackle it"). The session's own suggestion, put on 2026-12-31 and not taken up: find out whose the
    short processes are ("The load that is not the units'", below), beginning with a note of the ways to catch them, what each
@@ -61,17 +61,19 @@ owner's decisions in `topics/owner-decisions.md`.
   the sessions were asked to report a job that it harms. Step 5 of that design, the
   older way removed (`DROVER_ALONE_RULES=own`), goes in the first release after a project has run real jobs
   alone on 0.35.0 or later without harm, a real build of compilers on Linux among them (the owner, 2026-12-31, "After real use").
-- **The session's choices in 0.35.0 are answered, one by one** (the owner, 2026-12-31; `topics/owner-decisions.md`): what they changed is next.
-- **Decided and not built, for the next release:** a key given twice in one object of a job file is an error, no longer a warning (the owner,
-  2026-12-31, "Make it an error"; `topics/owner-decisions.md`). Warden writes a line in its log for a job whose process Windows
-  did not name, and believes it as now ("Believe it and log it", the same day). On Linux a second Ctrl+C during the ending cuts it short, the run's processes killed first (the owner,
-  2026-12-31; `topics/linux.md`, "Drover as subreaper"). And in a run alone, a unit wider than the width still runs by itself, and Drover says so in a
-  line (the owner, 2026-12-31, "Run it, and say so"; `topics/alone-dispatch.md` section 0).
+- **The session's choices in 0.35.0 and 0.34.3 are answered, one by one** (the owner, 2026-12-31; `topics/owner-decisions.md`): what they changed is next.
+- **Decided and not built, for the next release** (the owner, 2026-12-31; `topics/owner-decisions.md`):
+  - a key given twice in one object of a job file is an error, no longer a warning ("Make it an error");
+  - Warden writes a line in its log for a job whose process Windows did not name, and believes it as now ("Believe it and log it");
+  - on Linux a second Ctrl+C during the ending cuts it short, the run's processes killed first (`topics/linux.md`, "Drover as subreaper"). The
+    session's proposals, told to the owner and not answered: SIGTERM and SIGHUP are still passed over then, and a second Ctrl+C
+    within about half a second of the first does not count, since a wrapper may deliver one key press twice;
+  - in a run alone, a unit wider than the width still runs by itself, and Drover says so in a line; one of `timing` above its limit
+    too ("Run it, and say so"; `topics/alone-dispatch.md` section 0). In the newer way alone, the session's proposal.
 - **In release 0.34.3:** a ninja build on Linux (`topics/linux.md` section 5),
   and the rows "later" of the review of 0.33.0: WK-6, WK-7 and DV-8 in the package, LK-4's test and LK-6 in Lookout.
   A real ninja, 1.13.2, is in the clone's venv since that day, and the tests that want one pass with it
   and are found by themselves; a real build, of compilers, was not tried there.
-- **A choice of the session in 0.34.3, not answered by the owner yet:** that a reading of `/proc` fails only for lack of descriptors or memory, against the reviewer's advice (WK-7).
 - **In release 0.34.2:** a Drover's standard input ends in that Drover, in the spec (job-file.md section 10)
   and in Drover (`process.take_stdin`). How a pipe can be waited for on Windows, and why Drover
   goes on as it does, is in `topics/owner-decisions.md` ("A Drover's standard input ends in that Drover").
