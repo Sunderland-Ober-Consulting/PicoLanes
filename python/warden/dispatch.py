@@ -666,6 +666,10 @@ class Warden:
                 o = min(waited, key=lambda o: (o.t_timing, o.seq))
                 self.tkeep = {"offer": o, "since": now}
 
+    def lacks(self, job, now):
+        """`timing_lacks` as things stand at `now`."""
+        return self.timing_lacks(job, self._stops(now))
+
     def timing_lacks(self, job, stops):
         """The lanes that the job's `timing` units on offer wait for and nothing else: not for the
         limit, system load or another resource. The job's own builds are to give them back, also

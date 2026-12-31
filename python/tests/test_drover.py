@@ -5281,7 +5281,7 @@ class Follows(unittest.TestCase):
         self.assertEqual(widths[-1], 3, widths)  # and all of them when `late` is over
         with open(os.path.join(self.dir, "logs", "lanes.log"), encoding="utf-8") as f:
             lanes = f.read()
-        self.assertLess(lanes.index("lane(s) back from"), lanes.index("+ late"), lanes)
+        self.assertLess(lanes.index("(s) back from"), lanes.index("+ late"), lanes)
         for line in lanes.splitlines():  # never more lanes than there are
             used = line.split()[1].split("/")[0]
             self.assertLessEqual(int(used), 3, lanes)
@@ -5309,7 +5309,7 @@ class Follows(unittest.TestCase):
         with open(os.path.join(self.dir, "logs", "lanes.log"), encoding="utf-8") as f:
             lanes = f.read()
         self.assertEqual((code, rec["errors"]), (0, []), (rec, lanes))
-        self.assertIn("lane(s) back from tool, which was not told", lanes)
+        self.assertIn("token(s) back from the build", lanes)
         self.assertLess(lanes.index("+ rest"), lanes.index("- tool"), lanes)
 
     def test_a_process_that_says_nothing_keeps_its_least_width(self):

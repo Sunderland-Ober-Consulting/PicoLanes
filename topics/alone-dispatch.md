@@ -1,11 +1,29 @@
-# One set of rules for runs alone too: a design
+# One set of rules for runs alone too
 
-**Not built, and not approved.** The review of 0.17.2 proposed it (AR-8); the owner, 2026-12-31: "Plan it". Everything
-below is the session's proposal. Section 5 has the choices that are the owner's.
+**Built, steps 1 to 4 of section 4, after release 0.34.3.** The review of 0.17.2 proposed it (AR-8); the owner, 2026-12-31: "Plan it",
+then "The whole one". What is written below section 0 is the design as it was put.
+
+## 0. As built
+
+- **`drover/offers.py`** (`Offers`) is what a job asks for and does with a grant, moved out of `Session` unchanged. **`drover/inside.py`** has
+  `Rules`, which stands where the pipe does and drives `warden.dispatch`, and `Inside`, the way of a run alone: `Offers`, and what
+  `Alone` does before and after.
+- **A unit wider than the width still runs by itself:** it asks for the whole width. One of priority `timing` that wants more than
+  the limit runs beside no other such unit, as before.
+- **A service's lanes still come off the width for the whole run.** Counting them only while they are used (section 5, 3) is not built: it is
+  the owner's to say.
+- **A resource another run holds** is looked for at each pass that wants it, at most a second apart, and taken before the rules are asked,
+  so that no grant has to be given back. While another run has it, something stands in its places.
+- **How it was compared.** 400 random jobs on the set clock, by both ways: every unit with the same result and as many tries, and the
+  same exit code. The time of a job, new to old: 1.00 at the median, 1.02 to 1.03 on average, 0.77 to 1.52 at the ends. The rest is
+  the price of keeping lanes: they stand idle until the wide unit has enough. 40 such jobs are in the tests
+  (`test_drover_clock.AloneByWardensRules`), which hold the width and the counts at every pass too.
+- **Left, step 5:** the older way (`Alone.dispatch`, `bear`, and the branches of `Builds` for no Warden) goes after one release.
+  Until then `DROVER_ALONE_RULES=own` has it.
 
 ## 1. What there is
 
-A run under Warden is decided by `warden/dispatch.py`. A run alone (`--alone`, and every run on Linux) is decided by
+A run under Warden is decided by `warden/dispatch.py`. A run alone (`--alone`, and every run on Linux) was decided by
 `Alone.dispatch` in `drover/alone.py`: some 120 lines that go over the units that could start, in the job's order, and start each
 that fits. What the two share already: the order of a job's units, the index of ready units, the policy for builds
 (`Builds`), the clocks and the limits. `Runner` reaches either by one interface, `Runner.way`.
@@ -64,6 +82,6 @@ several mends (`ninja-build-flake.md`), changes its order alone.
    large machine would otherwise stop working on a small one.
 3. If whole, **a service's lanes** counted only while they are used, as under Warden. A run would then be wider for most of its time.
 
-**The session's recommendation: the small one.** It gives what a user would notice. The rest of the gain is one set of rules in
+**The session's recommendation was the small one; the owner chose the whole.** It gives what a user would notice. The rest of the gain is one set of rules in
 place of two, which is worth having only if several runs on Linux are to share one budget (`STATUS.md`, "Open"): that needs
 the shared rules anyway, and would be the time to build it whole.

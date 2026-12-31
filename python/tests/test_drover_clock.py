@@ -18,7 +18,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
 
 import lanebase  # noqa: E402
-from drover import SPEC, alone, report, tries  # noqa: E402
+from drover import SPEC, alone, inside, report, tries  # noqa: E402
 from drover import run as running  # noqa: E402
 from drover import start as drover_start  # noqa: E402
 from drover.start import Copy as RealCopy  # noqa: E402
@@ -510,6 +510,180 @@ class Mistaken(Case):
         self.assertEqual(out.code, 0, out.said)
         self.assertEqual(len(set(logs.values())), len(names), logs)
         self.assertNotIn("lanes.log", logs.values())
+
+
+class AloneByWardensRules(Case):
+    """A run alone, whose starts Warden's rules decide in this process (drover/inside.py;
+    topics/alone-dispatch.md)."""
+
+    PASS = [sys.executable, "-c", "pass"]
+
+    def plain(self, name, **more):
+        return dict({"name": name, "plain": True, "run": self.PASS}, **more)
+
+    def started(self, out):
+        return {name: t for t, name in out.launcher.started}
+
+    def test_a_wide_unit_does_not_wait_for_every_narrow_one(self):
+        # By Drover's own way it began at 22 s or later: no lanes were kept for it.
+        narrow = [self.plain("n%02d" % i) for i in range(60)]
+        wide = self.plain("wide", defaults={"w": 3})
+        plans = {"n%02d" % i: Plan(0.5 + i * 7 % 20 / 10) for i in range(60)}
+        starts = {}
+        for rules in ("own", "warden"):
+            with mock.patch.object(inside, "RULES", rules):
+                job = self.v.job(narrow[:4] + [wide] + narrow[4:])
+                out = self.v.run(job, dict(plans, wide=Plan(5.0)), warden=False, width=4)
+            self.assertEqual(out.code, 0, out.said)
+            starts[rules] = self.started(out)["wide"]
+        self.assertGreater(starts["own"], 15)
+        self.assertLess(starts["warden"], 10)
+
+    def test_a_resource_another_run_holds_is_waited_for_and_the_rest_goes_on(self):
+        free = []
+
+        class Lock:
+            def __init__(self, label):
+                self.held = 0
+
+            def take(self):
+                self.held += bool(free)
+                return bool(free)
+
+            def give(self):
+                self.held -= 1
+
+        locks = []
+        make = lambda label: locks.append(Lock(label)) or locks[-1]  # noqa: E731
+        procs = [
+            self.plain("a", defaults={"needs": ["dev"]}),
+            self.plain("b", defaults={"needs": [{"name": "dev", "mode": "shared"}]}),
+            self.plain("c"),
+        ]
+        job = self.v.job(procs, resources=[{"name": "dev", "scope": "machine", "count": 2}])
+        with mock.patch.object(alone, "Lock", make):
+            out = self.v.run(
+                job, {}, warden=False, script=lambda c, w: c.at(20.0, lambda: free.append(1))
+            )
+        self.assertEqual(out.code, 0, out.said)
+        at = self.started(out)
+        self.assertLess(at["c"], 1.0)
+        self.assertGreaterEqual(min(at["a"], at["b"]), 20.0)
+        self.assertLess(max(at["a"], at["b"]), 23.0)
+        self.assertEqual([lock.held for lock in locks], [0])  # and free for the other again
+
+    def test_it_waits_at_most_its_wait_limit_for_another_run_and_says_for_what(self):
+        class Lock:
+            def __init__(self, label):
+                pass
+
+            def take(self):
+                return False
+
+        job = self.v.job(
+            [self.plain("a", defaults={"needs": ["dev"]})],
+            resources=[{"name": "dev", "scope": "machine"}],
+            limits={"wait": 100},
+            version="0.7",
+        )
+        with mock.patch.object(alone, "Lock", Lock):
+            out = self.v.run(job, {}, warden=False)
+        self.assertEqual(out.code, 4, out.said)
+        self.assertTrue([s for s in out.texts() if "dev, held by another job" in s], out.said)
+
+    def test_random_jobs_keep_to_the_width_and_the_counts_and_end_as_by_the_older_way(self):
+        import random
+
+        class Free:
+            def __init__(self, label):
+                pass
+
+            def take(self):
+                return True
+
+            def give(self):
+                pass
+
+        real = inside.Inside.dispatch
+        faults = []
+
+        def looked(way):
+            real(way)
+            r = way.run
+            if r.used > r.width and len(r.flight) > 1:
+                faults.append("%d of %d lanes: %s" % (r.used, r.width, sorted(r.flight)))
+            for name, spec in r.job.resources.items():
+                modes = [m for u in r.flight.values() for n, m in u.reqs if n == name]
+                places = modes.count("place")
+                if places > spec["count"] or places and len(modes) > places:
+                    faults.append("%s: %s" % (name, modes))
+
+        for patch in (
+            mock.patch.object(alone, "Lock", Free),
+            mock.patch.object(alone, "TIMING", 2),
+            mock.patch.object(inside.Inside, "dispatch", looked),
+        ):
+            self.enterContext(patch)
+        for seed in range(40):
+            ends = {}
+            for rules in ("own", "warden"):
+                width, header, plans = self.random_job(random.Random(seed))
+                with mock.patch.object(inside, "RULES", rules):
+                    out = self.v.run(self.v.job(**header), plans, warden=False, width=width)
+                units = [(u["name"], u["result"], u["tries"]) for u in out.record["units"]]
+                ends[rules] = (out.code, out.record["errors"], sorted(units))
+            with self.subTest(seed=seed):
+                self.assertEqual(ends["warden"], ends["own"])
+                self.assertEqual(faults, [])
+
+    def random_job(self, rnd):
+        """(width, the job's header and processes, the plans)."""
+        width, plans, procs = rnd.choice((1, 2, 3, 4, 8)), {}, []
+        resources = [
+            {"name": "r%d" % i, "count": rnd.choice((1, 1, 2)), "scope": scope}
+            for i, scope in enumerate(("job", "machine", "project")[: rnd.randint(0, 3)])
+        ]
+
+        def needs():
+            some = [r["name"] for r in resources if rnd.random() < 0.3]
+            return [{"name": n, "mode": "shared"} if rnd.random() < 0.4 else n for n in some]
+
+        def secs():
+            return round(rnd.uniform(0.05, 6.0), 2)
+
+        for i in range(rnd.randint(2, 12)):
+            name, more = "p%d" % i, {}
+            if rnd.random() < 0.7:
+                more["defaults"] = {"needs": needs(), "retry": rnd.choice((0, 0, 1))}
+                kind = rnd.random()
+                if kind < 0.3:
+                    more["defaults"]["w"] = rnd.randint(1, width + 2)  # some above the width
+                elif kind < 0.5:
+                    least = rnd.randint(1, width + 1)
+                    more["width"] = [least, least + rnd.randint(0, 3)]
+                if rnd.random() < 0.15:
+                    more["backstop"] = rnd.randint(1, 3)
+                if rnd.random() < 0.15:
+                    more["priority"] = "timing"
+                procs.append(self.plain(name, **more))
+                plans[name] = Plan(secs(), code=[rnd.choice((0, 0, 1)), 0])
+            else:
+                units = [
+                    {
+                        "name": "u%d" % k,
+                        "needs": needs(),
+                        "w": rnd.choice((1, 1, 1, rnd.randint(1, width + 1))),
+                        "exclusive": rnd.random() < 0.1,
+                    }
+                    for k in range(rnd.randint(1, 10))
+                ]
+                procs.append({"name": name, "run": self.PASS, "copies": rnd.randint(1, 4)})
+                times = {u["name"]: secs() for u in units}
+                plans[name] = Script(units, secs=times, slots=rnd.choice((None, 2, 3)))
+            if i and rnd.random() < 0.25:
+                procs[-1]["after"] = ["p%d" % rnd.randrange(i)]
+        header = {"processes": procs, "resources": resources, "version": SPEC}
+        return width, header, plans
 
 
 class Lines(Case):

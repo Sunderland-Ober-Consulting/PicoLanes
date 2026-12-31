@@ -48,8 +48,8 @@ speak the interface; without the flag it runs as it always did.
 This text describes Drover working with Warden. **A routine run is under Warden:** `python -m
 drover run JOBFILE` starts a Warden in the background if none is listening, and `--alone` is the
 exception that runs with none. **On Linux there is no Warden, and a run goes alone by itself**
-(the row "Linux" below). Run alone, the runner decides the starts itself and keeps what
-runs at once within its width; wherever the files say "Warden allows" or "the lanes on
+(the row "Linux" below). Run alone, the runner decides the starts itself, by the rules Warden
+has (after release 0.34.3), and keeps what runs at once within its width; wherever the files say "Warden allows" or "the lanes on
 offer", read "the runner's width". A job file and a process written to this text run either way
 as they are.
 

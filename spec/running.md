@@ -90,11 +90,13 @@ WSL is not started, and makes the exit code 2.
 
 **`--rerun` is not built** (job-file.md section 9 names it).
 
-Drover reads three variables of its own environment:
+Drover reads four variables of its own environment:
 
 - `WARDEN_PIPE`: the pipe of the Warden to use or start, in place of `\\.\pipe\warden.<user>`.
   A trial Warden is reached so.
 - `DROVER_STANDALONE`: any value runs alone, as `--alone` does; a number there is the width.
+- `DROVER_ALONE_RULES`: `own` has a run alone decide its starts as up to release 0.34.3. It is there for one release, to go
+  back to if the newer way does a job harm.
 - `DROVER_PROGRESS`: a number of seconds, as `--progress` gives (since version 0.31), so that
   a script sets it without changing the command; `--progress` wins over it. A value that is no
   number of seconds above 0 is said, and the run goes on without the lines.

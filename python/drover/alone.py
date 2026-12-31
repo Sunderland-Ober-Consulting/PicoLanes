@@ -167,6 +167,7 @@ class Alone:
     # `waits_for` are below with what they use.
 
     warden = False  # the run has its own lanes, and is its builds' jobserver
+    under_warden = False  # there is none
     bears_late = True  # a build's process starts at the pass's end (`bear`)
     temp_warden = False  # the job's folder is the run's own to remove
 

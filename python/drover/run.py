@@ -36,8 +36,8 @@ from lanebase import installed, pipe_name
 from lanebase import ports as portage
 from lanebase.win import JobObject
 
-from . import artefacts, chains, jobfile, lockfile, refusal, report, supported, tries
-from .alone import Alone, Lock  # noqa: F401  (Lock: the tests take it from here)
+from . import artefacts, chains, inside, jobfile, lockfile, refusal, report, supported, tries
+from .alone import Lock  # noqa: F401  (Lock: the tests take it from here)
 from .arrive import Arrival
 from .builds import QUIET, BuildPolicy, Builds, Follower, Jobserver
 from .clean import remove_tree
@@ -394,7 +394,7 @@ class Runner(BuildPolicy):
         # `Session.say_units` last looked (drover/ready.py).
         self.index = ReadyIndex(self)
         self.builds = Builds(self)  # every build that is running, and the policy for them
-        self.alone = Alone(self)  # with no Warden: its resources, services and starts
+        self.alone = inside.way(self)  # with no Warden: its resources, services and starts
         # Under Warden: the talk with it. Its silence and the cycle check's word are made here,
         # where their figures are (the tests lower them).
         self.session = Session(
@@ -2094,7 +2094,7 @@ class Runner(BuildPolicy):
                 p.unit.selected = p.selected
                 picked = p.selected and not p.brought
                 self._repeats(p.unit, picked and p.spec.after != "all")
-        self.clock.warden = self.way.warden
+        self.clock.warden = self.way.under_warden
         self.clock.start(self.time.now() if self.since is None else self.since)
         if self.stop_lines is not None:
             self.stop_lines.to(self.q)  # from here: a job that waits to begin can be stopped

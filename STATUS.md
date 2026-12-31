@@ -30,7 +30,7 @@ owner's decisions in `topics/owner-decisions.md`.
   tbdocs had no session open since 0.33.1, and knows of no later release; tbSkiaSVGInterop and VideoCreator none since 0.29.5.
   Whether a notice was read is not known, and a session's name passes to a new one as it is cleared, so a notice is written
   to stand on its own.
-- **The reviews of 0.17.2, 0.21.2 and 0.29.0 are worked through,** but for two design ideas of the first, being put to the owner ("In hand") (`topics/review-0.17.2.md`,
+- **The reviews of 0.17.2, 0.21.2 and 0.29.0 are worked through,** but for one design idea of the first, AR-11, being put to the owner ("In hand") (`topics/review-0.17.2.md`,
   `topics/review-0.21.2.md`, `topics/review-0.29.0.md`): each one's head says what is mended, in which release.
 - **The session's choices up to 0.33.0's build stand** (the owner, 2026-12-29, "They all stand"). Those made in
   building what was decided after that are under "In hand".
@@ -66,8 +66,10 @@ owner's decisions in `topics/owner-decisions.md`.
   one job; `--skew` whole for the first. PL-11, Warden's
   history: `test_warden.Stored` whole. FA-11, Drover's. SP-10, the Node
   module's: `--node` whole. RU14, Drover's: the tests of builds and of what follows, and
-  `--sim`. SP-9's hint, the checker's.
-- **Being put to the owner, one by one:** the choices of `topics/alone-dispatch.md` (AR-8 of 0.17.2), and that AR-11 be dropped (the same head, "Design"); its small findings are all
+  `--sim`. SP-9's hint, the checker's. **AR-8: a run alone goes by Warden's rules**
+  (`topics/alone-dispatch.md`), which every run on Linux does; the older way stays for one release (`DROVER_ALONE_RULES=own`), and is then to be
+  removed. Not tried on a project's job.
+- **Being put to the owner, one by one:** whether a service's lanes count only while they are used in a run alone (`topics/alone-dispatch.md` section 0), and that AR-11 of 0.17.2 be dropped (the same head, "Design"); its small findings are all
   settled.
 - **Choices of the session in these, not read by the owner yet:** in PL-11, a week for the jump and for the wait after it, and that from the
   third on in one Warden's life a history set aside is written over; LANES_TEST_USER, a variable for the tests alone, in `lanebase.user`; that a signal ignored at Drover's start stays ignored (`nohup`), 5 s for what

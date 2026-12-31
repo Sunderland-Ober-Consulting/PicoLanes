@@ -12,7 +12,7 @@ text under it is the design. What the package does and does not do, in full, is
 in [../spec/README.md](../spec/README.md).
 
 **Its parts:** inside, `Runner` (`drover/run.py`) asks `Runner.way` how units may start: `Session`
-(`drover/session.py`, the talk with Warden) or `Alone` (`drover/alone.py`), one interface;
+(`drover/session.py`, the talk with Warden) or `Inside` (`drover/inside.py`, a run alone by Warden's rules, on `Alone` of `drover/alone.py`), one interface;
 what they call of `Runner` is public, and its docstring lists it. The CPU time of units and of the
 job, and the limits on it, are in `drover/cputime.py`; what is done on which platform, of what a
 user is told, in `drover/supported.py`. Whether a unit runs again, and what its tries come to,

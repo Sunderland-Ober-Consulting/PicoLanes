@@ -745,7 +745,8 @@ some lanes and leaves them idle.
   `"start"` may still bring its lanes above the budget.
 - **More lanes than the budget has** in all: the process is not run, and the job fails.
 - **With `--alone`** the lanes come off the run's width. A process that wants more than the whole
-  width runs by itself.
+  width runs by itself, and lanes are kept for it once it has waited 5 s, as for any wide unit under Warden (after release
+  0.34.3: it began when nothing else happened to run).
 - **A unit that a process lists says its own,** since version 0.23 (droverish.md section 3), or the
   process says it for all of them in `defaults`: `"defaults": { "backstop": 2 }`. `w` is then the lanes
   the unit works on, and the rest is as above. An older Drover refuses it in `defaults`, and in a list

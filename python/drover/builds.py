@@ -834,24 +834,24 @@ class BuildPolicy:
 
     def offer_tokens(self, js, n):
         """Offer Warden `n` tokens for the build, numbered among the job's offers."""
-        self.session.offer_tokens(js, n)
+        self.way.offer_tokens(js, n)
 
     def withdraw_tokens(self, js):
         """Take back the build's offers that stand."""
-        self.session.withdraw_tokens(js)
+        self.way.withdraw_tokens(js)
 
     def drop_offers(self, js):
         """Warden has dropped the build's offers that it had not granted."""
-        self.session.drop_offers(js)
+        self.way.drop_offers(js)
 
     def token_done(self, k):
         """A granted token is back: Warden frees its lane."""
-        self.session.token_done(k)
+        self.way.token_done(k)
 
     def say_sated(self, js, uses):
         """The build holds lanes it does not use and uses `uses` tokens; None: it uses more
         again (topics/build-wants.md)."""
-        self.session.say_sated(js, uses)
+        self.way.say_sated(js, uses)
 
     # ---------------------------------------------------------------- a build's process
 

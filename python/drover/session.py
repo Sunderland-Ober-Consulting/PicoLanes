@@ -42,6 +42,8 @@ def claude_session():
 class Session(Offers):
     """The state and the steps of a run under Warden."""
 
+    under_warden = True
+
     def __init__(self, run, silence, stuck):
         super().__init__(run)
         self.link = None  # the connection to Warden, if this job runs under one
