@@ -1961,7 +1961,10 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   session's choice, not read yet. **How a signal ends a run** (LX-8, LX-9; the same day, "Change one"): on Linux a second Ctrl+C
   during the ending is to cut it short, the run's processes killed first, though `result.json` may then be missing; chosen over passing it over, as
   0.35.0 does, which the session recommended. The rest stands: a signal ignored as Drover starts stays ignored, what cannot be ended is
-  waited for 5 s, and on Windows a second Ctrl+C cuts the ending short.
+  waited for 5 s, and on Windows a second Ctrl+C cuts the ending short. **A key given twice in one object of a job file is to be an
+  error** (SP-6; the same day, "Make it an error"), where 0.35.0 warns: the last one counts, so an `after` could vanish and the run still
+  pass, and none of some 2,000 job files read in the projects' checkouts has one. A `wrapper` that is not found stays a warning: its
+  process fails to start anyway, and an earlier one may make it. Chosen over two warnings and over two errors.
 
 ## Not answered or held
 
