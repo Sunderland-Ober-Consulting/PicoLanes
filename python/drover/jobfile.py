@@ -570,6 +570,17 @@ class _Reading:
         return sys.executable
 
 
+def _object(c, path, pairs):
+    """An object of the file. A key it has twice is said, since JSON's reader keeps the last alone,
+    and an `after` could vanish so (the review of 0.17.2, SP-6)."""
+    out = {}
+    for key, value in pairs:
+        if key in out:
+            c.warn(path, "gives `%s` twice in one object; the last one counts" % key)
+        out[key] = value
+    return out
+
+
 def check(path, params=None, jobdir=None):
     """Read and check the job file at `path`. Returns the job, a `Job`, and the problems; the job
     is None when the file could not be read at all.
@@ -581,7 +592,7 @@ def check(path, params=None, jobdir=None):
     path = os.path.abspath(path)
     try:
         with open(path, encoding="utf-8") as f:
-            job = json.load(f)
+            job = json.load(f, object_pairs_hook=lambda pairs: _object(c, path, pairs))
     except OSError as e:
         c.error(path, "cannot be read: %s" % e.strerror)
         return None, c.problems
@@ -928,7 +939,9 @@ def _process(r, k, p, header_env):
                 w + ".width",
                 "a ninja build takes its width from Drover as it runs; `width` does not apply",
             )
-        elif any(isinstance(a, str) and re.match(r"-j\d*$", a) for a in p.get("run") or []):
+        elif isinstance(p.get("run"), list) and any(
+            isinstance(a, str) and re.match(r"-j\d*$", a) for a in p["run"]
+        ):
             c.error(
                 w + ".run", "a ninja build takes its width from Drover as it runs: leave -j out"
             )
@@ -1015,6 +1028,10 @@ def _process(r, k, p, header_env):
         found = _find_command(started[0], cwd_win)
         if not found and not given:
             c.error(w + ".run", "command not found: %s" % run_x[0])
+        elif not found and wrapper:
+            # Said and not refused: an earlier process of the job may make it (the review of
+            # 0.17.2, SP-6).
+            c.warn(w + ".wrapper", "command not found: %s" % started[0])
         elif found and launch.is_batch(found):
             # A batch file is started through cmd.exe (launch.py).
             why = launch.refused([os.path.abspath(found)] + started[1:])

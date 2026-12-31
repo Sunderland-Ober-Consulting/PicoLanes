@@ -843,6 +843,17 @@ class JobFile(unittest.TestCase):
         self.assertIn("header.params.exes", errors[0])
         self.assertIn("--param t", self.errors(j, params={"t": "{x}"})[0])
 
+    def test_a_key_given_twice_and_a_wrapper_that_is_not_there_are_said(self):
+        # The review of 0.17.2, SP-6. Neither stops a run: the file may have run so for long.
+        twice = json.dumps(self.job(self.PY))[:-1] + ', "job": "again"}'
+        job, problems = self.check(twice)
+        self.assertEqual(job.job, "again")
+        self.assertEqual([p.level for p in problems], ["warning"])
+        self.assertIn("gives `job` twice", problems[0].text)
+        _, problems = self.check(self.job(dict(self.PY, wrapper=["no-such-program-here"])))
+        self.assertEqual([p.level for p in problems], ["warning"])
+        self.assertIn("command not found: no-such-program-here", problems[0].text)
+
     def test_mistakes(self):
         E, J, PY = self.errors, self.job, self.PY
         self.assertOne(E("{nope"), "is not JSON")
@@ -851,6 +862,8 @@ class JobFile(unittest.TestCase):
         self.assertOne(E(J(PY, colour="red")), "unknown field `colour`")
         self.assertOne(E(J(dict(PY, list=["x"]))), "were dropped")
         self.assertOne(E(J(PY, PY)), "used twice")
+        ninja = {"name": "n", "plain": True, "tool": "ninja", "run": 5}
+        self.assertOne(E(J(ninja)), "a command as a non-empty list")  # it was a traceback
         self.assertOne(E(J(dict(PY, name="a/b"))), "may not contain")
         self.assertOne(E(J(dict(PY, run=["no-such-program-here"]))), "command not found")
         self.assertOne(E(J(dict(PY, cwd="nowhere"))), "no such folder")

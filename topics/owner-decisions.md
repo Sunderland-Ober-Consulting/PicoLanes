@@ -1940,6 +1940,9 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   mending" on the session's split): mended WK-4, WK-5, LX-8, LX-9, LX-11, LX-13 and LX-14; said in the documents LX-5 and
   DE-4; dropped DE-5 (kept as an open wish), DE-9, DE-10, DE-11, SW-7 and SW-10 (`topics/review-0.29.0.md`). Chosen over
   going through them one by one.
+- **Five small findings of the review of 0.17.2 are mended** (2026-12-31, "Mend those five"): RU13, SE11, two of SP-12 and one
+  of SP-6. They had been left with no word on them. The others left so are listed in the head of `topics/review-0.17.2.md`; that they be
+  dropped is the session's proposal, not answered.
 
 ## Not answered or held
 

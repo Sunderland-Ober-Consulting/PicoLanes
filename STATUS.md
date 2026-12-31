@@ -30,7 +30,7 @@ owner's decisions in `topics/owner-decisions.md`.
   tbdocs had no session open since 0.33.1, and knows of no later release; tbSkiaSVGInterop and VideoCreator none since 0.29.5.
   Whether a notice was read is not known, and a session's name passes to a new one as it is cleared, so a notice is written
   to stand on its own.
-- **The reviews of 0.17.2, 0.21.2 and 0.29.0 are worked through** (`topics/review-0.17.2.md`,
+- **The reviews of 0.17.2, 0.21.2 and 0.29.0 are worked through,** but for the small findings of the first named under "In hand" (`topics/review-0.17.2.md`,
   `topics/review-0.21.2.md`, `topics/review-0.29.0.md`): each one's head says what is mended, in which release.
 - **The session's choices up to 0.33.0's build stand** (the owner, 2026-12-29, "They all stand"). Those made in
   building what was decided after that are under "In hand".
@@ -59,6 +59,10 @@ owner's decisions in `topics/owner-decisions.md`.
   ends the run with exit code 2 on Windows too, where it was a traceback. A release needs its check, whole runs, so the owner is asked.
   Run so far: `test_posix`, `test_drover` and `test_drover_clock` in WSL's clone; on Windows the tests of services, swaps, the set clocks and
   `test_drover.Run`, and `--sim`. No whole run. Its row in `spec/CHANGES.md` is to be written with the release.
+- **Committed after that, in no release either:** five small findings of the review of 0.17.2 (its head, the row "RU13, SE11"). `--stop` is Warden's
+  command, the others Drover's. Run for them: `test_drover`, `test_drover_clock` and `test_posix` in WSL's clone; on Windows `test_drover.Run`, `Follows`
+  and `JobFile`, the set clock's, the swaps and the stops. A log's name changes only where two would have been one, or for a process named `lanes`.
+- **To be put to the owner:** that the small findings of 0.17.2 that stand be dropped (the same head, "Stand, small" and "Design").
 - **Choices of the session in these, not read by the owner yet:** that a signal ignored at Drover's start stays ignored (`nohup`), 5 s for what
   cannot be ended, and that on Windows a second Ctrl+C during the ending still cuts it short, as before.
 - **In release 0.34.3:** a ninja build on Linux (`topics/linux.md` section 5),

@@ -8765,6 +8765,35 @@ class SwapCommand(unittest.TestCase):
         self.assertIn("from process 1, with 3 job(s) under it", said.getvalue())
 
 
+class StopWaits(unittest.TestCase):
+    """`warden --stop` waits for the Warden it asked (the review of 0.17.2, SE11)."""
+
+    def stop(self, *states):
+        import contextlib
+        import io
+
+        from warden import server
+
+        me = {"pid": os.getpid(), "jobs": [1]}
+        left = [me] + [dict(me, **s) if isinstance(s, dict) else s for s in states]
+        out = io.StringIO()
+        with (
+            mock.patch.object(server, "ask_state", lambda *a: left.pop(0)),
+            mock.patch.object(server, "ask", lambda *a: {"t": "draining", "jobs": 1}),
+            mock.patch.object(server.time, "sleep", lambda secs: None),
+            contextlib.redirect_stdout(out),
+        ):
+            code = server.main(["--pipe", r"\\.\pipe\warden-test-nobody", "--stop"])
+        self.assertIn("has stopped", out.getvalue())
+        return code, len(left)
+
+    def test_one_too_busy_to_answer_has_not_stopped(self):
+        self.assertEqual(self.stop(False, {"jobs": []}, None), (0, 0))
+
+    def test_one_that_comes_after_it_is_not_waited_for(self):
+        self.assertEqual(self.stop({}, {"pid": 1}, {"pid": 1}, None), (0, 2))
+
+
 class StopsAsARunComes(WardenCase):
     """Warden is asked to stop after a run has looked at it and before the run says `hello`
     (the review of 0.21.2, DS-1). The run ended with exit code 2, or with 3 if Warden had gone,

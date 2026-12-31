@@ -144,8 +144,9 @@ In it:
 | `artefacts/<unit>/try-<k>/` | A failed try's files that its process's `artefacts` names (job-file.md section 2), kept as the try ended. Since version 0.27 |
 
 A process's name is put in a file's name with every character but letters, digits, `-`, `_` and
-`.` made `_`. **Two names that differ only so, or only in case, write one log, and one of them
-is lost.** A service's output is not here, but in Warden's (README.md).
+`.` made `_`. **Where two names differ only so, or only in case, the second to
+start has `~2` after its name in the file's, the next `~3`;** `lanes.log` is Drover's own, so that a plain process named
+`lanes` has `lanes~2.log`. A service's output is not here, but in Warden's (README.md).
 
 **A failed try's files** (since version 0.27): where a unit's try ends in `fail` or `error`, a
 unit ended at a limit included, the files of its temporary directory that a pattern of its

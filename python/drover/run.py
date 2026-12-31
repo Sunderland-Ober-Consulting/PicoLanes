@@ -883,7 +883,8 @@ class Runner(BuildPolicy):
             u.copy = None
             if u is culprit:
                 continue
-            u.deaths += 1
+            if culprit is None:  # else Drover ended the copy, and the unit has no part in it
+                u.deaths += 1  # (droverish.md section 5; the review of 0.17.2, RU13)
             # A copy that exits with code 0 left by itself, which it may after a `done`; a unit
             # named to it as it left never ran, and is run again. Twice is no accident.
             alone = len(flying) == 1 and code != 0
@@ -1075,6 +1076,16 @@ class Runner(BuildPolicy):
         ):
             return
         rec = read(msg)
+        if copy.proc.plain and isinstance(rec, (Listing, Listed)):
+            # Marked `plain` by mistake, a program that lists its units is given no unit to run,
+            # exits with 0 and passed without a word (the review of 0.17.2, SP-12).
+            if (copy.proc.name, "plain") not in self.line_warned:
+                self.line_warned.add((copy.proc.name, "plain"))
+                self.warnings.append(
+                    "process %s: it lists units, as a process that speaks Droverish does, and the "
+                    "job file says it is `plain`: Drover runs none of them" % copy.proc.name
+                )
+            return
         if isinstance(rec, (Listing, Listed)) and copy.listed:
             # Taken again, a second `listed` lowered the process and judged its namespace
             # again; `try` refuses it (SW-1).

@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 import lanebase  # noqa: E402
 from drover import SPEC, report, tries  # noqa: E402
 from drover import run as running  # noqa: E402
+from drover import start as drover_start  # noqa: E402
 from drover.start import Copy as RealCopy  # noqa: E402
 from drover_virtual import Plan, Script, Virtual, Warden  # noqa: E402
 
@@ -433,6 +434,57 @@ class Droverish(Case):
                 )
                 self.assertEqual(runs[-1][1], "record", runs)  # after every other try
                 self.assertEqual([n for _, n in runs].count("record"), 1)
+
+
+class Mistaken(Case):
+    """Small findings of the review of 0.17.2, left until 2026-12-31."""
+
+    PASS = [sys.executable, "-c", "pass"]
+
+    def test_a_unit_ended_with_its_neighbour_is_charged_with_no_death(self):
+        # RU13: `a` reached its limit and `b` was ended beside it; the one real crash after that
+        # made `b` an error "for the second time". Two units each time, so that a crash is not
+        # `b`'s alone.
+        units = [{"name": "a", "wall": 2}, "b", "c"]
+        secs = {"a": 60.0, "default": 20.0}
+
+        def crash(clock, warden):
+            copies = self.v.launcher.copies
+            clock.at(5.0, lambda: [c._exit(7) for c in copies if c.code is None])
+
+        job = self.v.job([{"name": "p", "run": self.PASS}])
+        plans = {"p": Script(units, secs=secs, slots=3)}
+        out = self.v.run(job, plans, warden=False, script=crash)
+        results = {u["name"]: u["result"] for u in out.record["units"]}
+        self.assertEqual(results, {"p/a": "error", "p/b": "pass", "p/c": "pass"}, out.said)
+
+    def test_a_plain_process_that_lists_units_is_warned_of(self):
+        # SP-12: it passed with nothing run and nothing said.
+        lines = ['@drover {"units": [{"name": "a"}, {"name": "b"}]}']
+        lines.append('@drover {"listed": true, "v": "0.1"}')
+        job = self.v.job([{"name": "p", "plain": True, "run": self.PASS}])
+        out = self.v.run(job, {"p": Plan(out=lines)}, warden=False)
+        self.assertEqual([u["name"] for u in out.record["units"]], ["p"], out.said)
+        self.assertEqual((out.code, out.record["errors"]), (0, []))
+        (said,) = out.record["warnings"]
+        self.assertIn("process p: it lists units", said)
+
+    def test_names_that_differ_only_in_case_have_a_log_each(self):
+        # SP-12: they wrote one file, and one log was lost; `lanes` wrote over Drover's own.
+        names = ["a", "A", "x:y", "x_y", "lanes"]
+        job = self.v.job([{"name": n, "plain": True, "run": self.PASS} for n in names])
+        logs = {}
+        real = drover_start.Launcher._open_log
+
+        def opened(launcher, copy):
+            real(launcher, copy)
+            logs[copy.proc.name] = os.path.basename(copy.log.name).lower()
+
+        with mock.patch.object(drover_start.Launcher, "_open_log", opened):
+            out = self.v.run(job, {}, warden=False)
+        self.assertEqual(out.code, 0, out.said)
+        self.assertEqual(len(set(logs.values())), len(names), logs)
+        self.assertNotIn("lanes.log", logs.values())
 
 
 class Lines(Case):

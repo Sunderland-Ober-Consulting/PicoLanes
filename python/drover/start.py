@@ -9,6 +9,7 @@ threads post to its queue: `("out" | "err", copy, line)`, `("eof" | "eof-err", c
 `("exit", copy, code)`.
 """
 
+import itertools
 import json
 import os
 import subprocess
@@ -289,6 +290,7 @@ class Launcher:
         self.time = clock or Clock()  # the runner's (drover/clock.py)
         self.jobdir = job.jobdir
         self.logdir = None  # set before the first start
+        self._logs = {"lanes.log": None}  # a log's name in small letters -> its process's name
         # Temporary directories of WSL processes and units are on the Linux side (job-file.md
         # 2b): drvfs under /mnt has no case, no modes and no FIFOs, and is slow.
         self.wsl_root = "/tmp/drover/" + os.path.basename(job.jobdir)
@@ -548,8 +550,14 @@ class Launcher:
             suffix = ".%d" % log_try if log_try else ""
         else:
             suffix = ".%d" % copy.index
+        # Two processes whose names differ only in case, or in a character that is replaced, wrote
+        # one log, and one was lost (the review of 0.17.2, SP-12).
+        for n in itertools.count(1):
+            log = name + ("" if n == 1 else "~%d" % n) + suffix + ".log"
+            if self._logs.setdefault(log.lower(), copy.proc.name) == copy.proc.name:
+                break
         copy.log = open(
-            os.path.join(self.logdir, name + suffix + ".log"),
+            os.path.join(self.logdir, log),
             "a" if again else "w",
             encoding="utf-8",
             errors="backslashreplace",

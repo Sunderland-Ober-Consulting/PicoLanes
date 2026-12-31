@@ -54,6 +54,9 @@ from lanebase.win import (
     close_handle as _close,
 )
 from lanebase.win import (
+    exited as _exited,
+)
+from lanebase.win import (
     open_process as _open_process,
 )
 
@@ -2722,14 +2725,19 @@ def main(argv=None):
             % (state.get("pid"), got.get("jobs", 0))
         )
         sys.stdout.flush()
-        left = got.get("jobs", 0)
+        left, pid = got.get("jobs", 0), state.get("pid")
+        process = _open_process(pid or 0)
         try:
             while True:
                 time.sleep(0.5)
+                # It has gone once its process has, or nobody or another Warden is on the pipe. One
+                # that gives no answer is busy, and was taken for gone (the review of 0.17.2, SE11).
                 now = ask_state(pipe)
-                if not now:
+                if now is None or (now and now.get("pid") != pid):
                     break
-                if len(now.get("jobs", ())) != left:
+                if process and _exited(process):
+                    break
+                if now and len(now.get("jobs", ())) != left:
                     left = len(now.get("jobs", ()))
                     print("warden: %d job(s) left" % left)
                     sys.stdout.flush()
@@ -2739,6 +2747,9 @@ def main(argv=None):
                 % state.get("pid")
             )
             return 1
+        finally:
+            if process:
+                _close(process)
         print("warden: process %s has stopped" % state.get("pid"))
         return 0
     if a.abort:
