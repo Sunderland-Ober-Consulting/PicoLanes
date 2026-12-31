@@ -862,6 +862,12 @@ class JobFile(unittest.TestCase):
         self.assertOne(E(J(PY, colour="red")), "unknown field `colour`")
         self.assertOne(E(J(dict(PY, list=["x"]))), "were dropped")
         self.assertOne(E(J(PY, PY)), "used twice")
+        # The review of 0.17.2, SP-9: with no word of where it goes. What is said is right.
+        for name, value in (("wall", 10), ("cpu", 5), ("retry", 1), ("expect", 3), ("w", 2)):
+            said = E(J(dict(PY, **{name: value})))
+            self.assertOne(said, 'goes into `defaults`: "defaults": {"%s": %d}' % (name, value))
+            self.assertEqual(E(J(dict(PY, defaults={name: value}))), [])
+        self.assertOne(E(J(dict(PY, needs=["r"]))), '"defaults": {"needs": ["r"]}')
         ninja = {"name": "n", "plain": True, "tool": "ninja", "run": 5}
         self.assertOne(E(J(ninja)), "a command as a non-empty list")  # it was a traceback
         self.assertOne(E(J(dict(PY, name="a/b"))), "may not contain")

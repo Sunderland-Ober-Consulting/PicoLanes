@@ -1948,7 +1948,8 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   it"), a job that names another process than the one that connected is refused. **Mended with it:** SE10 ("Mend it"), a
   second `hello` on one connection ends it. FA-11 ("Mend it"), one lock for a resource in a run alone; SP-10 ("Mend
   the three"), null and control characters in the Node module, the rest of its list not taken up. RU14 ("Mend it", against the recommendation), lanes that
-  a following process could not be told of are taken back. **And against the recommendation:** PL-11 ("Mend both, please."), every history set
+  a following process could not be told of are taken back. SP-9 ("Only the hint"), the checker says that a unit's attribute goes
+  into `defaults`; the simpler job file it proposed is dropped. **And against the recommendation:** PL-11 ("Mend both, please."), every history set
   aside is kept under a dated name, and a clock that jumped far ahead deletes nothing for a week; a week for both was the
   session's choice, not read yet.
 

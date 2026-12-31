@@ -79,6 +79,9 @@ for _key in ("judge", "cases"):  # placeholders: kept out of use, possibly speci
         "`%s` is a reserved name with no meaning yet: do not use it. A program that needs more "
         "than its exit code speaks Droverish and judges itself" % _key
     )
+# Attributes of a unit that a process gives its units in `defaults`, a plain one its only unit. Who
+# writes one on the process itself is told where it goes (the review of 0.17.2, SP-9).
+UNIT_S = ("cpu", "expect", "needs", "retry", "w", "wall")
 RESERVED = {"root", "jobdir", "n", "port"}
 PATHS = {"root": "", "jobdir": ""}  # the placeholders a parameter's value may hold
 # `{python}`, the Python this Drover runs under (job-file.md section 2a; since version 0.30).
@@ -871,7 +874,12 @@ def _process(r, k, p, header_env):
             c.error(w, "the name is used twice")
         r.by_name[name] = p
     for key in sorted(set(p) - PROCESS):
-        c.error(w, DROPPED.get(key, "unknown field `%s`" % key))
+        text = DROPPED.get(key, "unknown field `%s`" % key)
+        if key in UNIT_S:
+            text += ' of a process: it is a unit\'s, and goes into `defaults`: "defaults": %s' % (
+                json.dumps({key: p[key]})
+            )
+        c.error(w, text)
 
     host = p.get("host", "windows")
     if host not in ("windows", "wsl"):
