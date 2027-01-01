@@ -1,7 +1,7 @@
 # What holds long jobs back
 
 A note of 2027-01-01 (the owner, of why long jobs use few lanes: "Look at that"). Read from this machine's history of the seven days before: 7,545 runs, 648 lane-hours. The
-scripts were the session's, not kept. Nothing is built.
+scripts were the session's, not kept. What came of it is section 5, in release 0.38.0.
 
 ## 1. Where a long run's time goes
 

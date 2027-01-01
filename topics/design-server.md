@@ -278,7 +278,7 @@ starts again from the top after every `go`, until no step grants.
    An exclusive resource is the scarcer thing: an `afd` that stands free while its next user waits for
    a lane lengthens the longest chain of a batch. The lane is usually the one the last holder has just
    given up. It counts for the job like any other, and step 4 then serves the jobs with fewer first.
-**With the setting `order` at `"least"`, the default of the release after 0.37.0, steps 3 and 4 are one:** the job with the least left to do is served next
+**With the setting `order` at `"least"`, the default since release 0.38.0, steps 3 and 4 are one:** the job with the least left to do is served next
 (the owner, 2027-01-01; [long-jobs.md](long-jobs.md) section 5). What follows is `"even"`, which a run alone and a Warden started with options have.
 
 3. **Small first.** A job that is within its allowance and has fewer lanes in use than an even share

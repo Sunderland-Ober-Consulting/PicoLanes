@@ -7,8 +7,8 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## Where things stand
 
-- **The spec is at version 0.37; the newest release is `spec-0.37.0`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.37.0..` lists what is committed since.
+- **The spec is at version 0.38; the newest release is `spec-0.38.0`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.38.0..` lists what is committed since.
 - **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: every tag up to `spec-0.37.0`, and `main` at `a5b3e58`.
   `git log origin/main..` lists what is not pushed.
 - **The machine's Warden runs 0.37.0** (process 52696, since 2027-01-01 02:36, by itself once a run found 0.36.0 idle).
@@ -218,9 +218,9 @@ owner's decisions in `topics/owner-decisions.md`.
   unit's end (median), also with 12 to 16 processors busy, 0.2 lane-hours in the week; the gap to a process's next unit is 1 ms (median). At 5 ms for each, short units are 0.3% at most of a
   kind of job's time. **The session's recommendation is to build nothing; put to the owner.** The same jobs had 1.3 to 3.5 lanes in use on the average (one had 5.1); why is next.
 - **What holds long jobs back** (the owner, 2027-01-01, "Look at that"; `topics/long-jobs.md`): some 60% of their time is the queue for a machine that is full, and no more than 4% could be won by using it better.
-  **Built, in no release yet, and Warden's alone: the job with the least left to do is served first,** by times that are not in doubt (section 5 there; the owner, "Go ahead with your work."), 8% sooner by the
+  **In release 0.38.0, Warden's alone** (the owner, "Make the release"): **the job with the least left to do is served first,** by times that are not in doubt (section 5 there; the owner, "Go ahead with your work."), 8% sooner by the
   week's runs replayed. `order` in `warden.json` goes back. **The session's choices, not read by the owner:** the default is the new order; a unit's times more than three times apart are not known, nor is a unit whose lanes come
-  and go; what is left counts half at 5 minutes. `spec/job-file.md` section 1a, `python/README.md` and `topics/design-server.md` section 4.3 say "the release after 0.37.0", to be given its number then. To look at after a week of use: section 5's end.
+  and go; what is left counts half at 5 minutes. To look at after a week of use: section 5's end.
 - **The same name is the same work** (`spec/job-file.md` section 1a): nine sessions were told on 2027-01-01, tbdocs-11 among them, whose jobs `one` were the worst and are gone since 2026-12-29.
 - **Sleep and hibernation** (the owner, 2026-12-13: "A, then B if needed"; `topics/design-server.md`
   section 8.1): A is built. Open is B, Windows' own record of standby, if a Modern Standby that lets work
