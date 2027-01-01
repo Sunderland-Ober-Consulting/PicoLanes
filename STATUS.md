@@ -39,7 +39,7 @@ owner's decisions in `topics/owner-decisions.md`.
    whether Warden is up, which release it is, with what budget and which jobs. A
    `python/tests/runs.csv` changed and not committed holds the lines of runs since the last
    commit: commit it (below, "In hand").
-2. **Ask the owner what comes next: nothing is half done.** The next large work is **the broker in Python,** decided on 2027-01-01. Its first four slices, up to a server that passes the contract's tests, are built; the fifth, the command and the start, waits for
+2. **Ask the owner what comes next: nothing is half done.** The next large work is **the broker in Python,** decided on 2027-01-01. Its first five slices, the broker itself with its command, are built; the sixth, Warden's messages, waits for
    the owner's word; read `topics/broker.md` whole before it. Small questions that wait for an answer: whether the order `"least"` is taken out of the code,
    and whether the fault "is passed twice" is looked into (both "In hand"). Due, or waited for:
    - **after some days of 0.42.0** (the machine's Warden since 2027-01-01 17:04), what a short job waits for its first lane now that it has no `boost`: `python -m warden.waits 72 --job PROJECT:JOB` in `python/`, against the days before. In the simulator short jobs ended 4 s later at most; on real work nothing was measured;
@@ -61,7 +61,7 @@ owner's decisions in `topics/owner-decisions.md`.
   Warden has it. Not tried with a real IDE or compiler. It was tagged by hand with no complete check
   ("Tag it as it is"; the tag's message says what was run); the check of 0.42.0, whose tree has it, was complete and passed.
 - **tbbroker becomes a Python program of this repository** (the owner, 2027-01-01; `topics/broker.md`): a process of its own, with its own
-  protocol, and Warden offers the same brokerage in its messages. **Built, and in no release yet: slice 1,** `spec/broker.md` and `python/tests/test_broker.py`, which `tbbroker.exe` passes, **and slice 2,** the pool, `python/broker/pool.py`, **slice 3,** Windows' calls, `python/broker/machine.py`, **and slice 4,** the server, `python -m broker --serve`; nothing that runs has changed. **Not yet read by the owner:** `spec/broker.md`, and `topics/broker.md`'s text. The four choices of its
+  protocol, and Warden offers the same brokerage in its messages. **Built, and in no release yet: slice 1,** `spec/broker.md` and `python/tests/test_broker.py`, which `tbbroker.exe` passes, **and slice 2,** the pool, `python/broker/pool.py`, **slice 3,** Windows' calls, `python/broker/machine.py`, **slice 4,** the server, **and slice 5,** its command, `bin\broker.cmd`, which a Warden's install takes along; nothing that runs has changed. **Not yet read by the owner:** `spec/broker.md`, and `topics/broker.md`'s text. The four choices of its
   section 3 that were put to the owner stand ("I confirm your 4 choices"); the order of the slices and the names of the messages were shown and not remarked on.
   All that the broker offers goes through Warden, slots and ports too.
   The session's own, new and not read: `for` in the broker's `lease`, without which `release` would not end a lease taken through Warden, and that Warden gives none under today's `tbbroker.exe`.

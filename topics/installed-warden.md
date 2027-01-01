@@ -37,7 +37,7 @@ With none installed the machine's Warden runs from the checkout that started it
 
 | Command | Does |
 |---|---|
-| `bin\warden.cmd --install X.Y.Z` | Takes `python/warden` and `python/lanebase` (about 320 kB) out of the tag `spec-X.Y.Z` with `git archive`, puts them in their folder, then removes what is older than the last three |
+| `bin\warden.cmd --install X.Y.Z` | Takes `python/warden` and `python/lanebase` (about 320 kB), and `python/broker` once a release has it ([broker.md](broker.md)), out of the tag `spec-X.Y.Z` with `git archive`, puts them in their folder, then removes what is older than the last three |
 | `bin\warden.cmd --uninstall X.Y.Z` | Removes one, and refuses the one that runs. This is the way back from a faulty release: the newest installed wins |
 | `bin\warden.cmd --installed` | Lists what is installed, and which one runs |
 
@@ -58,7 +58,7 @@ With none installed the machine's Warden runs from the checkout that started it
 - **The text:** `spec/README.md`, "Which Warden is running", and `folder` in `spec/monitor.md` section 4.
   No field of a job file changes, so it is a patch release.
 - **Where:** `lanebase/installed.py` says which releases are there and which one a start takes, for
-  Drover and Warden both; `warden/install.py` is the commands; `warden/outside.py` starts a program
+  Drover and Warden both; `warden/install.py` is the commands; `lanebase/outside.py` starts a program
   through WMI; `warden/server.py`, `main`, `background` and `hand_over`; `drover/run.py`, `run`.
 
 **What bounds it.**

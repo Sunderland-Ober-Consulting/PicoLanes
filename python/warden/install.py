@@ -23,10 +23,8 @@ import tarfile
 import tempfile
 import time
 
-from lanebase import installed, release_key
+from lanebase import installed, outside, release_key
 from lanebase.files import remove_tree
-
-from . import outside
 
 KEEP = 3  # the installed releases that are kept (the owner, 2026-12-15: "B: keep last three")
 WAIT = 60.0  # seconds the process outside has to answer
@@ -56,6 +54,9 @@ def take_out(release, folder, root=None):
         raise Refused("git in %s has no tag %s" % (root, tag))
     commit = found.stdout.decode("ascii").strip()
     paths = ["python/" + p for p in installed.PARTS]
+    for name in installed.LATER:
+        if not _git(root, "cat-file", "-e", "%s:python/%s/__init__.py" % (commit, name)).returncode:
+            paths.append("python/" + name)
     got = _git(root, "-c", "core.autocrlf=false", "archive", commit, *paths)
     if got.returncode:
         raise Refused(
@@ -132,7 +133,9 @@ def put(release, folder, where, runs=None):
     part = os.path.join(where, ".part-%s-%d" % (release, os.getpid()))
     target = os.path.join(where, release)
     try:
-        for name in installed.PARTS:
+        for name in installed.PARTS + installed.LATER:
+            if name in installed.LATER and not os.path.isdir(os.path.join(folder, name)):
+                continue
             shutil.copytree(os.path.join(folder, name), os.path.join(part, name))
         os.rename(part, target)
     except OSError as e:

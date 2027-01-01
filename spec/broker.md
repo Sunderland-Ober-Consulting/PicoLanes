@@ -135,7 +135,7 @@ tbbroker --serve [options]   be the broker; what `start` runs
 - **Of two brokers started at once one serves.** The pipe's first instance is made with
   `FILE_FLAG_FIRST_PIPE_INSTANCE`; the other exits with 3, and its `start` reports the one that serves, with 0.
 - **`start` prints** `running at <pipe>, pid <n>` for a broker it started, and no pid for one it found.
-- **The broker runs until it is stopped or the user logs off.** `start` starts it outside the caller's job if the job lets it go;
+- **The broker runs until it is stopped or the user logs off.** `start` starts it outside the caller's job where it can;
   otherwise it ends with that job.
 
 ## 7. Writing a client

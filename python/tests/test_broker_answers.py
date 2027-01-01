@@ -10,7 +10,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
-from broker.__main__ import Usage, options  # noqa: E402
+from broker.__main__ import Usage, options, words_of  # noqa: E402
 from broker.answers import Answers  # noqa: E402
 from broker.log import Log  # noqa: E402
 from broker.pool import Pool  # noqa: E402
@@ -119,6 +119,11 @@ class TheRest(unittest.TestCase):
         self.assertEqual((got["--ports"], got["--log"], got["--max"]), (None, "", 256))
         self.assertEqual(options(["--pipe", "\\\\.\\pipe\\y"])["--pipe"], "\\\\.\\pipe\\y")
         self.assertEqual(options([])["--ports"], (48000, 48199))
+        self.assertEqual([options(x)["verb"] for x in ([], ["stop"])], ["start", "stop"])
+        for args in ([], ["--ports", "none", "--log", "none"], ["--max", "7", "--log", "here.log"]):
+            got = options(args)  # what `start` passes on means the same again
+            self.assertEqual(options(words_of(got)), got)
+        self.assertTrue(os.path.isabs(options(["--log", "here.log"])["--log"]))
         for wrong in (
             ["--max", "0"],
             ["--max", "257"],
@@ -129,6 +134,7 @@ class TheRest(unittest.TestCase):
             ["--prefix", "a\\b"],
             ["--frob"],
             ["--pipe"],
+            ["start", "stop"],
         ):
             with self.assertRaises(Usage, msg=wrong):
                 options(wrong)

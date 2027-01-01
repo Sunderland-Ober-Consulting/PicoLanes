@@ -282,6 +282,30 @@ class Git(Case):
             self.assertNotEqual(f.read(), "work in hand")
         self.assertEqual(sorted(os.listdir(out)), ["lanebase", "warden"])
 
+    def test_the_broker_goes_with_a_release_that_has_it(self):
+        self.commit("0.30.1", "spec-0.30.1")
+        remove_tree(os.path.join(self.repo, "python"))
+        packages(os.path.join(self.repo, "python"), "0.30.2")
+        os.makedirs(os.path.join(self.repo, "python", "broker"))
+        with open(os.path.join(self.repo, "python", "broker", "__init__.py"), "w") as f:
+            f.write("# the broker")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "broker")
+        self.git("tag", "spec-0.30.2")
+        for release in ("0.30.1", "0.30.2"):
+            out = os.path.join(self.dir, "out-" + release)
+            install.take_out(release, out, self.repo)
+            install.put(release, out, self.where)
+        self.assertEqual(self.names(), ["0.30.1", "0.30.2"])
+        self.have("0.30.3")  # newer, and without
+        with mock.patch.dict(os.environ, WARDEN_INSTALLED=self.where):
+            got = installed.newest_broker(False)
+            self.assertEqual(got, ("0.30.2", os.path.join(self.where, "0.30.2")))
+            self.assertEqual(installed.newest(pipe_name())[0], "0.30.3")
+        with mock.patch.dict(os.environ):
+            os.environ.pop("WARDEN_INSTALLED", None)
+            self.assertIsNone(installed.newest_broker(False))
+
     def test_a_tag_that_is_another_release_is_refused(self):
         self.commit("0.30.1", "spec-0.30.2")
         with self.assertRaisesRegex(install.Refused, "says it is release 0.30.1"):

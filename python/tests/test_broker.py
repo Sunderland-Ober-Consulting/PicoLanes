@@ -14,15 +14,18 @@ import json
 import os
 import random
 import re
+import shutil
 import socket
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, os.path.dirname(HERE))
 STAYS = os.path.join(HERE, "fixtures", "stays.py")
 PIPES = "\\\\.\\pipe\\"
 WITHIN = 30.0  # seconds: what is waited for comes in far less, and a full machine is slow
@@ -391,6 +394,7 @@ class Command:
             text=True,
             timeout=60,
             stdin=subprocess.DEVNULL,
+            cwd=os.path.dirname(HERE),  # where the Python one's package is
         )
 
     def test_start_starts_one_broker_and_a_second_start_finds_it(self):
@@ -436,8 +440,12 @@ class Tbbroker(Command, Protocol, unittest.TestCase):
 
 
 @unittest.skipUnless(sys.platform == "win32", "the broker serves a pipe of Windows")
-class Python(Protocol, unittest.TestCase):
-    """The broker of this repository, `python -m broker`. Its command has only `--serve` yet."""
+class Python(Command, Protocol, unittest.TestCase):
+    """The broker of this repository. The tests of the protocol run `--serve` as a process of their
+    own, and only the tests of the command `start`, which starts it outside every job."""
+
+    def command(self):
+        return [sys.executable, "-W", "always::ResourceWarning", "-m", "broker"]
 
     def setUp(self):
         super().setUp()
@@ -445,7 +453,7 @@ class Python(Protocol, unittest.TestCase):
 
     def popen(self, *options):
         p = subprocess.Popen(
-            [sys.executable, "-W", "always::ResourceWarning", "-m", "broker", "--serve", *options],
+            self.command() + ["--serve", *options],
             cwd=os.path.dirname(HERE),
             stdin=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
@@ -461,7 +469,7 @@ class Python(Protocol, unittest.TestCase):
 
     def stop(self):
         """End each broker by its protocol, and see that it ended well and noted no fault."""
-        if self.brokers and self.serves():
+        if self.serves():
             client = Client(self.pipe)
             client.ask("stop")
             client.close()
@@ -472,9 +480,68 @@ class Python(Protocol, unittest.TestCase):
                 p.kill()
                 _, said = p.communicate()
             self.assertEqual((p.returncode, said), (0, ""))
-        if self.brokers:
+        if os.path.exists(self.options[-1]):
             with open(self.options[-1], encoding="utf-8") as f:
                 self.assertNotIn("FAULT", f.read())
+
+    def test_start_takes_the_newest_installed_one_and_outlives_the_job_it_is_run_in(self):
+        from lanebase import win
+
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(folder.cleanup)
+        release = os.path.join(folder.name, "0.99.0")
+        for name in ("warden", "lanebase", "broker"):
+            shutil.copytree(
+                os.path.join(os.path.dirname(HERE), name),
+                os.path.join(release, name),
+                ignore=shutil.ignore_patterns("__pycache__"),
+            )
+        job = win.JobObject.new(kill_on_close=True)
+        self.addCleanup(job.close)
+        p = subprocess.Popen(
+            self.command() + ["start", "--pipe", self.pipe, *self.options],
+            cwd=os.path.dirname(HERE),
+            env=dict(os.environ, WARDEN_INSTALLED=folder.name),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            creationflags=win.SUSPENDED,
+        )
+        job.add(p)
+        win.resume(p)
+        out, err = p.communicate(timeout=60)
+        self.assertEqual((p.returncode, err), (0, ""))
+        process = win.open_process(int(re.search(r"pid (\d+)", out)[1]))
+        self.addCleanup(win.close_handle, process)
+        job.end()
+        time.sleep(0.5)
+        self.assertFalse(win.exited(process))
+        with self.assertRaises(OSError):  # its current folder is that release's
+            os.rename(release, release + "-aside")
+        self.stop()
+        self.until("it has ended", lambda: win.exited(process))
+        os.rename(release, release + "-aside")
+
+    def test_where_wmi_starts_nothing_it_is_started_all_the_same_with_a_warning(self):
+        from broker import start
+
+        said, warned = [], []
+        with mock.patch.object(start.outside, "python", return_value=(None, "no WMI")):
+            options = ["--pipe", self.pipe, *self.options]
+            self.assertTrue(start.start(self.pipe, options, False, said.append, warned.append))
+        self.assertRegex(said[0], r"running at .*, pid \d+")
+        self.assertEqual(warned, ["the broker may end with what started it: no WMI"])
+
+    def test_a_broker_that_ends_at_once_is_said_to(self):
+        from broker import start
+
+        p, pid = self.stays()
+        self.end(p)
+        warned = []
+        with mock.patch.object(start, "launch", return_value=(pid, None)):
+            self.assertFalse(start.start(self.pipe, [], False, self.fail, warned.append))
+        self.assertEqual(warned, ["the broker ended at once; see its log"])
 
     def test_a_second_one_on_the_pipe_exits_3(self):
         self.start()

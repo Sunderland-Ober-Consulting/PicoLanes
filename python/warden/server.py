@@ -42,7 +42,7 @@ import threading
 import time
 import traceback
 
-from lanebase import LANES, TIMING_LANES, ask, installed, launchers
+from lanebase import LANES, TIMING_LANES, ask, installed, launchers, outside
 from lanebase import ports as portage
 from lanebase.win import (
     HIGH,
@@ -60,7 +60,7 @@ from lanebase.win import (
     open_process as _open_process,
 )
 
-from . import PROTOCOL, SPEC, VERSION, connections, goodbye, install, messages, outside, pipe_name
+from . import PROTOCOL, SPEC, VERSION, connections, goodbye, install, messages, pipe_name
 from . import brake as braking
 from . import past as history
 from . import rows as numbering

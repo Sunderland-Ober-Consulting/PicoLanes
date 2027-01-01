@@ -3,6 +3,7 @@ both import). It decides nothing, and imports neither of them.
 
 - lanebase.win    job objects, a process started suspended, process handles, named pipes
 - lanebase.desktops  Windows' desktops: made, opened, the windows on one counted
+- lanebase.outside  a program started outside this process's job, through WMI
 - lanebase.posix  off Windows: the user's locks and folders, a session for each process and its
   end, Drover as a subreaper
 - lanebase.files  removing a tree

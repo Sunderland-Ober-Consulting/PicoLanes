@@ -1,6 +1,7 @@
 """Starting a program outside whatever job this process is in, through WMI. What is started from a
 Claude session so outlives the app, and what it writes under %LOCALAPPDATA% is there for everyone:
-inside the app a new file there goes to the app's own copy (topics/environment-probes.md)."""
+inside the app a new file there goes to the app's own copy (topics/environment-probes.md). Warden
+and the broker are started so."""
 
 import os
 import subprocess

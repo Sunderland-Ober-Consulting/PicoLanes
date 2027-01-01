@@ -3498,7 +3498,7 @@ class ServiceTaken(ServicesAlone):
         """Two processes started through WMI, as the machine's Warden is, outside this one's job:
         one starts a service and gives it to the other. Returns the service's pid once the first
         has gone."""
-        from warden import outside
+        from lanebase import outside
 
         fixture = os.path.join(HERE, "fixtures", "handservice.py")
         there = lambda name: os.path.exists(os.path.join(self.dir, name))  # noqa: E731
