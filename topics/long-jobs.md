@@ -100,4 +100,18 @@ has all of a run's units from the start: there the gain will be less.
 
 **The jobs of one name that did unlike things** were `one`, `one-wide` and `one-timing` of the docs site, 796 runs in 30 days. Its session took them out on 2026-12-29 by itself: a job now has the name of its tool, and the unit that of its command line.
 
-**To look at after a week of use:** the mean time of a run by its size, against section 3's; and whether a run was passed over for long (`python -m warden.waits`).
+**To look at after a week of use,** about 2027-01-08 (the machine has the order since 2027-01-01 13:32): `python topics/run-times.py "2027-01-01 13:32"`, against the same for the time before,
+`python topics/run-times.py "2026-12-25 00:00" "2027-01-01 13:32"`, which the history has until about 2027-01-24:
+
+| A run of up to, lane-seconds | Runs | Median, s | Mean, s | Nine in ten below, s |
+|---|---|---|---|---|
+| 30 | 3,259 | 7 | 15 | 29 |
+| 100 | 2,064 | 38 | 52 | 88 |
+| 300 | 1,517 | 82 | 112 | 203 |
+| 1,000 | 1,086 | 254 | 322 | 604 |
+| 3,000 | 431 | 464 | 648 | 1,364 |
+| more | 156 | 1,600 | 1,833 | 3,584 |
+| all | 8,513 | 36 | 146 | |
+
+There were 4.5 runs at once then, with 9.7 lanes in use. **The mean of all says little,** since it goes by which jobs were run: compare size by size, and only if the machine was about as busy. The replay promised 8%, and less is expected.
+Also: whether a long run was passed over for long, by the longest of its units' waits (`python -m warden.waits 168 --job PROJECT:JOB`); and the two figures that are the session's guesses, the 5 minutes and the three times.

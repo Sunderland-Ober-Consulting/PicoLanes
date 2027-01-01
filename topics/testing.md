@@ -183,6 +183,9 @@ PicoLanes is in [bootstrap.md](bootstrap.md).
   only there, after a whole run (15 minutes, 2026-12-31).
 - **A stand-in passes where the real tool fails:** `fakeninja.py`, slower between its edges than ninja, hid that a build on
   Linux gave no lane back (`topics/linux.md` section 5). What another program does with a pipe or a lock is tried on that program.
+- **A new setting of Warden's is said by every reload of a file that does not name it:** a test that writes a settings file of its own names
+  each setting it does not mean to change (`json.dump` in `test_warden.py`: `Reload`, `DefaultWall`). One missed stopped the release check of 0.38.0.
+- **A comment counts as a source file:** a docstring edited while a part of the tests ran made the style test of that run fail (2027-01-01).
 - **A test can fail on the code before for want of a name** (an attribute the mend adds) and show nothing: read why it failed there.
 - A test that forces a fault has to be shown to fail on the code before: such tests have
   passed there by mistake.
