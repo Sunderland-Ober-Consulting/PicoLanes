@@ -58,7 +58,7 @@ RULES = (
     ("python/tests/bootstrap.txt", None),
     ("python/tests/*.job.json", None),
     ("*.md", ("test_docs.*",)),
-    ("services/*", ("test_shared_services.*", "test_broker.*", "test_docs.*")),
+    ("services/*", ("test_shared_services.*", "test_docs.*")),
     ("ruff.toml", ()),
     (".gitignore", ()),
     ("LICENSE", ()),

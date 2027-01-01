@@ -3,9 +3,8 @@
 The **broker** hands out private desktops, slot numbers and TCP ports to the programs of one user,
 and takes each back when the processes that use it have ended. This file is what a client of it is
 written against, and what a broker has to do: `python/tests/test_broker.py` holds a broker to it.
-The broker that runs today is `tbbroker.exe`, the shared service `tbbroker`
-([shared-services.md](shared-services.md)). This repository's own, `bin\broker.cmd`, comes with release 0.43.0; what
-only it has is marked **(new)**.
+Several programs are such a broker, and **whichever serves the pipe is the user's broker:** `bin\broker.cmd` of this repository, which the machine's Warden
+starts where none runs (section 8), and `tblaunch` and `tbbroker.exe` of twinBASIC's tools. What only this repository's has is marked **(new)**.
 
 A process under Drover needs none of this. It says `"desktop": true` in its job file ([job-file.md](job-file.md) section 6i), and asks for ports
 in Droverish ([droverish.md](droverish.md) section 4d).
@@ -187,7 +186,7 @@ the pool: a lease taken through Warden and one taken from the broker never colli
 
 - **Any of them may have a `k`,** which its answer then has too. Answers come in any order.
 - **A refusal is `no`,** with `code`, one of section 3's, and `why`, and with the `k` and the `lease` of what it answers. One code is Warden's own: `broker`, when the
-  broker could not be started, was lost, or is one without `keeper` and `ports`, such as `tbbroker.exe`.
+  broker could not be started or was lost.
 - **A lease is kept by the process that asked, not by its connection.** It ends at `release`, or with that process, once no held process runs.
   Only that process, on any connection, may `hold` or `release` it. So a lease outlives a Warden that is replaced or lost.
 - **A `lease` that still waits** is lost with its connection, and with that Warden: ask again.
@@ -195,3 +194,6 @@ the pool: a lease taken through Warden and one taken from the broker never colli
   has it started as it starts itself (since release 0.43.0), so that the broker is there before any job. One that runs already stays, whichever it is.
 - **`{"t": "unleased", "lease": 181}`** is sent, unasked, on the connection that took the lease, if it is still open and to the same Warden, when the broker is lost
   and the lease with it.
+- **Any broker that serves the pipe will do** (since release 0.44.0), also one with nothing of what is new, such as `tblaunch`'s. Warden then watches the process that asked by itself, and the
+  asker sees two differences: `ports` is 1 at most, else `no-port`; and once the Warden that took a lease has been replaced, no `release` ends it, only the end of its process. If that
+  Warden is lost and not replaced, the lease is over at once, and the desktop is given out again once it has no window.

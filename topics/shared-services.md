@@ -1,5 +1,7 @@
 # Shared services: one definition for every project
 
+**tbbroker is no service since release 0.44.0** (the owner, 2027-01-01, "The service should be removed"): what is said of it below, section 6 whole, is how it was.
+
 **As built:** stage 1, for tbbroker (section 6; release 0.10.2 and later) and the LLVM cache
 server (section 7; release 0.11.5 and later). The holders are at `broker-hold-4` and
 `lease-v6-t2-2`: both wait for a pipe whose every instance is busy (release 0.17.4 and

@@ -1,5 +1,7 @@
 # tbbroker: inventory
 
+**Of the twinBASIC program, as it was read.** This repository's broker is in [broker.md](broker.md), and carries no copy of this one since release 0.44.0.
+
 tbbroker is a single-threaded twinBASIC Windows program. It serves leases over the named pipe `\\.\pipe\tbbroker-<USERNAME>`. A
 lease is a *slot*, which is always a private desktop, plus an optional loopback port. The lease ends when its connection has
 closed or released it **and** every process held for it has ended. It knows nothing about cores or named locks. Every lease

@@ -2,9 +2,8 @@
 
     python -m unittest tests.test_shared_services
 
-The broker's test starts a real tbbroker on a pipe and with desktop names of its own, so it
-touches no broker that is running on this machine, and stops it. The cache server's tests
-run a stand-in for the server on a pipe and a lock of their own.
+The cache server's tests run a stand-in for the server on a pipe and a lock of their own. The
+broker's own client is held here to what the holders are: how a pipe is opened.
 """
 
 import hashlib
@@ -57,7 +56,7 @@ def digest(name):
 
 class Definitions(unittest.TestCase):
     def test_there_are_shared_services(self):
-        self.assertEqual(names(), ["llvm-cache", "tbbroker"])
+        self.assertEqual(names(), ["llvm-cache"])
 
     def test_a_definition_that_changes_changes_its_version(self):
         # services/hashes.json says, for each service and each `version` it has had, the
@@ -111,8 +110,9 @@ class Definitions(unittest.TestCase):
 
 @unittest.skipUnless(sys.platform == "win32", "the holders run on Windows")
 class BusyPipe(unittest.TestCase):
-    """Both holders wait for a pipe whose every instance is busy (the review of 0.17.2, PL-2):
-    they gave up at once, since the C runtime's `open` says EINVAL for it."""
+    """The holder and the broker's client wait for a pipe whose every instance is busy (the
+    review of 0.17.2, PL-2): they gave up at once, since the C runtime's `open` says
+    EINVAL for it."""
 
     def module(self, service):
         import importlib.util
@@ -178,20 +178,21 @@ class BusyPipe(unittest.TestCase):
         self.assertGreater(time.monotonic() - t, 0.3)
         self.assertTrue(self.served.wait(5))
 
-    def test_the_broker_holder_waits_for_a_busy_pipe(self):
-        hold = self.module("tbbroker")
-        pipe = self.busy()
-        conn = hold.connect(pipe, hold.BUSY_WITHIN if hasattr(hold, "BUSY_WITHIN") else 5.0)
-        conn.close()
+    def test_the_broker_s_client_waits_for_a_busy_pipe(self):
+        from broker import client
+
+        pipe = self.busy((15, b'{"ok":true}\n'))
+        self.assertEqual(client.ask(pipe, "hello"), b'{"ok":true}\n')
         self.assertTrue(self.served.wait(5))
 
     def test_a_pipe_that_is_not_there_is_said_at_once(self):
-        for service, call in (("llvm-cache", "register"), ("tbbroker", "connect")):
-            hold = self.module(service)
+        from broker import client
+
+        for call in (self.module("llvm-cache").register, client.ask):
             t = time.monotonic()
             with self.assertRaises(FileNotFoundError):
-                getattr(hold, call)("\\\\.\\pipe\\lanes-none-%d" % os.getpid(), 5.0)
-            self.assertLess(time.monotonic() - t, 1.0, service)
+                call("\\\\.\\pipe\\lanes-none-%d" % os.getpid(), 5.0)
+            self.assertLess(time.monotonic() - t, 1.0, call)
 
 
 @unittest.skipUnless(sys.platform == "win32", "the holders run on Windows")
@@ -202,9 +203,9 @@ class Impersonation(unittest.TestCase):
 
     module = BusyPipe.module
 
-    def level(self, service):
-        """What a listener gets by impersonating the holder of `service` once it has opened
-        the pipe and written to it: 1, it may learn who the holder is; 2, it may act as it."""
+    def level(self, service, opened):
+        """What a listener gets by impersonating the client that `opened(pipe)` is, once it has
+        written to the pipe: 1, it may learn who the holder is; 2, it may act as it."""
         import _winapi
         import ctypes
         import threading
@@ -228,7 +229,6 @@ class Impersonation(unittest.TestCase):
             wintypes.DWORD,
             ctypes.POINTER(wintypes.DWORD),
         ]
-        hold = self.module(service)
         name = "\\\\.\\pipe\\lanes-identify-%s-%d-%d" % (
             service,
             os.getpid(),
@@ -241,7 +241,7 @@ class Impersonation(unittest.TestCase):
         let_go = threading.Event()
 
         def talk():
-            conn = hold.open_pipe(name, 5.0)
+            conn = opened(name)
             try:
                 conn.write(b"x")
                 let_go.wait(10)
@@ -278,98 +278,20 @@ class Impersonation(unittest.TestCase):
             let_go.set()
             client.join(10)
 
-    def test_the_broker_holder_lets_a_listener_learn_who_it_is_and_no_more(self):
-        self.assertEqual(self.level("tbbroker"), 1)
+    def test_the_broker_s_client_lets_a_listener_learn_who_it_is_and_no_more(self):
+        import msvcrt
+
+        from broker import client
+
+        def opened(pipe):
+            handle = client.open_pipe(pipe, time.monotonic() + 5)
+            return open(msvcrt.open_osfhandle(handle, 0), "r+b", buffering=0)
+
+        self.assertEqual(self.level("broker", opened), 1)
 
     def test_so_does_the_cache_holder(self):
-        self.assertEqual(self.level("llvm-cache"), 1)
-
-
-@unittest.skipUnless(sys.platform == "win32", "tbbroker runs on Windows")
-class Broker(unittest.TestCase):
-    """The holder on the real tbbroker, on a pipe of the test's own."""
-
-    def setUp(self):
-        tail = "lanes-test-%d-%d" % (os.getpid(), int(time.time() * 1000) % 100000)
-        self.pipe = "\\\\.\\pipe\\" + tail
-        self.options = ["--prefix", tail + "-", "--max", "2", "--ports", "none", "--log", "none"]
-        self.hold = os.path.join(SERVICES, "tbbroker", "hold.py")
-        self.started = []
-
-    def tearDown(self):
-        for p in self.started:
-            if p.poll() is None:
-                p.kill()
-            for s in (p.stdin, p.stdout, p.stderr):
-                if s and not s.closed:
-                    s.close()
-            p.wait(10)
-        self.broker("stop")
-
-    def broker(self, verb):
-        sys.path.insert(0, os.path.dirname(self.hold))
-        try:
-            import hold
-        finally:
-            sys.path.pop(0)
-        return subprocess.run(
-            [hold.runnable(), verb, "--pipe", self.pipe],
-            capture_output=True,
-            text=True,
-            timeout=30,
-            stdin=subprocess.DEVNULL,
-        )
-
-    def holder(self, *more):
-        p = subprocess.Popen(
-            [sys.executable, self.hold, "--pipe", self.pipe] + self.options + list(more),
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-        )
-        self.started.append(p)
-        return p
-
-    def test_it_starts_a_broker_holds_on_and_leaves_when_asked(self):
-        self.assertEqual(self.broker("status").returncode, 4)  # none runs on this pipe
-        a = self.holder()
-        line = a.stdout.readline()
-        self.assertIn('"broker":"ready"', line)  # the definition's `ready`
-        first = json.loads(line)
-        self.assertEqual((first["pipe"], first["started"]), (self.pipe, True))
-        self.assertEqual(self.broker("status").returncode, 0)
-        # A second holder finds that broker and starts none.
-        b = self.holder()
-        second = json.loads(b.stdout.readline())
-        self.assertEqual((second["brokerPid"], second["started"]), (first["brokerPid"], False))
-        # Asked to leave, a holder goes, and the broker stays for the other.
-        b.stdin.close()
-        self.assertEqual(b.wait(10), 0)
-        self.assertIsNone(a.poll())
-        self.assertEqual(self.broker("status").returncode, 0)
-        # It never stops a broker, also not the one it started.
-        a.stdin.close()
-        self.assertEqual(a.wait(10), 0)
-        self.assertEqual(self.broker("status").returncode, 0)
-
-    def test_it_leaves_with_code_1_when_the_broker_goes_away(self):
-        a = self.holder()
-        self.assertIn('"broker":"ready"', a.stdout.readline())
-        self.assertEqual(self.broker("stop").returncode, 0)
-        self.assertEqual(a.wait(10), 1)
-        self.assertIn("went away", a.stderr.read())
-
-    def test_the_broker_runs_from_a_copy_outside_the_checkout(self):
-        sys.path.insert(0, os.path.dirname(self.hold))
-        try:
-            import hold
-        finally:
-            sys.path.pop(0)
-        copy = hold.runnable()
-        self.assertFalse(os.path.abspath(copy).startswith(os.path.dirname(SERVICES)))
-        with open(copy, "rb") as f, open(hold.EXE, "rb") as g:
-            self.assertEqual(f.read(), g.read())
+        hold = self.module("llvm-cache")
+        self.assertEqual(self.level("llvm-cache", lambda pipe: hold.open_pipe(pipe, 5.0)), 1)
 
 
 def alive(pid):

@@ -9,7 +9,6 @@ The tests are those of the twinBASIC documentation repository's `test/broker.tes
 more. A desktop leaves something behind in `dwm.exe` for good, so a test takes as few as it can.
 """
 
-import importlib.util
 import json
 import os
 import random
@@ -24,20 +23,27 @@ import unittest
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.dirname(HERE))
 STAYS = os.path.join(HERE, "fixtures", "stays.py")
 PIPES = "\\\\.\\pipe\\"
 WITHIN = 30.0  # seconds: what is waited for comes in far less, and a full machine is slow
 
 
-def holder():
-    """services/tbbroker/hold.py, which opens a broker's pipe and has the executable to run."""
-    path = os.path.join(ROOT, "services", "tbbroker", "hold.py")
-    spec = importlib.util.spec_from_file_location("hold_tbbroker_contract", path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+def connected(pipe, missing):
+    """The pipe, open as a file. One that is not there is looked for again for `missing` seconds."""
+    import msvcrt
+
+    from broker import client
+
+    until = time.monotonic() + missing
+    while True:
+        try:
+            handle = client.open_pipe(pipe, time.monotonic() + WITHIN)
+            return open(msvcrt.open_osfhandle(handle, 0), "r+b", buffering=0)
+        except FileNotFoundError:
+            if time.monotonic() > until:
+                raise
+        time.sleep(0.05)
 
 
 class Refused(Exception):
@@ -52,7 +58,7 @@ class Client:
     """One connection to a broker. `lease` and the others return the reply, or raise Refused."""
 
     def __init__(self, pipe, name=None, missing=5.0):
-        self.conn = holder().connect(pipe, WITHIN, missing=missing)
+        self.conn = connected(pipe, missing)
         self.got = b""
         self.hello = self.ask("hello", client=name) if name else None
 
@@ -429,14 +435,6 @@ class Command:
         for args in (["--max", "0"], ["--ports", "100-200"], ["--frob"], ["status", "stop"]):
             done = self.run_it("--pipe", self.pipe, *args)
             self.assertEqual(done.returncode, 2, args)
-
-
-@unittest.skipUnless(sys.platform == "win32", "tbbroker runs on Windows")
-class Tbbroker(Command, Protocol, unittest.TestCase):
-    """The twinBASIC broker that services/tbbroker has."""
-
-    def command(self):
-        return [holder().runnable()]
 
 
 @unittest.skipUnless(sys.platform == "win32", "the broker serves a pipe of Windows")

@@ -1,11 +1,9 @@
 # Third-party notices
 
-## `services/tbbroker/tbbroker.exe`
+## `python/broker/`, `spec/broker.md` and `python/tests/test_broker.py`
 
-A built copy of the twinBASIC documentation repository's desktop broker
-(https://github.com/fafalone/documentation, `scripts/broker/`); what was copied, and when, is in
-[services/tbbroker/VENDORED.md](services/tbbroker/VENDORED.md). It is under that repository's
-licence:
+Made from the twinBASIC documentation repository's desktop broker, `scripts/broker/`, its `WIP.Broker.md` and its
+`test/broker.test.mjs` (https://github.com/fafalone/documentation), which are under that repository's licence:
 
 ```
 MIT License
@@ -30,10 +28,3 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
-
-`spec/broker.md` and `python/tests/test_broker.py` are made from the same repository's
-`WIP.Broker.md` and `test/broker.test.mjs`, and `python/broker/` from its `scripts/broker/`, under the
-same licence.
-
-The notice is kept here, outside `services/tbbroker/`, because every file of a service's folder
-counts in the hash that holds it to its `version` (`services/hashes.json`).

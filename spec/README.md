@@ -4,7 +4,7 @@ This folder is the contract a project meets to run its builds and tests under Dr
 part of this repository a project needs to read. The reasoning behind it, the inventories and the
 superseded drafts are in `../topics/`; where the two differ, this folder is right.
 
-**Status: version 0.43 of the text, release 0.43.0, tagged `spec-0.43.0`. Its wording is approved
+**Status: version 0.44 of the text, release 0.44.0, tagged `spec-0.44.0`. Its wording is approved
 by the owner up to version 0.17, section 6a of the job file provisionally
 (`../topics/owner-decisions.md`).** A
 session new to this starts at [../README.md](../README.md).
@@ -62,7 +62,7 @@ own width and know nothing of each other, but for the named resources below.
 field that is not built is marked so in its row. Which release brought what is in
 [CHANGES.md](CHANGES.md).
 
-| Part | At 0.43 (release 0.43.0) |
+| Part | At 0.44 (release 0.44.0) |
 |---|---|
 | A run under Warden | On Windows. On Linux a run goes alone by itself (the row "Linux") |
 | CPU time and CPU limits (job-file.md section 5) | On Windows, on Linux, and inside WSL for a user who is root; for another nothing is measured or enforced, with a warning. On Linux since release 0.29.0 (the row "Linux") |
@@ -80,7 +80,7 @@ field that is not built is marked so in its row. Which release brought what is i
 | `expect` | The unit's expected time: for the order within the job while Warden has no runs of it, for the allowance, and for who is let through on a kept lane, which is only a unit expected to be short. For the last, a unit whose list says none goes by the middle of its last ten passing runs |
 | Jobs that each hold what another waits for (section 6) | Found under Warden. Alone they wait until their wait limits |
 | `system-load` (section 6d) | Under Warden. Alone no load is made, and Drover says so |
-| Shared services ([shared-services.md](shared-services.md)) | Two: `tbbroker` and `llvm-cache` |
+| Shared services ([shared-services.md](shared-services.md)) | One: `llvm-cache` |
 | A `desktop` of a process's own (section 6i) | On Windows. In a job file that says a version before 0.43 it is not acted on, with a warning. Refused on Linux |
 | `on_timeout`, `scratch`, `secret_env` | **Accepted and not acted on,** with a warning |
 | `host: "wsl"` (job-file.md section 2b) | On Windows. On Linux a job file that has such a process is refused, whatever is selected |
@@ -112,8 +112,8 @@ python -m drover status --json
 It prints **one JSON object on one line** on its standard output, and nothing else there.
 
 ```json
-{"warden": {"release": "0.43.0", "spec": "0.43"},
- "drover": {"release": "0.43.0", "spec": "0.43"},
+{"warden": {"release": "0.44.0", "spec": "0.44"},
+ "drover": {"release": "0.44.0", "spec": "0.44"},
  "state": { ... }}
 ```
 
@@ -129,7 +129,7 @@ It prints **one JSON object on one line** on its standard output, and nothing el
   no lane.
 - **A receiver ignores members it does not know,** here as in a line of Droverish.
 - **Without `--json`** the command prints the same for a person, among what Warden is doing:
-  `Warden is release 0.43.0, of version 0.43 of the specification`.
+  `Warden is release 0.44.0, of version 0.44 of the specification`.
   That text is not specified.
 - **A run does not refuse an older Warden.** `python -m drover run` under a Warden of an older
   release than itself prints one line saying so, puts it among
@@ -154,12 +154,12 @@ It prints **one JSON object on one line** on its standard output, and nothing el
 
 The language of the process interface is called **Droverish**.
 
-**This release is 0.43.0, tagged `spec-0.43.0`. The version of the text is 0.43.** A release
+**This release is 0.44.0, tagged `spec-0.44.0`. The version of the text is 0.44.** A release
 that adds nothing to the text changes Drover, Warden, Lookout or the files under `services/`. What
 each version and release brought is in [CHANGES.md](CHANGES.md), and which version a job file has to
 say for a field is in job-file.md section 1.
 
-- **This Drover speaks 0.1 to 0.43.** A job file that says `"version": "0.1"` and a process
+- **This Drover speaks 0.1 to 0.44.** A job file that says `"version": "0.1"` and a process
   that says `"v": "0.1"` run unchanged, but for the rows of [CHANGES.md](CHANGES.md) marked "Older
   files". A field newer than the version a job file says is refused.
 - **`drover.process` writes the lowest version that has what it sends** in its `listed` line: 0.4,

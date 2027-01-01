@@ -1,7 +1,7 @@
 # The broker in Python
 
 tbbroker, the broker of private desktops, slots and ports, becomes a Python program of this
-repository. What it is today is in [tbbroker.md](tbbroker.md). **Its first six slices are built, and of the seventh Drover's `desktop` (section 5), in release 0.43.0. The machine's service is `tbbroker.exe` still.** Section 1
+repository. What it is today is in [tbbroker.md](tbbroker.md). **Its first six slices are built, and of the seventh Drover's `desktop` (section 5), in release 0.43.0. The machine runs it since 2027-01-01 20:27.** **The service `tbbroker` is removed since,** and any broker on the pipe is used (section 6). Section 1
 is the owner's (2027-01-01, `owner-decisions.md`, "Services"), and so are four points of section 3, marked
 *confirmed*; `for` and the form of several ports stand too (the owner, the same day, "They stand"). The rest is the session's proposal.
 
@@ -60,8 +60,7 @@ its desktop, a port, `hold`, `release`, the queue and the status. No temporary f
   that says the same name, where today `release` from another connection is `not-yours`. And `for` in a keeper's `lease`, a
   process id: that process keeps the lease in the place of the connection, and `release` lets go of it. The broker's
   `hold` does not serve for this, since a lease does not end at `release` while a held process runs.
-- **Under a broker without them,** today's `tbbroker.exe` or tblaunch's, Warden answers a `lease` with `no` and says why; its `hello`
-  would say what a broker has. Clients of the broker's own protocol go on with either.
+- **Under a broker without them,** `tblaunch`'s or `tbbroker.exe`, Warden keeps the lease by its own connection and watches the process that asked (section 6).
 - **Warden starts the broker when it is first asked** and none answers, outside Warden's own job, and never stops it (*confirmed*). **The machine's Warden has it started as it starts itself** (the owner,
   2027-01-01, "Yes, in 0.43.1", and then "Yes, one release"; release 0.43.0), since a job that declares the service `tbbroker` starts `tbbroker.exe` where none answers, and came first. A broker that is
   stopped meanwhile is not started again until a lease is asked for.
@@ -175,14 +174,13 @@ tested on the set clock (`test_drover_clock.Desktops`) and with a real Warden an
 - **A copy is started on its desktop,** and not only told its name. Python's `subprocess` cannot, also not from a thread that is on the desktop, so `lanebase/ondesktop.py` has a `Popen` of its
   own for that one step. It overrides a private method of `subprocess.Popen`: a new Python may change it, and a test would say so.
 - **Only a job file that says 0.43 gets one.** In an older one `desktop` does nothing, with the warning of before.
-- **One that cannot be had is an error,** and the process is not started without: it would open its windows before the user. So it is under an older Warden, and **while the machine's broker is
-  `tbbroker.exe`, every process that asks fails.** A project can use the field once the service has changed.
+- **One that cannot be had is an error,** and the process is not started without: it would open its windows before the user. So it is under an older Warden, and under 0.43.0
+  with another program's broker too, until section 6.
 - **No more leases are asked for than could run,** as many as the job has lanes, beside those that run. A lease refused because the broker was lost is asked for once more.
 - **A run alone** asks by the same code as Warden, `warden/brokerage.py`, in its own process.
 - **Not tried:** a desktop's lease through a real swap of Wardens (what Drover says then is tested, `test_drover.Moves`); a real IDE on one; the `{slot}` of a process with a `follows` or a ninja build.
 
-**What is left: the service.** `hold.py` and the service's `version`, once stride's `run_launch.py` takes a broker of another name and the projects' clients were tried on this one, each at the owner's word;
-then `lookout/trial.py`. And the broker's range of ports.
+**What is left:** the broker's range of ports (section 6), and where the twinBASIC sources go.
 
 Of slice 1:
 
@@ -215,3 +213,23 @@ Of slice 1:
 - **A broker started by Warden's service, outside the app, serves the sessions' processes:** seen on the owner's, with IDEs of two jobs on its desktops. So a desktop made there can be used from a session, which `design-server.md` section 5b had as open.
 - The port check of `lanebase/ports.py` is stricter than the broker's: it also looks at 0.0.0.0 and IPv6.
 - Nothing in the protocol says what a broker can do beyond `protocol` 1, which every client wants exactly. So a new member in the answer to `hello`, and no new number.
+
+## 6. Any broker that answers, and no service
+
+The owner, 2027-01-01, once the machine had switched: "if our broker is not running, but the broker's pipe is responding, we should use it. That broker may come e.g. from `tblauncher`, and it's
+fine. Ours basically is there to fill a gap for projects that don't use tB". **Built, in no release yet:**
+
+- **Warden takes leases from whichever broker serves the pipe.** To one that does not say `keeper` and `ports` in `can` it speaks the protocol as it first was: the lease is Warden's connection's, and Warden
+  releases it at the asker's word or as the asker's process ends, looked at in each pass of its loop (`warden/brokerage.py`, `Kept`). `hold` would not do for that: a held process that runs
+  keeps the lease after `release`.
+- **A Warden that stops, or is replaced, has the broker `hold` the asker's process first,** so that the lease outlives it. From then on only the end of that process ends it.
+- **Such a broker gives a lease one port at most.** Warden answers `no-port` to more. It could give more from its own range; nobody asks for that yet.
+- **Tried with the real `tbbroker.exe`** on 2027-01-01, on a pipe of its own: leases through Warden, one that outlived its Warden, and a job with `"desktop": true`. The tests have a stand-in
+  (`fixtures/plainbroker.py`), since the executable is no longer carried here. Not tried with `tblaunch`'s own.
+
+**The service `tbbroker` is removed** (the same day: "The service should be removed I think. That will force the projects that use newest PicoLanes to update, and I do want that"), with its `hold.py` and the copy of
+`tbbroker.exe`. Drover refuses a job file that still declares it and says what to do. A project on an older pin has its own copy, and is as before. **`lookout/trial.py` has its desktop through Drover.**
+
+**The ports: 48000 to 48199 lie in what Windows lends here,** from 10081 up to 65535, though none was in use on 2027-01-01. **Proposed, and the owner's to say: 7100 to 7599.** It is below that, 500 ports in place of
+200 (32 leases of 6 want 192), just below Warden's 7700 to 7999, with no listener and no exclusion of Windows' in it that day, and with none of the ports to which Chromium refuses a
+WebSocket (6000, 6566, 6665 to 6669, 6679, 6697 and 10080 are the near ones, by memory and not looked up). A port in use is passed over in any case, as 7474 would be where a Neo4j runs.

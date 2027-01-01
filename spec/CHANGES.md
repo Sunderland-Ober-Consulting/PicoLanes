@@ -4,7 +4,7 @@ The one home of the version history. The other files of this folder say how thin
 note "since release" stands there only for what came after release 0.18.1, which a project may
 not have yet. What a project gets by moving its pin is read here.
 
-**The newest release is 0.43.0, of version 0.43 of the text.** The version rules are in
+**The newest release is 0.44.0, of version 0.44 of the text.** The version rules are in
 [README.md](README.md), "Versions".
 
 ## Versions of the text
@@ -59,6 +59,7 @@ for the new thing to work, and what happens if it is not.
 | 0.41 | No field of the job file. **In Droverish, `ports`: a process asks for as many TCP ports as it needs while it runs, and is answered** (droverish.md section 4d). They are a unit's until its `done`, or the process's until it ends, and no other job under the same Warden has them meanwhile. `unit.ports(n)` in our Python and Node.js modules | Both. An older Drover does not answer, so a process looks at `DROVER_SPEC` first, as our modules do. Under an older Warden the answer is that there are none |
 | 0.42 | No field of the job file. **Short jobs that keep coming no longer keep a long one from every lane.** Warden serves the jobs evenly again, as before 0.38, and not the one with the least left to do first: the setting `order` in `warden.json` is `"even"` if the file does not say. **A new job is not served first for its first 30 lane-seconds:** the setting `boost` says for how many, 0 if the file does not say. Of jobs with as few lanes in use, the one that has waited longest is served next, where one that never had a lane came before all others. So a short job may wait its turn for a moment on a full machine (../python/README.md) | Warden |
 | 0.43 | `"desktop": true` gives each copy of a process a private desktop of its own, on which it is started, and a slot: `DROVER_DESKTOP`, `DROVER_SLOT`, `{desktop}` and `{slot}` (job-file.md section 6i). **A parameter of the job can no longer be named `desktop` or `slot`** in a file that says this version. `lease`, `hold`, `release` and `leases` in Warden's messages, and the broker in this repository, `bin\broker.cmd` ([broker.md](broker.md)), which the machine's Warden has started as it starts itself | Both, and a broker of it. Under an older Warden, or with `tbbroker.exe`, such a process is not started, and the reason is said. An older file's `desktop` still does nothing |
+| 0.44 | No field. **The shared service `tbbroker` is removed. Older files:** a job file of any version that declares it from this repository's `services/tbbroker` is refused, and is told to take it out ([shared-services.md](shared-services.md)). Warden takes leases from whichever broker serves the pipe, `tblaunch`'s and `tbbroker.exe` too ([broker.md](broker.md) section 8), so a `desktop` is given with any | Drover for the first, Warden for the second |
 
 Version 0.x came with release 0.x.0.
 

@@ -35,7 +35,7 @@ with the same name, scope and `version` they are the same, wherever their files 
 - A job file that declares one of these names with another `version`, or with none, has a
   different service: its job waits for the others', or theirs for it.
 
-**Later, a job file will name it** (`{ "shared": "tbbroker" }`), and Drover will fill in
+**Later, a job file will name it** (`{ "shared": "llvm-cache" }`), and Drover will fill in
 the rest from its own checkout. That is a new field and is not built.
 
 ## The rules that keep a definition one
@@ -47,40 +47,14 @@ the rest from its own checkout. That is a new field and is not built.
   job then waits until the jobs that use the earlier one are over. Nothing breaks.
 - **What a shared service needs on the machine** is said below, for each.
 
-## tbbroker
+## tbbroker is no service any more
 
-The broker of private desktops, slots and ports that every tool which starts a twinBASIC
-IDE or a program on a desktop of its own takes a lease from. Its pipe is
-`\\.\pipe\tbbroker-<user>`.
+Since release 0.44.0. **A job file that declares it is refused by a Drover of that release, which says so: take it out of `services`.** Nothing takes its place there:
 
-For a job file in `<checkout>\jobs`, with this repository at `<checkout>\modules\PicoLanes`:
-
-```json
-"services": [
-  { "name": "tbbroker", "cwd": "/",
-    "run": ["python", "{root}/../modules/PicoLanes/services/tbbroker/hold.py"],
-    "scope": "machine", "version": "broker-hold-4",
-    "ready": { "line": "\"broker\":\"ready\"" }, "hold": 60 }
-]
-```
-
-- **What it does.** `hold.py` connects to the user's broker. If none answers it starts one,
-  from the `tbbroker.exe` beside it, with the broker's defaults. It prints the `ready`
-  line, and leaves when Warden closes its standard input or when the broker goes away.
-- **What it needs.** Windows and Python, which Drover needs too. Nothing of twinBASIC: the
-  broker's executable is carried here.
-- **A broker that is there is used,** whoever started it. It is not stopped and not
-  replaced.
-- **A broker the service started outlives the service,** and Warden: `tbbroker start`
-  starts it outside the service's job. It runs until logoff or `tbbroker stop`, as a broker
-  started by any other tool does. Tried under a Warden of a trial's own.
-- **The broker runs from a copy** of the executable in `%LOCALAPPDATA%\Lanes\tbbroker`,
-  named with its hash, so a running broker locks no file of a checkout.
-- **The service holds no lanes,** and a process does not say that it `uses` it.
-- **With `--alone`** the holder is started inside the run. A broker it starts is then
-  started from inside that run's job, and may end with it.
-- **`hold.py` is temporary:** it stands in until `tbbroker.exe` can hold by itself.
-- **It waits up to 5 s** for a broker whose pipe is busy.
+- **Warden has a broker running.** The machine's Warden starts one as it starts itself, if nothing serves the broker's pipe, and uses whichever does
+  ([broker.md](broker.md) section 8).
+- **A process that is to run on a private desktop** says `"desktop": true` ([job-file.md](job-file.md) section 6i).
+- **A tool that asks the broker itself** goes on so. In a run alone, or with no Warden on the machine, it starts a broker as it did outside Drover.
 
 ## The LLVM cache server
 

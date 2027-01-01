@@ -7,7 +7,7 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## Where things stand
 
-- **The spec is at version 0.43; the newest release is `spec-0.43.0`.** `spec/CHANGES.md` says
+- **The spec is at version 0.44; the newest release is `spec-0.44.0`.** (Not tagged yet: "In hand". The newest tag is `spec-0.43.0`.) `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.42.0..` lists what is committed since.
 - **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: every tag up to `spec-0.43.0`, and `main` at `3cf2bbc`.
   `git log origin/main..` lists what is not pushed.
@@ -39,7 +39,7 @@ owner's decisions in `topics/owner-decisions.md`.
    whether Warden is up, which release it is, with what budget and which jobs. A
    `python/tests/runs.csv` changed and not committed holds the lines of runs since the last
    commit: commit it (below, "In hand").
-2. **Ask the owner what comes next: nothing is half done.** The next large work is **the broker in Python,** decided on 2027-01-01. The broker itself, Warden's messages and Drover's `desktop` are in release 0.43.0. What is left, the service's holder and `lookout/trial.py`, waits for
+2. **Ask the owner what comes next: nothing is half done.** The next large work is **the broker in Python,** decided on 2027-01-01. The broker itself, Warden's messages and Drover's `desktop` are in release 0.43.0. Since then the service is removed and any broker used, built as 0.44.0 and not tagged ("In hand"): its check waits for
    the owner's word; read `topics/broker.md` whole before it. Small questions that wait for an answer: whether the order `"least"` is taken out of the code,
    and whether the fault "is passed twice" is looked into (both "In hand"). Due, or waited for:
    - **after some days of 0.42.0** (the machine's Warden since 2027-01-01 17:04), what a short job waits for its first lane now that it has no `boost`: `python -m warden.waits 72 --job PROJECT:JOB` in `python/`, against the days before. In the simulator short jobs ended 4 s later at most; on real work nothing was measured;
@@ -60,12 +60,14 @@ owner's decisions in `topics/owner-decisions.md`.
   Droverish while it runs,** 32 at most at a time (`spec/droverish.md` section 4d, `topics/ports.md` section 1a; the session's choices in it are in section 2 there). It needs both, and the machine's
   Warden has it. Not tried with a real IDE or compiler. It was tagged by hand with no complete check
   ("Tag it as it is"; the tag's message says what was run); the check of 0.42.0, whose tree has it, was complete and passed.
+- **Built, and not released: version 0.44** (the owner, 2027-01-01; `topics/broker.md` section 6): the shared service `tbbroker` is gone, and a job file that declares it is refused; Warden takes leases from any
+  broker that serves the pipe; `lookout/trial.py` has its desktop through Drover. The tree names release 0.44.0 and **there is no tag yet.** **Waits for the owner:** the broker's range of ports, 7100 to 7599 proposed.
+  The projects are to be told that the service goes, as it stops their job files at the new pin.
 - **To look at after some days of 0.43.0 and the Python broker** (both since 2027-01-01 20:27): how the projects' clients do on it, which none had been tried on; `FAULT` in
   `%LOCALAPPDATA%\tbbroker\tbbroker.log`, which a session reads from outside the app, since inside it sees the app's own old copy. A job of two processes with `"desktop": true` ran on it that evening, each on its own desktop.
   **stride's `tools/run_launch.py` takes no broker that is not named `tbbroker.exe`:** until it does, its launches make desktops of their own, which leak in DWM. stride had no session open to be told.
   **Told of 0.43.0 and the new broker on 2027-01-01,** at the owner's word: tbLauncher-10, tbIDEAutomation-10, PELoader-10, z80js-10 and z80js-11. Not stride, which had no session, nor tbdocs-12, whose own
-  client speaks to the broker, nor a parked one. The declared service `tbbroker` and its `hold.py` are as before, and hold on to the Python broker where it runs;
-  where none does, as after `bin\broker.cmd stop`, they start `tbbroker.exe`.
+  client speaks to the broker, nor a parked one.
 - **tbbroker becomes a Python program of this repository** (the owner, 2027-01-01; `topics/broker.md`): a process of its own, with its own
   protocol, and Warden offers the same brokerage in its messages. **In release 0.43.0** (the owner, 2027-01-01, "Let's make the release"): **slice 1,** `spec/broker.md` and `python/tests/test_broker.py`, which `tbbroker.exe` passes, **and slice 2,** the pool, `python/broker/pool.py`, **slice 3,** Windows' calls, `python/broker/machine.py`, **slice 4,** the server, **slice 5,** its command, `bin\broker.cmd`, which a Warden's install takes along, **slice 6,** Warden's messages, `python/warden/brokerage.py`, **and of slice 7** Drover's `desktop`, `python/drover/desktops.py`; nothing that runs has changed. **Not yet read by the owner:** `spec/broker.md`, and `topics/broker.md`'s text. The four choices of its
   section 3 that were put to the owner stand ("I confirm your 4 choices"); the order of the slices and the names of the messages were shown and not remarked on.
@@ -73,7 +75,7 @@ owner's decisions in `topics/owner-decisions.md`.
   `for` and the form of several ports stand ("They stand"). **Not read by the owner:** the session's choices in slices 2 to 7, listed in that file's section 5.
   How a compiler is told its ports is the owner's.
   The broker goes on giving desktops, slots and ports by its own protocol, until everything uses Drover (the owner).
-  **Not decided:** the broker's range of ports; where the twinBASIC sources go, which tblaunch compiles in. stride's `tools/run_launch.py` has to take a broker that is not named `tbbroker.exe` before the service changes.
+  **Not decided:** the broker's range of ports; where the twinBASIC sources go, which tblaunch compiles in.
 - **In release 0.40.0** (the owner, 2027-01-01, "Build it" and "Make the release"), Drover's alone: **a plain process's unit has its peak memory in `result.json`** (`spec/running.md` section 4),
   `peak_process` and `peak_tree`, in bytes. A project no file here names asked for it. Of the session's own choice: the names, bytes,
   the largest of a unit's tries, each put to the owner before "Build it". Not yet read by the owner: the text of section 4 on committed memory, and the lines in `spec/limits.md` and `spec/README.md`.
@@ -231,7 +233,7 @@ owner's decisions in `topics/owner-decisions.md`.
   **The existing repository, `origin`, is public since 2026-12-26,** renamed
   `Sunderland-Ober-Consulting/PicoLanes`. Every project's PicoLanes submodule points at it
   (read 2026-12-27; "In hand", "Where the projects' pins stand"). The licence is
-  MIT (`LICENSE`), and `tbbroker.exe` has the docs repository's notice in
+  MIT (`LICENSE`), and `python/broker/` has the docs repository's notice in
   `THIRD-PARTY-NOTICES.md`. **Warden's defaults follow the machine, since release 0.28.0** (the
   owner, 2026-12-26): the budget is three quarters of the logical
   processors, the overdraft half the processors above that, capped at the processors, and a

@@ -769,6 +769,18 @@ def _services(r):
         if s["name"] in r.service_names:
             c.error(w, "the name is used twice")
         r.service_names.add(s["name"])
+        if any(
+            isinstance(a, str) and a.replace("\\", "/").endswith("services/tbbroker/hold.py")
+            for a in s.get("run") or ()
+        ):
+            # Said for itself: Warden would only say that Python found no such file.
+            c.error(
+                w,
+                "the shared service `tbbroker` is gone since release 0.44.0: take it out of "
+                "`services`. Warden has the broker running; a process that is to run on a private "
+                'desktop says "desktop": true, and one that asks the broker itself goes on so',
+            )
+            continue
         vals = r.host_values("windows")
         cwd = s.get("cwd", "")
         if not isinstance(cwd, str):

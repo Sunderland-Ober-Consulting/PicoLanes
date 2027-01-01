@@ -1,6 +1,6 @@
 # The job file
 
-**Version 0.43.** See [README.md](README.md) for status, for what works, and for open points.
+**Version 0.44.** See [README.md](README.md) for status, for what works, and for open points.
 
 A job file is short, static JSON: a header and a list of processes. It also replaces a chained
 command line: a session that needs three commands run one after another writes three plain
@@ -927,7 +927,7 @@ out of the user's sight, which no other job or tool has meanwhile.
   **no lane waits for a desktop,** and gives it back as the copy ends. With none free the job waits, and that wait counts toward its wait limit.
 - **A process that leaves something running on the desktop** keeps nobody waiting but the next lease of that slot: it is given out again once its windows have gone.
 - **If none can be had** the process is not started: a plain process's unit is an `error`, and a process that lists ends the job as BROKEN, each with the reason. That is so
-  under a Warden before release 0.43, and while the broker that runs is `tbbroker.exe`, which gives none through Warden.
+  under a Warden before release 0.43, and under one of 0.43 while another program's broker serves the pipe, such as `tblaunch`'s or `tbbroker.exe`. A later Warden uses any.
 - **Run alone,** Drover asks the broker itself, and starts one if none runs.
 - **On Windows only.** On Linux the job is refused, and for a WSL process the checker refuses it.
 

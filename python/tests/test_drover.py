@@ -567,7 +567,7 @@ class Drive(unittest.TestCase):
         self.assertEqual(drive(process({"listed": True, "v": "0.1.7"})).errors, [])
         rep = drive(process({"listed": True}))
         self.assertIn("does not say which version", rep.errors[0])
-        rep = drive(process({"listed": True, "v": "0.44"}))
+        rep = drive(process({"listed": True, "v": "0.45"}))
         self.assertIn("update Drover", rep.errors[0])
         # A process is told which version its Drover writes.
         code = (
@@ -575,7 +575,7 @@ class Drive(unittest.TestCase):
             "serve([os.environ['DROVER_SPEC']], lambda n, u: None)"
         )
         rep = drive([sys.executable, "-c", code], cwd=os.path.dirname(HERE))
-        self.assertEqual([u["name"] for u in rep.units], ["0.43"])
+        self.assertEqual([u["name"] for u in rep.units], ["0.44"])
         # Both versions are spoken: a program written for 0.1 runs unchanged.
         self.assertEqual(drive(process({"listed": True, "v": "0.3"})).errors, [])
 
@@ -712,6 +712,15 @@ class JobFile(unittest.TestCase):
         self.assertIn(text, errors[0])
 
     PY = {"name": "a", "run": [sys.executable, "-V"], "plain": True}
+
+    def test_the_broker_s_service_of_before_is_refused_with_what_to_do(self):
+        path = "{root}/../modules/PicoLanes/services/tbbroker/hold.py"
+        service = {"name": "tbbroker", "cwd": "/", "run": ["python", path], "version": "x"}
+        errors = self.errors(self.job(self.PY, version="0.43", services=[service]))
+        self.assertOne(errors, "the shared service `tbbroker` is gone since release 0.44.0")
+        # One of that name which is a project's own is none of ours.
+        mine = dict(service, cwd="", run=[sys.executable, "tools/broker.py"], ready={"line": "up"})
+        self.assertEqual(self.errors(self.job(self.PY, version="0.43", services=[mine])), [])
 
     def test_a_process_inside_wsl_is_refused_where_drover_is_not_on_windows(self):
         # It was refused there for its folder, which has no drive letter (the owner, 2026-12-29).
@@ -950,7 +959,7 @@ class JobFile(unittest.TestCase):
         self.assertOne(E(J(PY, limits={"cpu": 0})), "above 0")
         self.assertOne(E(J(PY, limits={"wall": None})), "came with version 0.33")
         self.assertOne(E(dict(J(PY), version=1)), "as a string")
-        self.assertOne(E(dict(J(PY), version="0.44")), "update Drover")
+        self.assertOne(E(dict(J(PY), version="0.45")), "update Drover")
         job = J(PY)
         del job["version"]
         self.assertOne(E(job), "does not say which version")

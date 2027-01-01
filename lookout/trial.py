@@ -3,10 +3,11 @@
     python lookout\\trial.py PICTURE.png [--exe LOOKOUT.EXE] [--view 0|1|2] [--maximised]
                             [--pipe NAME] [words for Lookout]
 
-A trial never shows a window on the owner's desktop (the owner, 2026-12-20): the desktop is a
-lease from tbbroker (topics/tbbroker.md), which has to be running, as it is once any job that
-declares it has run. The settings are a folder's of the trial's own. Another script can import
-this for `Trial`, whose thread is on that desktop too, so that it finds the window there."""
+A trial never shows a window on the owner's desktop (the owner, 2026-12-20): it runs as a job of
+Drover's that asks for a private desktop (spec/job-file.md section 6i), and starts that job itself
+when it is run by hand. The settings are a folder's of the trial's own. Another script can import
+this for `Trial`, if it is run so too: its thread is then on that desktop, and finds the
+window there."""
 
 import argparse
 import ctypes as C
@@ -14,6 +15,7 @@ import ctypes.wintypes as W
 import json
 import os
 import struct
+import subprocess
 import sys
 import tempfile
 import time
@@ -24,9 +26,6 @@ SECTIONS = ("strip", "chart", "lanes")
 user = C.WinDLL("user32", use_last_error=True)
 gdi = C.WinDLL("gdi32", use_last_error=True)
 kernel = C.WinDLL("kernel32", use_last_error=True)
-user.OpenDesktopW.restype = W.HANDLE
-user.OpenDesktopW.argtypes = [W.LPCWSTR, W.DWORD, W.BOOL, W.DWORD]
-user.SetThreadDesktop.argtypes = [W.HANDLE]
 user.GetDC.restype = W.HDC
 user.GetDC.argtypes = [W.HWND]
 user.ReleaseDC.argtypes = [W.HWND, W.HDC]
@@ -64,49 +63,15 @@ class ProcessInfo(C.Structure):
     _fields_ = [("process", W.HANDLE), ("thread", W.HANDLE), ("pid", W.DWORD), ("tid", W.DWORD)]
 
 
-class Lease:
-    """A desktop of tbbroker's, for as long as the connection is open."""
-
-    def __init__(self):
-        name = r"\\.\pipe\tbbroker-" + os.environ["USERNAME"]
-        for left in range(50, -1, -1):  # it is busy for a moment as another client connects
-            try:
-                self.pipe = open(name, "r+b", buffering=0)
-                break
-            except OSError as e:
-                if not left or isinstance(e, FileNotFoundError):
-                    raise SystemExit("trial: no tbbroker on %s (%s)" % (name, e)) from e
-                time.sleep(0.1)
-        self.ask(op="hello", client="lookout trial")
-        self.desktop = self.ask(op="lease", tag="lookout trial", wait=True)["desktop"]
-
-    def ask(self, **request):
-        self.pipe.write(json.dumps(dict(request, id=1)).encode() + b"\n")
-        line = b""
-        while not line.endswith(b"\n"):
-            got = self.pipe.read(1)
-            if not got:
-                raise SystemExit("trial: tbbroker has gone")
-            line += got
-        answer = json.loads(line)
-        if not answer["ok"]:
-            raise SystemExit("trial: tbbroker says %s" % answer)
-        return answer
-
-    def close(self):
-        self.pipe.close()
-
-
 class Trial:
-    """A Lookout on a private desktop, which this thread joins. `ini` is its settings' text. It is
-    started as `bin\\lookout.cmd` does, with no word on how to show the window, or with `show`, as
-    Explorer does with SW_SHOWNORMAL, 1."""
+    """A Lookout on the private desktop that this process runs on. `ini` is its settings' text. It
+    is started as `bin\\lookout.cmd` does, with no word on how to show the window, or with `show`,
+    as Explorer does with SW_SHOWNORMAL, 1."""
 
     def __init__(self, exe, ini, words=(), show=None):
-        self.lease = Lease()
-        desktop = user.OpenDesktopW(self.lease.desktop, 0, False, 0x10000000)  # GENERIC_ALL
-        if not desktop or not user.SetThreadDesktop(desktop):
-            raise C.WinError(C.get_last_error())
+        self.desktop = os.environ.get("DROVER_DESKTOP")
+        if not self.desktop:
+            raise SystemExit('trial: run it as a process of Drover\'s that says "desktop": true')
         self.folder = tempfile.TemporaryDirectory(prefix="lookout-trial-")
         os.mkdir(os.path.join(self.folder.name, "Lanes"))
         self.settings = os.path.join(self.folder.name, "Lanes", "lookout.ini")
@@ -115,7 +80,7 @@ class Trial:
         line = " ".join('"%s"' % w for w in (os.path.abspath(exe), *words))
         env = dict(os.environ, LOCALAPPDATA=self.folder.name)
         block = "".join("%s=%s\0" % e for e in sorted(env.items())) + "\0"
-        info = StartupInfo(cb=C.sizeof(StartupInfo), desktop="WinSta0\\" + self.lease.desktop)
+        info = StartupInfo(cb=C.sizeof(StartupInfo), desktop="WinSta0\\" + self.desktop)
         if show is not None:
             info.flags, info.show = 1, show  # STARTF_USESHOWWINDOW
         self.process = ProcessInfo()
@@ -200,7 +165,22 @@ class Trial:
         kernel.CloseHandle(self.process.thread)
         kernel.CloseHandle(self.process.process)
         self.folder.cleanup()
-        self.lease.close()
+
+
+def as_a_job(words):
+    """Run this trial as a job with a desktop of its own. Returns Drover's exit code."""
+    plain = [w.replace("{", "{{").replace("}", "}}") for w in words]  # no placeholders of a job's
+    trial = {"name": "trial", "plain": True, "desktop": True, "cwd": os.getcwd()}
+    trial["run"] = ["{python}", os.path.abspath(__file__), *plain]
+    job = {"project": "lanes", "job": "lookout-trial", "version": "0.43", "processes": [trial]}
+    drover = os.path.join(os.path.dirname(HERE), "python")
+    with tempfile.TemporaryDirectory(prefix="lookout-trial-") as folder:
+        path = os.path.join(folder, "trial.job.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(job, f)
+        command = [sys.executable, "-m", "drover", "run", path, "--echo"]
+        env = dict(os.environ, PYTHONPATH=drover)
+        return subprocess.run(command, env=env, stdin=subprocess.DEVNULL).returncode
 
 
 def main():
@@ -211,13 +191,15 @@ def main():
     p.add_argument("--maximised", action="store_true")
     p.add_argument("--pipe", help="a trial Warden's; the machine's own otherwise, only watched")
     a, words = p.parse_known_args()
+    if not os.environ.get("DROVER_DESKTOP"):
+        return as_a_job(sys.argv[1:])
     user.SetProcessDpiAwarenessContext(C.c_void_p(-4))  # per monitor, as Lookout is
     ini = "[window]\nview=%d\n[%s]\nwhole_screen=%d\n" % (a.view, SECTIONS[a.view], a.maximised)
     trial = Trial(a.exe, ini, (["--pipe", a.pipe] if a.pipe else []) + words)
     try:
         time.sleep(2)  # Warden's answers
         trial.picture(a.picture)
-        print("%s: the window is at %s, on %s" % (a.picture, trial.rect(), trial.lease.desktop))
+        print("%s: the window is at %s, on %s" % (a.picture, trial.rect(), trial.desktop))
     finally:
         trial.close()
     return 0

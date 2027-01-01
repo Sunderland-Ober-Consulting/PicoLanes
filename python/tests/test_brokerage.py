@@ -241,16 +241,42 @@ class Brokerage(test_warden.WardenCase):
         self.serve()
         self.assertEqual(self.ask(a, "lease", k=3)["t"], "leased")
 
-    def test_the_twinbasic_broker_gives_none_through_warden_and_shows_its_own(self):
-        from tests.test_broker import holder
+    def plain(self):
+        """A broker of another program's, that takes no lease for others."""
+        self.serve([sys.executable, os.path.join(HERE, "fixtures", "plainbroker.py")])
 
-        self.serve([holder().runnable(), "--serve"])
+    def test_another_program_s_broker_is_used_as_ours_is(self):
+        self.plain()
+        p, say, end = self.asks()
+        got = say({"t": "lease", "k": 1, "ports": 1, "tag": "t"})
+        self.assertEqual((got["t"], got["slot"], len(got["ports"])), ("leased", 1, 1))
         a = self.connect()
-        for t, more in (("lease", {"k": 1}), ("release", {"lease": 1})):
-            said = self.ask(a, t, **more)
-            self.assertEqual((said["t"], said["code"]), ("no", "broker"))
-        self.assertIn("gives no leases through Warden", said["why"])
-        self.assertEqual(self.ask(a, "leases")["broker"]["version"], "1.0")
+        self.assertEqual(self.ask(a, "leases")["broker"]["version"], "1.0 plain")
+        self.assertEqual(self.ask(a, "release", lease=got["lease"])["code"], "not-yours")
+        self.assertEqual(self.ask(a, "release", lease=99)["code"], "no-lease")
+        self.assertEqual(self.ask(a, "lease", k=2)["code"], "full")
+        self.assertEqual(self.ask(a, "lease", k=3, ports=2)["code"], "no-port")
+        # Its connection closes and it runs on: it keeps the lease, and ends it as it ends.
+        say("close")
+        time.sleep(0.6)
+        self.assertEqual(len(self.leases()), 1)
+        end()
+        self.until("the lease has ended with its process", lambda: not self.leases())
+        lease = self.ask(a, "lease", k=4)["lease"]
+        self.assertEqual(self.ask(a, "release", lease=lease)["t"], "released")
+        self.assertEqual(self.leases(), [])
+        self.assertEqual(self.server.brokerage.kept, {})
+
+    def test_a_lease_of_another_program_s_broker_outlives_a_warden_that_stops(self):
+        self.plain()
+        p, say, end = self.asks()
+        lease = say({"t": "lease", "k": 1})["lease"]
+        self.server.stop()
+        self.thread.join(10)
+        time.sleep(0.6)
+        self.assertEqual([x["lease"] for x in self.leases()], [lease])
+        end()
+        self.until("the lease has ended with its process", lambda: not self.leases())
 
     # What a process finds: the desktop it runs on, as Windows has it, and what it was told.
     SAYS = (
@@ -295,11 +321,15 @@ class Brokerage(test_warden.WardenCase):
         return out
 
     def test_a_process_that_asks_runs_on_a_desktop_of_its_own(self):
-        self.serve()
         name = self.options[1] + "1"
-        for warden in (self.pipe, False):  # under Warden, and alone by the broker itself
+        # Under Warden, and alone by the broker itself; with ours and with another program's.
+        for warden, serve in ((self.pipe, self.serve), (False, None), (self.pipe, self.plain)):
+            if serve:
+                self.stop_broker()
+                self.brokers.clear()
+                serve()
             with (
-                self.subTest(warden=warden),
+                self.subTest(warden=warden, serve=serve),
                 unittest.mock.patch.dict(os.environ, LANES_TEST_BROKER=self.broker_pipe),
             ):
                 one, many = self.run_on_desktops(warden)

@@ -36,12 +36,12 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
 - [services.md](services.md): long-lived processes that Warden starts: the form in the job
   file, standard input and stopping, a service that holds lanes.
 - [shared-services.md](shared-services.md): one definition for a service that several
-  repositories use: tbbroker and the LLVM cache server, from `../services/`.
+  repositories use: the LLVM cache server, from `../services/`; tbbroker was one up to release 0.43.0.
 - [llvm-cache.md](llvm-cache.md): twinBASIC's LLVM cache server and the holder that keeps
   it as a service.
-- [tbbroker.md](tbbroker.md): the lease broker for slots, desktops and ports.
+- [tbbroker.md](tbbroker.md): the twinBASIC broker that this repository's took the place of: an inventory.
 - [broker.md](broker.md): that broker as a Python program of this repository, and brokerage in
-  Warden's messages: decided, both built, and Drover's `desktop`, in release 0.43.0; the machine's service not changed; its section 5 says what is next.
+  Warden's messages: decided, both built, and Drover's `desktop`, in release 0.43.0; the service removed since; its section 5 says what is next.
 - [ports.md](ports.md): a TCP port for each copy of a process that asks, from Warden's range,
   held for the job's run; and as many as a process asks for while it runs.
 - [chain-order.md](chain-order.md): the order within a job by chain length, and the window

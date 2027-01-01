@@ -272,7 +272,7 @@ try.
 
 **A trial Lookout never stands on the owner's desktop** (the owner, 2026-12-20: it "obscures my desktop and
 stalls my work"). `python lookout\trial.py PICTURE.png --view 0`, `1` or `2` starts the built one on a private
-desktop, a lease from tbbroker, with settings of its own, takes its picture and ends it; `--pipe` names a
+desktop, as a job of Drover's that says `"desktop": true`, which the script starts itself, with settings of its own, takes its picture and ends it; `--pipe` names a
 trial Warden. A script that asks more of the window imports `Trial` from there. What needs the owner's own
 desktop, such as UI Automation from another desktop or a taskbar, is asked for first.
 

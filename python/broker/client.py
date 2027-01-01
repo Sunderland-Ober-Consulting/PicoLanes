@@ -23,7 +23,7 @@ def ask(pipe, op, within=10.0):
     """The broker's reply to `op`, as the line it sent. Raises FileNotFoundError if nobody serves
     the pipe, and Mute."""
     until = time.monotonic() + within
-    handle = _open(pipe, until)
+    handle = open_pipe(pipe, until)
     try:
         _winapi.WriteFile(handle, json.dumps({"op": op}).encode("utf-8") + b"\n")
         got = b""
@@ -42,7 +42,7 @@ def ask(pipe, op, within=10.0):
         _winapi.CloseHandle(handle)
 
 
-def _open(pipe, until, flags=0):
+def open_pipe(pipe, until, flags=0):
     while True:
         try:
             return _winapi.CreateFile(
@@ -72,7 +72,7 @@ class Link:
     FileNotFoundError if nobody serves the pipe, and Mute."""
 
     def __init__(self, pipe, within=10.0):
-        self.handle = _open(pipe, time.monotonic() + within, flags=_winapi.FILE_FLAG_OVERLAPPED)
+        self.handle = open_pipe(pipe, time.monotonic() + within, flags=_winapi.FILE_FLAG_OVERLAPPED)
         self._stop = _overlapped.CreateEvent(None, True, False, None)
         self._lock = threading.Lock()  # the handle is not closed under a write
         self._got = b""

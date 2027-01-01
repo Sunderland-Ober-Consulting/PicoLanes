@@ -2120,6 +2120,7 @@ class Server:
         if self.swap.tick():
             return
         self._not_reading()
+        self.brokerage.look()
         self._silence()
         for job in list(self.jobs.values()):
             if not job.connected and (job.handle is None or self.procs.exited(job.handle)):
