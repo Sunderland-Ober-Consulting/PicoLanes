@@ -22,8 +22,8 @@ broker's source where the text there is silent. It is version 1 of the protocol.
   ends. A client starts its processes on it by name (`STARTUPINFO.lpDesktop`). Desktops are kept and handed
   on because each one made leaves something behind in `dwm.exe` for good.
 - **A port** comes with a lease that asks for one: the lowest of the broker's range that no live lease has
-  and that can be bound on 127.0.0.1 with `SO_EXCLUSIVEADDRUSE`. It is looked at when the lease
-  is taken and reserved by nothing afterwards, so a client binds it soon.
+  and that can be bound on 127.0.0.1 with `SO_EXCLUSIVEADDRUSE`. A broker may ask more of it, such as that
+  nothing listens on it at any other address. It is looked at when the lease is taken and reserved by nothing afterwards, so a client binds it soon.
 - **A lease** is a slot with its desktop, and a port if one was asked for. It belongs to the connection that
   took it. **It ends when that connection has released it or closed, and every process held for it has
   ended.** A held process is watched by its handle, so another process that gets its number keeps

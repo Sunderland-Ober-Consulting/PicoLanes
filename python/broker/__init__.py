@@ -4,6 +4,7 @@ Being built (topics/broker.md): until it is whole, `services/tbbroker/tbbroker.e
 
 - broker.pool  the slots, the leases, the held processes and the queue: what is decided, and no
   call of Windows
+- broker.machine  Windows' desktops and processes, and the ports, as the pool asks for them
 
 Derived from the twinBASIC documentation repository's `scripts/broker/` (THIRD-PARTY-NOTICES.md).
 Standard library only, and `lanebase` beside it. Python 3.12 or later.

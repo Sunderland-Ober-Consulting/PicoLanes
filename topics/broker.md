@@ -1,7 +1,7 @@
 # The broker in Python
 
 tbbroker, the broker of private desktops, slots and ports, becomes a Python program of this
-repository. What it is today is in [tbbroker.md](tbbroker.md). **Its first two slices are built, the contract with its tests and the pool (section 5); there is no program to run yet.** Section 1
+repository. What it is today is in [tbbroker.md](tbbroker.md). **Its first three slices are built, the contract with its tests, the pool and Windows' calls (section 5); there is no program to run yet.** Section 1
 is the owner's (2027-01-01, `owner-decisions.md`, "Services"), and so are four points of section 3, marked
 *confirmed*; the rest is the session's proposal.
 
@@ -19,7 +19,7 @@ is the owner's (2027-01-01, `owner-decisions.md`, "Services"), and so are four p
 |---|---|---|
 | 1. Contract, *built* | The protocol as the docs repository's `WIP.Broker.md` has it, and its 14 tests, run first against `tbbroker.exe` and then against the new broker | `spec/`, `python/tests/` |
 | 2. Pool, *built* | Slots, leases, held processes, the queue, dirty desktops. It calls nothing of Windows, so it is tested on a virtual clock | `python/broker/` |
-| 3. Windows' calls | Make and open a desktop, count its windows. Process handles and the check of a port are there | `python/lanebase/` |
+| 3. Windows' calls, *built* | Make and open a desktop, count its windows. Process handles and the check of a port were there | `python/lanebase/`, `python/broker/` |
 | 4. Pipe server | One JSON object a line, in byte mode. Warden's connections are framed as messages and do not serve for it | `python/broker/` |
 | 5. Command and start | `start`, `status`, `stop`; an installed copy, as Warden has; a start outside the app's job through WMI | `python/broker/`, `warden/install.py`, `warden/outside.py` |
 | 6. Warden's messages | Section 3 | `python/warden/` |
@@ -112,14 +112,21 @@ Windows lends to outgoing connections, from 10081 up: a wider range below that i
 The new broker is held to the same tests by a class of `Contract` with its own `command`.
 
 **Slice 2 is built** (the owner, 2027-01-01, "Start slice 2"): `python/broker/pool.py`, tested by `python/tests/test_broker_pool.py` on a machine and a clock
-that the test sets, and by 200 random schedules. Each of ten faults put into it on a copy was caught. **Slice 3, Windows' calls, is next.**
-
+that the test sets, and by 200 random schedules. Each of ten faults put into it on a copy was caught.
 - **The pool asks a `machine`** for all that is Windows': seven calls, listed at the head of `pool.py`. Slice 3 is that class, real.
 - **It has no time of its own:** slice 4 calls `tick` four times a second and sends the answers it returns to those that waited.
 - **Who keeps a lease is an `owner`,** which the pool only compares: a connection now, and the name of a `keeper` once slice 6 has it. Neither `keeper` and `for`
   nor several ports for a lease are in it yet: the form of both is the session's and not read by the owner.
 - **It behaves as the twinBASIC one does,** the gap before a tick too: a slot let go is given to those that wait at the next tick, up to 250 ms later, and
   a lease without `wait` that comes between takes it.
+
+**Slice 3 is built** (the owner, 2027-01-01, "Start slice 3"): `python/lanebase/desktops.py`, and `python/broker/machine.py`, the `machine` the pool asks. Its
+five tests, `python/tests/test_broker_machine.py`, make two desktops; each of six faults put in on a copy was caught. **Slice 4, the pipe's server, is next.**
+It is stricter than the twinBASIC broker in three things, found by trying each call:
+
+- **A desktop whose windows Windows will not count is not handed out.** It counts as having one; the other takes the failure for an empty desktop.
+- **A port is free only if nothing listens on it at any address.** A bind on 127.0.0.1 alone succeeds beside a listener on 0.0.0.0 or `::`.
+- **A process id past 32 bits is no process.** Windows takes the low 32 bits, and so another process.
 
 Of slice 1:
 
