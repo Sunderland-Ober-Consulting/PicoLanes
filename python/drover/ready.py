@@ -26,7 +26,7 @@ class ReadyIndex:
         # By namespace, the units not final that do not say "after": "all": what those that do
         # wait for (the review of 0.21.2, DR-5).
         self.before_all = Counter()
-        # The index of ready units (`Runner.candidates`): the listed units that wait and could
+        # The index of ready units (`Runner.ready_split`): the listed units that wait and could
         # start, as (-chain, seq, key) in the one order, and by key; the units whose readiness is
         # to be worked out again, as things change; and what changes it. A unit's `after` names
         # units of its namespace (`follows`): those that wait on a name, by (namespace, name);

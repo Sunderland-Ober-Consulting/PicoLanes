@@ -40,8 +40,6 @@ class Build:
 
     dip = None  # a process that follows: since when, while hungry, it holds
     #                                  less than it was told
-    made_late = False  # run alone, its process is made after its first tokens
-    #                                  are put (`Alone.bear`)
     sated = None  # under Warden: the tokens it used when Warden was told it
     #                                  holds lanes it does not use; None while it was not told
     #                                  so, or since it was told that it uses more again
@@ -363,8 +361,6 @@ class Jobserver(Build):
         #                              look in a quiet stretch, for Warden (`sated_lanes`)
         self.quiet = (None, 0)  # (status lines read, tokens) found lying at two looks
 
-    made_late = True
-
     def sated_lanes(self, now):
         """The tokens ninja passed over by its status lines, or those found lying at two looks
         `QUIET` apart in a stretch with no status line (in long edges, or none ended yet). A
@@ -475,12 +471,6 @@ class Jobserver(Build):
     def room(self):
         """How many more tokens the build may be offered: ninja takes what it can use."""
         return 0 if self.closed else 0x7FFF
-
-    def put_alone(self, n):
-        """A run alone gives the build `n` tokens, dated by the status lines read so far."""
-        self.put(n)
-        for _ in range(n):
-            self.tokens.append([None, self.lines if self.t_born is not None else -1])
 
     def granted(self, k):
         """Warden granted the offer `k`: a token more, dated by the status lines read so far."""
@@ -736,9 +726,6 @@ class Follower(Build):
         out, self.out = self.out, 0
         return out
 
-    def put_alone(self, n):
-        self.put(n)
-
     def granted(self, k):
         """Warden granted the offer `k`: a lane more."""
         self.put(1)
@@ -827,11 +814,6 @@ class BuildPolicy:
 
     # ---------------------------------------------------------------- the port of `Builds`
 
-    @property
-    def warden(self):
-        """Under Warden, which grants each token; otherwise a run alone (`Runner.way`)."""
-        return self.way.warden
-
     def offer_tokens(self, js, n):
         """Offer Warden `n` tokens for the build, numbered among the job's offers."""
         self.way.offer_tokens(js, n)
@@ -895,7 +877,7 @@ class BuildPolicy:
             u.limit = "jobserver"
             self._finish(u, "error", "ninja does not take its width from Drover")
             copy.end()
-        elif self.warden:
+        else:
             self.builds.line(js, running, now)
         return True
 
@@ -932,7 +914,7 @@ class Builds:
     """The job's builds, and the runner's policy for them: the tokens each is given, asked back
     and offered to Warden, and the even share between a job's builds
     (topics/following-width.md). It reads no clock and sends nothing: each method is given
-    `now`, and reaches the runner through `port` (`BuildPolicy`): `warden`, `width`, `used`,
+    `now`, and reaches the runner through `port` (`BuildPolicy`): `width`, `used`,
     `offer_tokens`, `withdraw_tokens`, `drop_offers`, `token_done` and `trace`.
     sim/world.py drives it with a port and a ninja of its own (the review of 0.17.2, FA-7).
 
@@ -984,16 +966,6 @@ class Builds:
             self.port.trace("  %d token(s) back from the build" % n)
         return n
 
-    def home(self, js, n):
-        """`n` tokens of a ninja build are in the runner's hands again."""
-        if n <= 0:
-            return
-        if self.port.warden:
-            self.back(js, n)
-        else:
-            del js.tokens[:n]
-            self.port.trace("  %d token(s) back from the build" % n)
-
     # ---------------------------------------------------------------- the policy
 
     def came(self, js, now):
@@ -1003,56 +975,7 @@ class Builds:
         js.arrived()
         if js.even:  # a lane is on its way to a hungry build
             self.t_even = now
-        self.home(js, 1)
-
-    def free_up(self, n, free):
-        """A run alone: `free` lanes are free and a unit wants `n`. Tokens that no build has
-        taken are taken back for it. Returns the lanes free then."""
-        for js in self:
-            got = js.take(n - free)
-            if got:
-                free += got
-                self.port.trace("  %d token(s) the build was not using, taken back" % got)
-            if free >= n:
-                break
-        return free
-
-    def share(self, now, short):
-        """A run alone: lanes and the builds. `short` is the lanes that units wait for and
-        nothing else: the builds are asked for as many tokens. With no unit waiting, every free
-        lane is offered to a build as a token."""
-        if not self.live:
-            return
-        self.take_untold()
-        free = self.port.width - self.port.used
-        if short:
-            self.even(now, False)
-            lack = max(1, short - free)
-            for js in self:
-                n = min(js.out, lack)
-                js.reclaim(n)
-                lack -= n
-            return
-        self.even(now, True)
-        for js in self:
-            js.reclaim(js.even)
-        free = self.port.width - self.port.used
-        if free > 0:
-            given = 0
-            for _ in range(free):
-                takers = [b for b in self.live if b.room() > 0 and id(b) not in self.capped]
-                # With several builds, a lane goes first to one that has not shown it can use
-                # no more; with one build, or when all have, it goes as it always did.
-                keen = [b for b in takers if not b.idle_lanes()]
-                if len(self.live) > 1 and keen:
-                    takers = keen
-                if not takers:
-                    break
-                js = min(takers, key=self.lanes_of)
-                js.put_alone(1)
-                given += 1
-            if given:
-                self.port.trace("  %d token(s) offered to the build" % given)
+        self.back(js, 1)
 
     # An even share between a job's builds (topics/following-width.md section 13; the owner,
     # 2026-12-06: "Drover only", "Whole lanes", "As an equal"). A build is a ninja build or a
@@ -1104,19 +1027,18 @@ class Builds:
         for b in others:
             if self.lanes_of(b) - self.lanes_of(h) >= EVEN_GAP:
                 self.capped.add(id(b))
-                if self.port.warden:
-                    self.withdraw(b)
+                self.withdraw(b)
         # What is not used goes first, but for one lane, which is left so that the build can
         # show that it has work for it again.
         lent = 0
         for b in others:
-            if b.look(now) and self.port.warden:
+            if b.look(now):
                 self.withdraw(b)  # one granted now would lie there too
             n = b.idle_lanes() - 1
             if n <= 0:
                 continue
             given, back = b.lend(n)
-            self.home(b, back)
+            self.back(b, back)
             lent += given
             if back:
                 self.t_even = now
@@ -1127,7 +1049,7 @@ class Builds:
         if id(big) in self.capped and big.out > 0:
             big.even = 1
 
-    # A build under Warden (design-server 4.5). Warden grants each token and says how many the
+    # A build by Warden's rules (design-server 4.5). Warden grants each token and says how many the
     # build may keep; what ninja does with them is read from its status lines.
 
     def line(self, js, running, now):
@@ -1156,12 +1078,7 @@ class Builds:
         if freed:
             if f.even:
                 self.t_even = now  # a lane is on its way to a hungry build
-            if self.port.warden:
-                self.back(f, freed, newest=True)
-            else:
-                self.port.trace("  %d lane(s) back from %s" % (freed, f.key))
-        if not self.port.warden:
-            return
+            self.back(f, freed, newest=True)
         width = self.port.width
         if first:
             self.offer(f, min(f.room(), width - f.least))
@@ -1184,18 +1101,15 @@ class Builds:
             n = js.untold() if isinstance(js, Follower) else 0
             if not n:
                 continue
-            if self.port.warden:
-                self.withdraw(js)
-                self.back(js, n, newest=True)
-            else:
-                self.port.trace("  %d lane(s) back from %s, which was not told" % (n, js.key))
+            self.withdraw(js)
+            self.back(js, n, newest=True)
 
     def settle(self, js, now):
         """Keep the build to its level, and to what this job's own units wait for."""
         js.settle(now, self)
 
     def own_units_first(self, now, short):
-        """Under Warden. Units first inside the job, as in a run alone: while units of this job
+        """Units first inside the job: while units of this job
         wait for `short` lanes alone, its builds are offered no token and are asked for theirs.
         Whether the lanes then go to this job is Warden's to say."""
         self.short = short
@@ -1234,11 +1148,10 @@ class Builds:
     def over(self, js):
         """The build has ended: every token is the runner's again, and no offer stands.
         Returns the tokens that were out."""
-        if self.port.warden:
-            self.withdraw(js)
-            for k, _ in js.tokens:
-                self.port.token_done(k)
-            js.tokens = []
+        self.withdraw(js)
+        for k, _ in js.tokens:
+            self.port.token_done(k)
+        js.tokens = []
         return js.close()
 
     def on_level(self, m, now):

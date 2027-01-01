@@ -32,8 +32,6 @@ class Offers:
     # whether it is not welcomed yet. Meanwhile nothing is offered nor said to be done.
     moving = None
     returning = False
-    warden = True  # each lane past a build's own is granted
-    bears_late = False  # a build's tokens came with its `go`: its process starts now
     fixed = None  # the width asked for (`--width N`), above which nothing is lent
     refuses = True  # a unit wider than the whole width is refused at its offer
 
@@ -96,7 +94,7 @@ class Offers:
         if self.sated_ok:
             self.link.send({"t": "sated", "token": js.key, "uses": uses})
 
-    def build_started(self, u, later, first, tokens):
+    def build_started(self, u, first, tokens):
         """A build's process has started: the tokens that came with its `go` are its own, and
         the rest of its first ones stand on offer."""
         r, js = self.run, u.js

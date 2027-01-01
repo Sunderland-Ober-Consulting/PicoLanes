@@ -217,8 +217,6 @@ class _Build:
 class _Port:
     """What `Builds` reaches Drover through (drover/builds.py, `BuildPolicy`)."""
 
-    warden = True
-
     def __init__(self, world, run):
         self.world, self.run = world, run
 

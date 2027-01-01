@@ -1,6 +1,6 @@
 # One set of rules for runs alone too
 
-**Built, steps 1 to 4 of section 4, in release 0.35.0.** The review of 0.17.2 proposed it (AR-8); the owner, 2026-12-31: "Plan it",
+**Built: steps 1 to 4 of section 4 in release 0.35.0, step 5 on 2027-01-01, after release 0.36.0.** The review of 0.17.2 proposed it (AR-8); the owner, 2026-12-31: "Plan it",
 then "The whole one". What is written below section 0 is the design as it was put.
 
 ## 0. As built
@@ -10,7 +10,7 @@ then "The whole one". What is written below section 0 is the design as it was pu
   `Alone` does before and after.
 - **A unit wider than the width still runs by itself:** it asks for the whole width. One of priority `timing` that wants more than
   the limit runs beside no other such unit, as before. A warning says so in both cases (the owner, 2026-12-31, "Run it, and say
-  so"; since release 0.36.0), for the first such unit of each process, since hundreds may be as wide. The older way says nothing.
+  so"; since release 0.36.0), for the first such unit of each process, since hundreds may be as wide.
 - **A service's lanes count while a unit that uses it runs** (section 5, 3; the owner, 2026-12-31: "Yes, as Warden does"). Where it says
   `"busy": "start"`, the run stands above its width meanwhile. A width that leaves no lane beside a service that is waited for is refused, as before.
 - **A resource another run holds** is looked for at each pass that wants it, at most a second apart, and taken before the rules are asked,
@@ -18,11 +18,11 @@ then "The whole one". What is written below section 0 is the design as it was pu
 - **How it was compared.** 400 random jobs on the set clock, by both ways: every unit with the same result and as many tries, and the
   same exit code. The time of a job, new to old: 1.00 at the median, 1.02 to 1.03 on average, 0.77 to 1.52 at the ends. The rest is
   the price of keeping lanes: they stand idle until the wide unit has enough. 40 such jobs are in the tests
-  (`test_drover_clock.AloneByWardensRules`), which hold the width and the counts at every pass too.
-- **Left, step 5:** the older way (`Alone.dispatch`, `bear`, and the branches of `Builds` for no Warden) goes in the first release after a project
-  has run real jobs alone on 0.35.0 or later without harm, a real build of compilers on Linux among them (the owner, 2026-12-31, "After real use").
-  Until then `DROVER_ALONE_RULES=own` has it. PELoader's whole Linux job, its compilers among it, passed so on 2027-01-01, in a clone and started by this
-  repository's session (`linux.md` section 5); whether that is the use meant is the owner's to say.
+  (`test_drover_clock.AloneByWardensRules`), which hold the width and the counts at every pass too, and compare each job's results with those it has
+  where there are lanes for all its units at once.
+- **The older way is removed** (step 5): `Alone.dispatch` and `bear`, the branches of `Builds` for no Warden, and the variable `DROVER_ALONE_RULES`, which
+  releases 0.35.0 and 0.36.0 have and which says nothing now. It was to go once a project had run real jobs alone without harm, a real build of compilers on Linux among them (the owner,
+  2026-12-31, "After real use"). PELoader's whole Linux job in a clone, run by this repository's session, was that use (`linux.md` section 5; the owner, 2027-01-01, "It counts").
 
 ## 1. What there is
 

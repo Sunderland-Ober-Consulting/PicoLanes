@@ -525,19 +525,14 @@ class AloneByWardensRules(Case):
         return {name: t for t, name in out.launcher.started}
 
     def test_a_wide_unit_does_not_wait_for_every_narrow_one(self):
-        # By Drover's own way it began at 22 s or later: no lanes were kept for it.
+        # It began at 22 s or later up to release 0.34.3: no lanes were kept for it.
         narrow = [self.plain("n%02d" % i) for i in range(60)]
         wide = self.plain("wide", defaults={"w": 3})
         plans = {"n%02d" % i: Plan(0.5 + i * 7 % 20 / 10) for i in range(60)}
-        starts = {}
-        for rules in ("own", "warden"):
-            with mock.patch.object(inside, "RULES", rules):
-                job = self.v.job(narrow[:4] + [wide] + narrow[4:])
-                out = self.v.run(job, dict(plans, wide=Plan(5.0)), warden=False, width=4)
-            self.assertEqual(out.code, 0, out.said)
-            starts[rules] = self.started(out)["wide"]
-        self.assertGreater(starts["own"], 15)
-        self.assertLess(starts["warden"], 10)
+        job = self.v.job(narrow[:4] + [wide] + narrow[4:])
+        out = self.v.run(job, dict(plans, wide=Plan(5.0)), warden=False, width=4)
+        self.assertEqual(out.code, 0, out.said)
+        self.assertLess(self.started(out)["wide"], 10)
 
     def test_a_unit_wider_than_the_run_runs_by_itself_and_is_said(self):
         # The owner, 2026-12-31: "Run it, and say so". It ran so without a word.
@@ -686,7 +681,7 @@ class AloneByWardensRules(Case):
         out, _ = self.with_service(procs, {"wide": Plan(2.0)}, width=2, busy="start")
         self.assertEqual(out.code, 0, out.said)
 
-    def test_random_jobs_keep_to_the_width_and_the_counts_and_end_as_by_the_older_way(self):
+    def test_random_jobs_keep_to_the_width_and_the_counts_and_end_as_with_lanes_for_all(self):
         import random
 
         class Free:
@@ -720,15 +715,14 @@ class AloneByWardensRules(Case):
         ):
             self.enterContext(patch)
         for seed in range(40):
-            ends = {}
-            for rules in ("own", "warden"):
+            ends = []
+            for lanes in (None, 200):  # its own width, and more than all its units want at once
                 width, header, plans = self.random_job(random.Random(seed))
-                with mock.patch.object(inside, "RULES", rules):
-                    out = self.v.run(self.v.job(**header), plans, warden=False, width=width)
+                out = self.v.run(self.v.job(**header), plans, warden=False, width=lanes or width)
                 units = [(u["name"], u["result"], u["tries"]) for u in out.record["units"]]
-                ends[rules] = (out.code, out.record["errors"], sorted(units))
+                ends.append((out.code, out.record["errors"], sorted(units)))
             with self.subTest(seed=seed):
-                self.assertEqual(ends["warden"], ends["own"])
+                self.assertEqual(ends[0], ends[1])
                 self.assertEqual(faults, [])
 
     def random_job(self, rnd):
@@ -827,27 +821,21 @@ class BesideBuilds(Case):
 
     def test_a_unit_that_cannot_fit_beside_the_builds_leaves_them_the_lanes_alone(self):
         # Two of the four lanes stood idle until a build ended.
-        for rules in ("own", "warden"):
-            with self.subTest(rules=rules), mock.patch.object(inside, "RULES", rules):
-                self.widths.clear()
-                job, plans = self.jobs(3)
-                out = self.v.run(job, plans, warden=False, width=4)
-                self.assertEqual(out.code, 0, out.said)
-                self.assertEqual([self.lanes_at(t) for t in (3, 8, 12, 19)], [4] * 4, self.widths)
-                # It has its turn as the first of them ends, and not at the end of the other.
-                at = dict((name, t) for t, name in out.launcher.started)["wide0"]
-                self.assertTrue(20.0 <= at < 22.0, at)
+        job, plans = self.jobs(3)
+        out = self.v.run(job, plans, warden=False, width=4)
+        self.assertEqual(out.code, 0, out.said)
+        self.assertEqual([self.lanes_at(t) for t in (3, 8, 12, 19)], [4] * 4, self.widths)
+        # It has its turn as the first of them ends, and not at the end of the other.
+        at = dict((name, t) for t, name in out.launcher.started)["wide0"]
+        self.assertTrue(20.0 <= at < 22.0, at)
 
     def test_one_that_fits_beside_them_still_comes_first(self):
-        for rules in ("own", "warden"):
-            with self.subTest(rules=rules), mock.patch.object(inside, "RULES", rules):
-                self.widths.clear()
-                job, plans = self.jobs(3, 2)
-                out = self.v.run(job, plans, warden=False, width=4)
-                self.assertEqual(out.code, 0, out.said)
-                at = dict((name, t) for t, name in out.launcher.started)
-                self.assertLess(at["wide1"], 2.0, at)
-                self.assertTrue(20.0 <= at["wide0"] < 22.0, at)
+        job, plans = self.jobs(3, 2)
+        out = self.v.run(job, plans, warden=False, width=4)
+        self.assertEqual(out.code, 0, out.said)
+        at = dict((name, t) for t, name in out.launcher.started)
+        self.assertLess(at["wide1"], 2.0, at)
+        self.assertTrue(20.0 <= at["wide0"] < 22.0, at)
 
     def offers(self, *wides, **kw):
         """{unit: [(t, "offer" or "withdraw")]} of what Drover tells a Warden of 12 lanes, which

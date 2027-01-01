@@ -1958,7 +1958,7 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   the spec states it for any unit ("Run it, and say so", 2026-12-31; chosen over leaving it silent and over refusing it, as Warden does),
   for the first such unit of each process alone, the session's choice ("It stands", 2027-01-01; chosen over a warning for each kind, too wide and
   too many lanes for `timing`, and over one for every such unit); the older way
-  goes in the first release after a project has run real jobs alone on 0.35.0 or later without harm, a real build of compilers on Linux among them
+  is removed (2027-01-01: PELoader's whole Linux job, run in a clone by this repository's session, is the real use meant, "It counts"), as it was to go in the first release after a project has run real jobs alone on 0.35.0 or later without harm, a real build of compilers on Linux among them
   ("After real use", 2026-12-31; chosen over the next release and over keeping it for good); a service's lanes count only
   while a unit uses it ("Yes, as Warden does"). AR-11 ("Correct those"): what `design-server.md` said wrongly is corrected, chosen over a
   rewrite. The review of 0.17.2 is closed with it. **And against the recommendation:** PL-11 ("Mend both, please."), every history set

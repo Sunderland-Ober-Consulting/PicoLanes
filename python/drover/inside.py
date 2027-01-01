@@ -7,8 +7,6 @@ what is granted. `Inside` is the runner's way: what `Alone` does before and afte
 offers and grants of a run under Warden in between.
 """
 
-import os
-
 from . import alone, jobfile
 from .alone import Alone
 from .offers import Offers
@@ -258,14 +256,3 @@ class Inside(Offers, Alone):
         if self.link is not None:
             self.link.close()
         Alone.end(self, step, stop_within)
-
-
-def way(run):
-    """How a run with no Warden decides its starts: see `RULES`."""
-    return Inside(run) if RULES == "warden" else Alone(run)
-
-
-# "warden": Warden's rules, here; "own": `Alone.dispatch`, as up to release 0.34.3, by the variable
-# DROVER_ALONE_RULES. The older way is kept until this one has been used on real jobs,
-# to go back to and to compare with.
-RULES = os.environ.get("DROVER_ALONE_RULES") or "warden"

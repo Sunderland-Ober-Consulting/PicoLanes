@@ -4578,7 +4578,6 @@ class Ninja(unittest.TestCase):
             "Port",
             (),
             {
-                "warden": True,
                 "token_done": staticmethod(sent.append),
                 "trace": staticmethod(lambda text: None),
                 "withdraw_tokens": staticmethod(lambda js: None),

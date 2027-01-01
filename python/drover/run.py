@@ -21,7 +21,6 @@ back when an edge ends, to a thread that waits for it. Ninja looks at the semaph
 edge ends, so the build's width changes only then, both ways.
 """
 
-import heapq
 import itertools
 import json
 import os
@@ -346,10 +345,10 @@ class Runner(BuildPolicy):
     """One run of a job: the graph of processes and units, the lanes, the loop, and the record.
 
     What the other modules call is public, and what is private no other module reaches
-    (`test_drover_clock.Port`; the review of 0.29.0, SW-4). A way (`Session`, `Alone`) picks from
-    `candidates` or `ready_split`; asks `has_lanes`, `fits`, `places` and `no_place`, and
-    `more_copies` where no copy has room; starts with `start_plain`, `start_on` or, for a
-    late build, `start_copy`; and ends what cannot run with `not_started` or `drop`. Besides
+    (`test_drover_clock.Port`; the review of 0.29.0, SW-4). A way (`Session`, `Inside`) picks from
+    `ready_split`; asks `no_room`, `least_lanes`, `fits` and `no_place`, and
+    `more_copies` where no copy has room; starts with `start_plain` or `start_on`; and ends what
+    cannot run with `drop`. Besides
     it uses `scope`, `ports_wanted`, `deal_ports`, `own_ports`, `wait_over`, `on_stop` and
     `trace`. `--list` uses `select` and `picked`, the index of ready units `unit_after`, and a
     build the port in `BuildPolicy`."""
@@ -394,7 +393,7 @@ class Runner(BuildPolicy):
         # `Session.say_units` last looked (drover/ready.py).
         self.index = ReadyIndex(self)
         self.builds = Builds(self)  # every build that is running, and the policy for them
-        self.alone = inside.way(self)  # with no Warden: its resources, services and starts
+        self.alone = inside.Inside(self)  # with no Warden: its resources, services and starts
         # Under Warden: the talk with it. Its silence and the cycle check's word are made here,
         # where their figures are (the tests lower them).
         self.session = Session(
@@ -438,7 +437,7 @@ class Runner(BuildPolicy):
     @property
     def way(self):
         """How the job's units are allowed to start: `Session`, by Warden's grant, if the job
-        runs under one, else `Alone`. Both have one interface; the rest of the runner is the
+        runs under one, else `Inside`. Both have one interface; the rest of the runner is the
         same for either (the review of 0.17.2, section 5, stage 6)."""
         return self.session if self.session.link else self.alone
 
@@ -1475,13 +1474,6 @@ class Runner(BuildPolicy):
         beside = sum(s.lanes for s in self.job.services if s.busy == "wait" and s.name in uses)
         return self.least_lanes(u) + beside + kept > self.width + self.way.lent(u)
 
-    def has_lanes(self, n):
-        """True if `n` lanes are free. Tokens that no build has taken are taken back for them."""
-        free = self.width - self.used
-        if free < n and self.used:
-            free = self.builds.free_up(n, free)
-        return free >= n or not self.used
-
     def not_started(self, u, js, problem):
         """A plain process could not be started: its unit is an error, and what it had is free."""
         if js is not None:
@@ -1533,9 +1525,6 @@ class Runner(BuildPolicy):
                 problem = str(e)
         elif p.spec.follows:
             js = Follower(width[0], width[1])
-        # Alone, a ninja build's process is made at the end of this pass, after its tokens
-        # are put (`Alone.bear`). Under Warden they came with its `go` and are in already.
-        later = js is not None and js.made_late and self.way.bears_late
         # The unit's time is counted from before its process is made: the process runs from
         # inside `start_copy`, and a loaded machine can be slow to return from it.
         t0 = self.time.now()
@@ -1548,7 +1537,7 @@ class Runner(BuildPolicy):
         p.log_again = (u.tries + 1, u.spec.retry + 1, u.result) if again else None
         if u.repeat:
             u.out = ""  # each try's output its own, for `first_out` and `out`
-        if not problem and not later:
+        if not problem:
             # The process is told its own lanes, and not those it claims to leave idle.
             copy, problem = self.start_copy(p, u.w - u.backstop if width else None, js)
         if problem:
@@ -1564,10 +1553,9 @@ class Runner(BuildPolicy):
             js.key, js.chain = u.key, u.chain
             self.builds.append(js)
         self.trace("+ %s" % u.key)
-        if copy is not None and js is not None:
-            js.born(self, copy, u.t0)
         if js is not None:
-            self.way.build_started(u, later, first, tokens)
+            js.born(self, copy, u.t0)
+            self.way.build_started(u, first, tokens)
         return True
 
     def _raise(self, copy):
@@ -1694,7 +1682,7 @@ class Runner(BuildPolicy):
             self._requeue(u, copy)
 
     # ------------------------------------------------------------------ the queue
-    # (Under Warden, the talk with it is `Session`'s, in session.py; alone, `Alone`'s.)
+    # (Under Warden, the talk with it is `Session`'s, in session.py; alone, `Inside`'s.)
 
     def _progress(self, now):
         """Every `progress` seconds, a line of how far the run is (`--progress`, spec/running.md
@@ -1760,13 +1748,9 @@ class Runner(BuildPolicy):
                 % (self.time.now() - self.t_start, self.used, self.width, text)
             )
 
-    def candidates(self):
-        """Units that could start now but for lanes, resources and a free place in a copy."""
-        plain, units = self.ready_split()
-        return list(heapq.merge(plain, units, key=lambda u: (-u.chain, u.seq)))
-
     def ready_split(self):
-        """The same in two parts, each in the one order: the plain processes' units, and the
+        """The units that could start now but for lanes, resources and a free place in a copy, in
+        two parts, each in the one order: the plain processes' units, and the
         listed units, as they are taken, so that a pass may stop before the end (RU12)."""
         out = []
         for p in self.procs:
@@ -2011,10 +1995,8 @@ class Runner(BuildPolicy):
 
     def _next_deadline(self):
         now = self.time.now()
-        # Builds are looked at every QUIET: under Warden, and where two are to be kept even.
-        soonest = now + (
-            QUIET if self.builds and (self.way.warden or len(self.builds) > 1) else 1.0
-        )
+        # Builds are looked at every QUIET.
+        soonest = now + (QUIET if self.builds else 1.0)
         soonest = min(soonest, self.way.next_ping())
         for js in self.builds:
             due = js.due()

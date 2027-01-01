@@ -76,7 +76,7 @@ class Session(Offers):
         self.stuck = stuck
 
     # ------------------------------------------------------------------ the runner's interface
-    # The same as `Alone`'s: `Runner.way` is one or the other.
+    # The same as `Inside`'s: `Runner.way` is one or the other.
 
     def begin(self):
         """Before the run: `hello` and `welcome`. Returns a refusal, or None."""
