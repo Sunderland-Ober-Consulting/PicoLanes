@@ -1,6 +1,6 @@
 # The job file
 
-**Version 0.41.** See [README.md](README.md) for status, for what works, and for open points.
+**Version 0.42.** See [README.md](README.md) for status, for what works, and for open points.
 
 A job file is short, static JSON: a header and a list of processes. It also replaces a chained
 command line: a session that needs three commands run one after another writes three plain

@@ -4,7 +4,7 @@ The one home of the version history. The other files of this folder say how thin
 note "since release" stands there only for what came after release 0.18.1, which a project may
 not have yet. What a project gets by moving its pin is read here.
 
-**The newest release is 0.41.0, of version 0.41 of the text.** The version rules are in
+**The newest release is 0.42.0, of version 0.42 of the text.** The version rules are in
 [README.md](README.md), "Versions".
 
 ## Versions of the text
@@ -57,6 +57,7 @@ for the new thing to work, and what happens if it is not.
 | 0.39 | No field of the job file. **Drover warns of a unit that uses far more processors than its lanes** (running.md section 4): one of whose tries used 5 s of CPU time or more, and at least 1.5 times as much as the lanes it held for as long as it ran, what it starts counted with it. There is one warning for each process, at the run's end and in the `warnings` of `result.json`, which names the unit that went furthest beyond; no result and no exit code changes. Such a unit is to claim what it uses, by `width` or `w`, or to use less: Warden makes room for the lanes that are claimed and no more | Drover |
 | 0.40 | No field of the job file. **The peak memory of a plain process's unit in `result.json`** (running.md section 4): `peak_process` and `peak_tree`, the most that its largest single process and all its processes together had committed, in bytes, the largest of its tries. `null` for a unit that a process lists, for one that was not run, and on Linux and inside WSL. They are recorded: no limit, no warning and no start goes by them | Drover. An older one writes neither member |
 | 0.41 | No field of the job file. **In Droverish, `ports`: a process asks for as many TCP ports as it needs while it runs, and is answered** (droverish.md section 4d). They are a unit's until its `done`, or the process's until it ends, and no other job under the same Warden has them meanwhile. `unit.ports(n)` in our Python and Node.js modules | Both. An older Drover does not answer, so a process looks at `DROVER_SPEC` first, as our modules do. Under an older Warden the answer is that there are none |
+| 0.42 | No field of the job file. **Short jobs that keep coming no longer keep a long one from every lane.** Warden serves the jobs evenly again, as before 0.38, and not the one with the least left to do first: the setting `order` in `warden.json` is `"even"` if the file does not say. **A new job is not served first for its first 30 lane-seconds:** the setting `boost` says for how many, 0 if the file does not say. Of jobs with as few lanes in use, the one that has waited longest is served next, where one that never had a lane came before all others. So a short job may wait its turn for a moment on a full machine (../python/README.md) | Warden |
 
 Version 0.x came with release 0.x.0.
 
