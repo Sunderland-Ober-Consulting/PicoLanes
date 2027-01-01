@@ -390,3 +390,6 @@ when,platform,commit,dirty,kind,words,tests,ran,passed,failed,skipped,wall,verdi
 2027-01-01 20:43:36,windows,f3cf937f7f79,yes,part,--only tests/test_broker* --only tests/test_docs.* --only tests/test_style.* --only tests/test_release.*,1093,106,106,0,0,8,PASS,,,,,,
 2027-01-01 20:46:09,windows,a7c557165040,yes,part,--only tests/test_broker* --only tests/test_docs.* --only tests/test_style.*,1096,90,89,1,0,10,FAIL,test_style.Style.test_the_linter_finds_no_mistake,,,,,
 2027-01-01 20:46:54,windows,a7c557165040,yes,part,--only tests/test_docs.* --only tests/test_style.* --only tests/test_release.*,1096,36,36,0,0,3,PASS,,,,,,
+2027-01-01 21:00:01,windows,13fed7750a54,no,whole,,1096,1096,1053,0,43,706,PASS,,,,,,
+2027-01-01 21:04:12,windows,13fed7750a54,no,whole,,1096,1096,1053,0,43,248,PASS,,,,,,
+2027-01-01 21:09:58,windows,13fed7750a54,yes,part,--only tests/test_docs.* --only tests/test_release.*,1096,34,34,0,0,21,PASS,,,,,,

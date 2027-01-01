@@ -12,7 +12,7 @@ owner's decisions in `topics/owner-decisions.md`.
 - **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: every tag up to `spec-0.43.0`, and `main` at `3cf2bbc`.
   `git log origin/main..` lists what is not pushed.
 - **The machine's Warden runs 0.43.0** (process 50520, since 2027-01-01 20:27, by the owner's run of `bootstrap\switch-warden.ps1`), **and its broker is the Python one** (process 56248), which Warden starts as it starts itself. It serves the jobs evenly and with no `boost`, and gives ports to a process that asks.
-  0.41.0 and 0.42.0 are there too, the last three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`). The history as it was before 0.34.2 is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
+  **0.44.0 is installed since 2027-01-01 and waits for the owner's run of `bootstrap\switch-warden.ps1`,** which stops Warden once its jobs are over, asks the broker to stop, and starts both anew; 0.42.0 is there too, the last three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`). The history as it was before 0.34.2 is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
   deleted at the owner's word, once 0.34.2 or later has run for some days. Warden has the defaults for what its settings do not name: the
   brake (14, 13 and 2 s) and `wall`, 2 hours. A swap under running jobs is `bin\warden.cmd --replace`, each use the
   owner's word (`topics/replace-under-jobs.md`): done nineteen times to 2027-01-01, with up to twelve
@@ -62,7 +62,7 @@ owner's decisions in `topics/owner-decisions.md`.
   ("Tag it as it is"; the tag's message says what was run); the check of 0.42.0, whose tree has it, was complete and passed.
 - **In release 0.44.0** (the owner, 2027-01-01, "then make the release"; `topics/broker.md` section 6): the shared service `tbbroker` is gone, and a job file that declares it is refused; Warden takes leases from any
   broker that serves the pipe; `lookout/trial.py` has its desktop through Drover. An older broker of ours that is idle gives way as the machine's Warden starts. The broker's ports are 7100 to 7599 in it, and 48000 to 48199 in the one that runs until it is started anew.
-  The projects are to be told that the service goes, as it stops their job files at the new pin.
+  **No session is told of 0.44.0 yet:** it stops a job file that declares the service `tbbroker` at the new pin, so they are to be, at the owner's word and once the tag is pushed.
 - **To look at after some days of 0.43.0 and the Python broker** (both since 2027-01-01 20:27): how the projects' clients do on it, which none had been tried on; `FAULT` in
   `%LOCALAPPDATA%\tbbroker\tbbroker.log`, which a session reads from outside the app, since inside it sees the app's own old copy. A job of two processes with `"desktop": true` ran on it that evening, each on its own desktop.
   **stride's `tools/run_launch.py` takes no broker that is not named `tbbroker.exe`:** until it does, its launches make desktops of their own, which leak in DWM. stride had no session open to be told.
