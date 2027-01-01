@@ -1,8 +1,9 @@
 """Tests of the broker's protocol (spec/broker.md), on whichever broker a class names.
 
-`Contract` has the tests and is no test case itself: a broker to be held to the protocol is a class
-of `Contract` and `unittest.TestCase` with a `command`. Each test starts a broker on a pipe and with
-desktop names of its own, so that the one that serves this machine is never touched, and stops it.
+`Protocol` has the tests of the pipe and `Command` those of the command line, and neither is a
+test case itself: a broker to be held to them is a class of them and `unittest.TestCase`. Each test
+starts a broker on a pipe and with desktop names of its own, so that the one that serves this
+machine is never touched, and stops it.
 
 The tests are those of the twinBASIC documentation repository's `test/broker.test.mjs`, and a few
 more. A desktop leaves something behind in `dwm.exe` for good, so a test takes as few as it can.
@@ -47,8 +48,8 @@ class Refused(Exception):
 class Client:
     """One connection to a broker. `lease` and the others return the reply, or raise Refused."""
 
-    def __init__(self, pipe, name=None):
-        self.conn = holder().connect(pipe, WITHIN, missing=5.0)
+    def __init__(self, pipe, name=None, missing=5.0):
+        self.conn = holder().connect(pipe, WITHIN, missing=missing)
         self.got = b""
         self.hello = self.ask("hello", client=name) if name else None
 
@@ -110,10 +111,8 @@ class Client:
         self.conn.close()
 
 
-class Contract:
-    def command(self):
-        """What runs the broker, as a list; its arguments come after."""
-        raise NotImplementedError
+class Protocol:
+    """`serve` starts a broker and `stop` ends it, if it is there."""
 
     def setUp(self):
         self.tail = "lanes-broker-%d-%d" % (os.getpid(), random.randrange(10**6))
@@ -122,22 +121,20 @@ class Contract:
         folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(folder.cleanup)
         self.options = ["--prefix", self.prefix, "--log", os.path.join(folder.name, "broker.log")]
-        self.addCleanup(self.run_it, "stop", "--pipe", self.pipe)
-
-    def run_it(self, *args):
-        return subprocess.run(
-            self.command() + list(args),
-            capture_output=True,
-            text=True,
-            timeout=60,
-            stdin=subprocess.DEVNULL,
-        )
+        self.addCleanup(self.stop)
 
     def start(self, *more):
         """Start a broker and return a client of it."""
-        done = self.run_it("start", "--pipe", self.pipe, *self.options, *more)
-        self.assertEqual(done.returncode, 0, done.stderr)
+        self.serve("--pipe", self.pipe, *self.options, *more)
         return self.client("test_broker")
+
+    def serves(self):
+        """Whether a broker serves the pipe."""
+        try:
+            Client(self.pipe, missing=0.0).close()
+        except FileNotFoundError:
+            return False
+        return True
 
     def client(self, name=None):
         client = Client(self.pipe, name)
@@ -173,41 +170,6 @@ class Contract:
         with self.assertRaises(Refused) as got:
             call(*args, **members)
         self.assertEqual(got.exception.code, code)
-
-    # ------------------------------------------------------------ the command
-
-    def test_start_starts_one_broker_and_a_second_start_finds_it(self):
-        first = self.run_it("start", "--pipe", self.pipe, *self.options)
-        self.assertEqual(first.returncode, 0, first.stderr)
-        self.assertRegex(first.stdout, r"running at .*, pid \d+")
-        second = self.run_it("start", "--pipe", self.pipe, *self.options)
-        self.assertEqual(second.returncode, 0, second.stderr)
-        self.assertIn("running at " + self.pipe, second.stdout)
-        self.assertNotRegex(second.stdout, r"pid \d")
-        serve = self.run_it("--serve", "--pipe", self.pipe, *self.options)
-        self.assertEqual(serve.returncode, 3)
-        status = self.run_it("status", "--pipe", self.pipe)
-        self.assertEqual(status.returncode, 0)
-        said = json.loads(status.stdout)
-        self.assertTrue(said["ok"])
-        self.assertEqual(
-            (said["broker"]["pipe"], said["broker"]["prefix"]), (self.pipe, self.prefix)
-        )
-        self.assertEqual(self.run_it("stop", "--pipe", self.pipe).returncode, 0)
-        self.until(
-            "the broker has ended",
-            lambda: self.run_it("status", "--pipe", self.pipe).returncode == 4,
-        )
-
-    def test_status_and_stop_without_a_broker_exit_4(self):
-        for verb in ("status", "stop"):
-            self.assertEqual(self.run_it(verb, "--pipe", self.pipe).returncode, 4, verb)
-
-    def test_a_mistake_in_the_command_line_exits_2(self):
-        # None of these gets as far as a pipe; each names the test's all the same.
-        for args in (["--max", "0"], ["--ports", "100-200"], ["--frob"], ["status", "stop"]):
-            done = self.run_it("--pipe", self.pipe, *args)
-            self.assertEqual(done.returncode, 2, args)
 
     def test_hello_and_status_say_who_is_who(self):
         b = self.start("--max", "3", "--ports", "none")
@@ -399,10 +361,7 @@ class Contract:
         p, _ = self.stays(lease["desktop"])
         first.ask("stop")
         self.assertIsNone(first.line())
-        self.until(
-            "the first broker has ended",
-            lambda: self.run_it("status", "--pipe", self.pipe).returncode == 4,
-        )
+        self.until("the first broker has ended", lambda: not self.serves())
         second = self.start("--max", "1")
         self.assertNotEqual(second.hello["pid"], first.hello["pid"])
         self.assertEqual(second.slot(lease["slot"])["state"], "dirty")
@@ -411,9 +370,143 @@ class Contract:
         self.until_free(second, lease["slot"])
 
 
+class Command:
+    """The command line, and the broker of `Protocol` started and stopped by it."""
+
+    def command(self):
+        """What runs the broker, as a list; its arguments come after."""
+        raise NotImplementedError
+
+    def serve(self, *options):
+        done = self.run_it("start", *options)
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def stop(self):
+        self.run_it("stop", "--pipe", self.pipe)
+
+    def run_it(self, *args):
+        return subprocess.run(
+            self.command() + list(args),
+            capture_output=True,
+            text=True,
+            timeout=60,
+            stdin=subprocess.DEVNULL,
+        )
+
+    def test_start_starts_one_broker_and_a_second_start_finds_it(self):
+        first = self.run_it("start", "--pipe", self.pipe, *self.options)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertRegex(first.stdout, r"running at .*, pid \d+")
+        second = self.run_it("start", "--pipe", self.pipe, *self.options)
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertIn("running at " + self.pipe, second.stdout)
+        self.assertNotRegex(second.stdout, r"pid \d")
+        serve = self.run_it("--serve", "--pipe", self.pipe, *self.options)
+        self.assertEqual(serve.returncode, 3)
+        status = self.run_it("status", "--pipe", self.pipe)
+        self.assertEqual(status.returncode, 0)
+        said = json.loads(status.stdout)
+        self.assertTrue(said["ok"])
+        self.assertEqual(
+            (said["broker"]["pipe"], said["broker"]["prefix"]), (self.pipe, self.prefix)
+        )
+        self.assertEqual(self.run_it("stop", "--pipe", self.pipe).returncode, 0)
+        self.until(
+            "the broker has ended",
+            lambda: self.run_it("status", "--pipe", self.pipe).returncode == 4,
+        )
+
+    def test_status_and_stop_without_a_broker_exit_4(self):
+        for verb in ("status", "stop"):
+            self.assertEqual(self.run_it(verb, "--pipe", self.pipe).returncode, 4, verb)
+
+    def test_a_mistake_in_the_command_line_exits_2(self):
+        # None of these gets as far as a pipe; each names the test's all the same.
+        for args in (["--max", "0"], ["--ports", "100-200"], ["--frob"], ["status", "stop"]):
+            done = self.run_it("--pipe", self.pipe, *args)
+            self.assertEqual(done.returncode, 2, args)
+
+
 @unittest.skipUnless(sys.platform == "win32", "tbbroker runs on Windows")
-class Tbbroker(Contract, unittest.TestCase):
+class Tbbroker(Command, Protocol, unittest.TestCase):
     """The twinBASIC broker that services/tbbroker has."""
 
     def command(self):
         return [holder().runnable()]
+
+
+@unittest.skipUnless(sys.platform == "win32", "the broker serves a pipe of Windows")
+class Python(Protocol, unittest.TestCase):
+    """The broker of this repository, `python -m broker`. Its command has only `--serve` yet."""
+
+    def setUp(self):
+        super().setUp()
+        self.brokers = []
+
+    def popen(self, *options):
+        p = subprocess.Popen(
+            [sys.executable, "-W", "always::ResourceWarning", "-m", "broker", "--serve", *options],
+            cwd=os.path.dirname(HERE),
+            stdin=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        self.brokers.append(p)
+        return p
+
+    def serve(self, *options):
+        p = self.popen(*options)
+        self.until("the broker serves", lambda: self.serves() or p.poll() is not None)
+        self.assertIsNone(p.poll())
+
+    def stop(self):
+        """End each broker by its protocol, and see that it ended well and noted no fault."""
+        if self.brokers and self.serves():
+            client = Client(self.pipe)
+            client.ask("stop")
+            client.close()
+        for p in self.brokers:
+            try:
+                _, said = p.communicate(timeout=WITHIN)
+            except subprocess.TimeoutExpired:
+                p.kill()
+                _, said = p.communicate()
+            self.assertEqual((p.returncode, said), (0, ""))
+        if self.brokers:
+            with open(self.options[-1], encoding="utf-8") as f:
+                self.assertNotIn("FAULT", f.read())
+
+    def test_a_second_one_on_the_pipe_exits_3(self):
+        self.start()
+        second = self.popen("--pipe", self.pipe, *self.options)
+        self.brokers.remove(second)
+        _, said = second.communicate(timeout=WITHIN)
+        self.assertEqual((second.returncode, said), (3, ""))
+
+    def test_a_client_that_takes_no_reply_is_cut_off_and_holds_up_nobody(self):
+        b = self.start()
+        c = self.client("x" * 60000)
+        for _ in range(5):  # each reply has the name in it: more than the pipe has room for
+            c.post("status")
+        answered, end = 0, time.monotonic() + WITHIN
+        while len(b.status()["connections"]) == 2:
+            answered += 1
+            self.assertLess(time.monotonic(), end, "it was not cut off")
+            time.sleep(0.05)
+        self.assertGreater(answered, 5)  # one that waited for the other would answer once
+
+    def test_many_clients_at_once_and_lines_in_pieces(self):
+        b = self.start("--ports", "none")
+        clients = [self.client() for _ in range(80)]  # more than one wait of Windows' takes
+        line = '{"op":"hello","id":%d,"client":"é"}\n'
+        pieces = [(line % n).encode() for n in range(len(clients))]
+        cut = pieces[0].index(b"\xc3") + 1  # inside a character
+        for c, piece in zip(clients, pieces, strict=True):
+            c.send(piece[:cut])
+        for c, piece in zip(clients, pieces, strict=True):
+            c.send(piece[cut:] + b'{"op":"frob"}\n{"op":')
+        for n, c in enumerate(clients):
+            self.assertEqual(json.loads(c.line())["id"], n)
+            self.assertEqual(json.loads(c.line())["error"], "unknown-op")
+        said = b.status()["connections"]
+        self.assertEqual([c["client"] for c in said].count("é"), len(clients))

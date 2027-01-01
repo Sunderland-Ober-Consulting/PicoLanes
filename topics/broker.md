@@ -1,7 +1,7 @@
 # The broker in Python
 
 tbbroker, the broker of private desktops, slots and ports, becomes a Python program of this
-repository. What it is today is in [tbbroker.md](tbbroker.md). **Its first three slices are built, the contract with its tests, the pool and Windows' calls (section 5); there is no program to run yet.** Section 1
+repository. What it is today is in [tbbroker.md](tbbroker.md). **Its first four slices are built (section 5): `python -m broker --serve` is a whole broker, and nothing starts it yet but its tests.** Section 1
 is the owner's (2027-01-01, `owner-decisions.md`, "Services"), and so are four points of section 3, marked
 *confirmed*; the rest is the session's proposal.
 
@@ -20,7 +20,7 @@ is the owner's (2027-01-01, `owner-decisions.md`, "Services"), and so are four p
 | 1. Contract, *built* | The protocol as the docs repository's `WIP.Broker.md` has it, and its 14 tests, run first against `tbbroker.exe` and then against the new broker | `spec/`, `python/tests/` |
 | 2. Pool, *built* | Slots, leases, held processes, the queue, dirty desktops. It calls nothing of Windows, so it is tested on a virtual clock | `python/broker/` |
 | 3. Windows' calls, *built* | Make and open a desktop, count its windows. Process handles and the check of a port were there | `python/lanebase/`, `python/broker/` |
-| 4. Pipe server | One JSON object a line, in byte mode. Warden's connections are framed as messages and do not serve for it | `python/broker/` |
+| 4. Pipe server, *built* | One JSON object a line, in byte mode. Warden's connections are framed as messages and do not serve for it | `python/broker/` |
 | 5. Command and start | `start`, `status`, `stop`; an installed copy, as Warden has; a start outside the app's job through WMI | `python/broker/`, `warden/install.py`, `warden/outside.py` |
 | 6. Warden's messages | Section 3 | `python/warden/` |
 | 7. Clients | `hold.py`, `lookout/trial.py`, and Drover's `desktop` field through section 3 | as named |
@@ -109,7 +109,8 @@ Windows lends to outgoing connections, from 10081 up: a wider range below that i
 
 **Slice 1 is built** (the owner, 2027-01-01, "Start slice 1"): `spec/broker.md` has the protocol, and `python/tests/test_broker.py` holds
 `services/tbbroker/tbbroker.exe` to it, each test with a broker on a pipe and with desktop names of its own, so that the owner's is never touched.
-The new broker is held to the same tests by a class of `Contract` with its own `command`.
+The new broker is held to the same tests: `Protocol` has those of the pipe, which both pass, and `Command` those of the command line, which the new one is
+to pass once slice 5 is there.
 
 **Slice 2 is built** (the owner, 2027-01-01, "Start slice 2"): `python/broker/pool.py`, tested by `python/tests/test_broker_pool.py` on a machine and a clock
 that the test sets, and by 200 random schedules. Each of ten faults put into it on a copy was caught.
@@ -121,12 +122,23 @@ that the test sets, and by 200 random schedules. Each of ten faults put into it 
   a lease without `wait` that comes between takes it.
 
 **Slice 3 is built** (the owner, 2027-01-01, "Start slice 3"): `python/lanebase/desktops.py`, and `python/broker/machine.py`, the `machine` the pool asks. Its
-five tests, `python/tests/test_broker_machine.py`, make two desktops; each of six faults put in on a copy was caught. **Slice 4, the pipe's server, is next.**
+five tests, `python/tests/test_broker_machine.py`, make two desktops; each of six faults put in on a copy was caught.
 It is stricter than the twinBASIC broker in three things, found by trying each call:
 
 - **A desktop whose windows Windows will not count is not handed out.** It counts as having one; the other takes the failure for an empty desktop.
 - **A port is free only if nothing listens on it at any address.** A bind on 127.0.0.1 alone succeeds beside a listener on 0.0.0.0 or `::`.
 - **A process id past 32 bits is no process.** Windows takes the low 32 bits, and so another process.
+
+**Slice 4 is built** (the owner, 2027-01-01, "Start slice 4"): `broker/pipe.py` is the pipe and the loop, `request.py` and `answers.py` what is read and answered,
+`log.py` the log, and `__main__.py` has `--serve` with all its options. It passes the 13 tests of the protocol that `tbbroker.exe` passes, three of its own on a
+real pipe, and those of `test_broker_answers.py` with none. Each of nine faults put in on a copy was caught. **Slice 5, the command and the start, is next.**
+
+- **One thread and one completion port,** by `_overlapped`, the standard library's module under `asyncio`, which is not documented: a new Python may change it.
+- **A client that takes no reply holds up nobody.** The twinBASIC broker waits for it, up to 5 s for everybody. Either cuts it off after 5 s.
+- **A fault in the program costs one client its connection,** and is in the log as `FAULT`; the broker, and everybody's leases, stay.
+- **Its `version` is `1.0 PicoLanes` and the release.** A limit is stricter: a line over 64 KB is `too-long` also when it came whole.
+- **Measured once on 2027-01-01, idle:** no processor time in 20 s, 13 MB, 0.3 s from its start to its first answer, 0.1 ms for a `status`.
+- **Not tried:** the Node client of the docs repository and the other projects' clients on it, which is to be done before the service changes.
 
 Of slice 1:
 

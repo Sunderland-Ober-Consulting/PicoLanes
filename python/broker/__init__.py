@@ -4,6 +4,10 @@ Being built (topics/broker.md): until it is whole, `services/tbbroker/tbbroker.e
 
 - broker.pool  the slots, the leases, the held processes and the queue: what is decided, and no
   call of Windows
+- broker.request, broker.answers  a line of the protocol, and what it is answered
+- broker.pipe  the pipe and the loop
+- broker.log  the log
+- python -m broker --serve
 - broker.machine  Windows' desktops and processes, and the ports, as the pool asks for them
 
 Derived from the twinBASIC documentation repository's `scripts/broker/` (THIRD-PARTY-NOTICES.md).
