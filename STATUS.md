@@ -70,8 +70,8 @@ owner's decisions in `topics/owner-decisions.md`.
   A real ninja, 1.13.2, is in the clone's venv since that day, and the tests that want one pass with it
   and are found by themselves; real builds by gcc and clang passed there on 2027-01-01.
 - **Mended since 0.36.0, in no release yet, and Drover's alone:** a unit that cannot fit beside its job's builds starved them (found 2027-01-01, `topics/linux.md` section 5; the owner,
-  "Mend it"). It is not put on offer until it fits (`topics/design-server.md` section 4.5). The tests of builds, the clock's and the simulator pass, on Linux those of builds; no whole run
-  was made. **The session's choices, not read by the owner:** the unit is held off the offers, where a change of what the builds are asked alone was put to the owner, since
+  "Mend it"). It is not put on offer until it fits (`topics/design-server.md` section 4.5). The tests of builds, the clock's and the simulator pass, on Linux those of builds, and the round that
+  showed it takes 42 s where it took 66; no whole run was made. **The session's choices, not read by the owner:** the unit is held off the offers, where a change of what the builds are asked alone was put to the owner, since
   Warden would have kept lanes for it all the same; the two lanes of the overdraft count as room by the machine's default; and the older way of a run alone is mended too. `spec/CHANGES.md` has no
   row of it until the release, and `spec/job-file.md` section 6c says "in the release after 0.36.0", to be given its number then.
 - **The clone of that trial,** `/srv/lanes-build` in WSL, with its outputs, and `%TEMP%\lanes-build`, its job files: to be deleted at the owner's word.

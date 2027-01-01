@@ -207,7 +207,8 @@ alone at a width of 4, the whole of it a unit of four lanes under the machine's 
   free, and for some 50 s two lanes stood idle. While a unit of the job waits for lanes alone, its builds are offered no token
   (`Builds.own_units_first` under Warden's rules, `Builds.share` the older way), whether or not it could fit. By the code it is so under Warden and on Windows too, where the
   lanes may go to other jobs; seen here alone. **Mended** the same day in Drover ("Mend it"; `design-server.md` section 4.5), after release 0.36.0. Shown on the set clock
-  (`test_drover_clock.BesideBuilds`) and not on this project again.
+  (`test_drover_clock.BesideBuilds`), and by that round again on the mended code ("Repeat it", the same day): 42 s, all four lanes in use from the builds' start
+  nearly to the end, and the wide unit began as the first build ended.
 
 These builds are short, a minute at most. A long one was not tried.
 
