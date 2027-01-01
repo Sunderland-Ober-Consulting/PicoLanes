@@ -652,6 +652,85 @@ class Ports(WardenCase):
         self.assertEqual(code, 0, said)
 
 
+ASKS = """import json, os, sys, time
+sys.path.insert(0, %r)
+from drover.process import NoPorts, serve
+out, secs, n = sys.argv[1], float(sys.argv[2]), int(sys.argv[3])
+def run(name, unit):
+    try:
+        got = unit.ports(n)
+    except NoPorts as e:
+        return "skip", str(e)
+    with open(os.path.join(out, name + ".part"), "w") as f:
+        json.dump(got, f)
+    os.replace(os.path.join(out, name + ".part"), os.path.join(out, name))
+    until = time.time() + 30
+    while secs < 0 and not os.path.exists(os.path.join(out, "go")) and time.time() < until:
+        time.sleep(0.02)
+    time.sleep(max(0.0, secs))
+sys.exit(serve(sys.argv[4:], run))
+""" % os.path.dirname(HERE)
+
+
+def asks(out, secs, n, *units):
+    """A process whose units each ask for `n` ports, write them to `out`, and run `secs`; below 0,
+    until a file `go` is there."""
+    return {"name": "asks", "run": [sys.executable, "-c", ASKS, out, str(secs), str(n), *units]}
+
+
+class AskedPorts(WardenCase):
+    """Ports that a process asks for as it runs (spec/droverish.md section 4d): never by two jobs at
+    once, and given back as the unit is done, before the job is."""
+
+    budget = 4
+
+    def read(self, name):
+        with open(os.path.join(self.times, name)) as f:
+            return json.load(f)
+
+    def test_a_message_that_warden_cannot_use_is_told_so(self):
+        from warden.messages import problem
+
+        self.assertIsNone(problem({"t": "ports", "a": 1, "n": 1000}))
+        self.assertIsNone(problem({"t": "ports_back", "ports": [7700]}))
+        for wrong in (
+            {"t": "ports", "n": 1},
+            {"t": "ports", "a": 1, "n": 0},
+            {"t": "ports", "a": 1, "n": 1001},
+            {"t": "ports", "a": 1, "n": "6"},
+            {"t": "ports_back"},
+            {"t": "ports_back", "ports": 7700},
+            {"t": "ports_back", "ports": ["7700"]},
+        ):
+            self.assertIsNotNone(problem(wrong), wrong)
+
+    def test_two_jobs_that_ask_at_once_share_none(self):
+        a, b = self.together(
+            ("a", [asks(self.times, 1.5, 6, "a1")], {}), ("b", [asks(self.times, 1.5, 6, "b1")], {})
+        )
+        self.assertEqual((a[0], b[0]), (0, 0), (a[2], b[2]))
+        got = self.read("a1") + self.read("b1")
+        self.assertEqual((len(got), len(set(got))), (12, 12), got)
+        first, last = self.server.span
+        self.assertTrue(all(first <= port <= last for port in got), got)
+
+    def test_a_unit_s_are_free_for_the_job_s_next_and_too_many_are_refused_with_the_reason(self):
+        # Four are all there are: the second unit has the first's.
+        self.server.span = (7790, 7793)
+        code, rec, said = self.job("one", [asks(self.times, 0.0, 4, "a", "b")])
+        self.assertEqual(code, 0, said)
+        self.assertEqual(sorted(self.read("a")), [7790, 7791, 7792, 7793])
+        self.assertEqual(sorted(self.read("b")), [7790, 7791, 7792, 7793])
+        code, rec, said = self.job("five", [asks(self.times, 0.0, 5, "c")])
+        self.assertEqual(code, 0, said)
+        self.assertEqual(rec["units"][0]["result"], "skip")
+        self.assertIn("fewer are free in 7790-7793", rec["units"][0]["msg"])
+        deadline = time.time() + 10
+        while self.server.ports and time.time() < deadline:
+            time.sleep(0.05)
+        self.assertEqual(self.server.ports, {})
+
+
 class PortFree(unittest.TestCase):
     """A port something listens on is not given, whichever addresses it listens on (the review of
     0.21.2, WP-2)."""
@@ -8044,6 +8123,24 @@ class Swaps(Swapping, WardenCase):
         self.assertGreater(
             self.spans()["b1"][0], os.path.getmtime(os.path.join(self.dir, "a1")) - 0.05
         )
+
+    def test_ports_asked_for_stay_the_job_s_and_more_are_given(self):
+        end = self.start("a", [asks(self.times, -1, 2, "u1", "u2")])
+        first = os.path.join(self.times, "u1")
+        self.wait(lambda: os.path.exists(first))
+        with open(first) as f:
+            mine = json.load(f)
+        was = self.server.ports
+        self.assertEqual(sorted(was), sorted(mine))
+        self.swap()
+        self.settled()
+        self.assertEqual(self.server.ports, was)
+        self.assertIsNot(self.server.ports, was)
+        open(os.path.join(self.times, "go"), "w").close()
+        code, rec, said = end()
+        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), said)
+        self.assertEqual([u["result"] for u in rec["units"]], ["pass", "pass"], said)
+        self.wait(lambda: not self.server.ports)
 
     def test_what_a_job_holds_for_its_run_it_still_holds(self):
         r = {"resources": [{"name": "r", "scope": "machine"}]}

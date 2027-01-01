@@ -169,6 +169,9 @@ It is for Warden's picture of the queue and no part of dispatch.
   what it uses and not for an even share ([build-wants.md](build-wants.md)). Drover sends it
   only to a Warden whose `welcome` says `"sated": true`. It holds until the build's unit is offered
   again: a retry is a new build, and is told its level anew.
+- `ports` (`a`, `n`) asks for `n` ports while the job runs, and `ports_back` (`ports`) returns some (since release 0.41.0;
+  [ports.md](ports.md) section 1a). The answer is `ports`, with the same `a` and a list, or null and `why`. Drover sends neither to
+  a Warden whose `welcome` does not say `"more_ports": true`.
 - `done` carries `cpu`, the CPU seconds of the try that ended, where Drover measured them
   (Windows only).
 

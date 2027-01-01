@@ -35,6 +35,7 @@ UNIT = {
 # How a unit's work stands to everything else on the machine (since version 0.17): `batch`, below
 # normal priority, or `timing`, above it, on a limited number of lanes over all jobs.
 PRIORITIES = ("batch", "timing")
+MOST_PORTS = 1000  # that one `ports` line may ask for
 
 
 def parse(line):
@@ -236,6 +237,10 @@ def done_problems(msg):
     return out
 
 
+def _whole(v):
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
 def _seconds(v):
     return _number(v) and v >= 0
 
@@ -300,6 +305,18 @@ class Progress:
 
 
 @dataclass(frozen=True)
+class Ports:
+    """A `ports` line: the process asks for `n` ports, for its unit `unit` or, with None, for as
+    long as it runs (spec/droverish.md section 4d). `id` is None where the line's is wrong: then
+    it cannot be answered."""
+
+    n: object
+    id: object
+    unit: object = None
+    problems: tuple = ()
+
+
+@dataclass(frozen=True)
 class Ready:
     """A `ready` line: reserved, and passed over (spec/droverish.md section 2)."""
 
@@ -316,7 +333,7 @@ class Unknown:
 
 def read(msg):
     """The record of a protocol line, the object `parse` returned. A line's kind is the first
-    of `units`, `listed`, `log`, `progress`, `done` and `ready` it holds (spec/droverish.md
+    of `units`, `listed`, `log`, `progress`, `done`, `ports` and `ready` it holds (spec/droverish.md
     section 2 allows one)."""
     if "units" in msg:
         problems = listing_problems(msg)
@@ -368,6 +385,23 @@ def read(msg):
             cpu if _number(cpu) else None,
             tuple(problems),
         )
+    if "ports" in msg:
+        n, ident, unit = msg["ports"], msg.get("id"), msg.get("unit")
+        problems = []
+        if not (_whole(n) and 1 <= n <= MOST_PORTS):
+            problems.append(
+                "`ports` is how many are asked for, a whole number from 1 to %d, not %s"
+                % (MOST_PORTS, json.dumps(n)[:80])
+            )
+        if not (_whole(ident) or (isinstance(ident, str) and ident)):
+            problems.append(
+                "a `ports` line needs an `id`, a string or a whole number: %s"
+                % json.dumps(msg)[:120]
+            )
+            ident = None
+        if unit is not None and not isinstance(unit, str):
+            problems.append("`unit` in a `ports` line is a unit's name, not %s" % json.dumps(unit))
+        return Ports(n, ident, unit, tuple(problems))
     if "ready" in msg:
         return Ready()
     return Unknown(msg, ("unknown protocol line (ignored): %s" % json.dumps(msg)[:120],))

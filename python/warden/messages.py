@@ -336,6 +336,21 @@ def _sated(msg):
     return None
 
 
+def _ports(msg):
+    if not _key(msg.get("a")):
+        return "`a` is a whole number, not %s" % _shown(msg.get("a"))
+    if not (_whole(msg.get("n"), 1) and msg["n"] <= 1000):
+        return "`n` is how many ports, 1 to 1000, not %s" % _shown(msg.get("n"))
+    return None
+
+
+def _ports_back(msg):
+    ports = msg.get("ports")
+    if not (isinstance(ports, list) and all(_whole(p, 1) for p in ports)):
+        return "`ports` is a list of ports, not %s" % _shown(ports)
+    return None
+
+
 def _now(msg):
     if msg.get("now") is not None and not isinstance(msg["now"], bool):
         return "`now` is true or false, not %s" % _shown(msg["now"])
@@ -360,6 +375,8 @@ CHECKS = {
     "units": _units,
     "drop": _drop,
     "sated": _sated,
+    "ports": _ports,
+    "ports_back": _ports_back,
 }
 
 

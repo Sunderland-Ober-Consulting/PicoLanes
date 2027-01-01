@@ -1,6 +1,6 @@
 # The job file
 
-**Version 0.40.** See [README.md](README.md) for status, for what works, and for open points.
+**Version 0.41.** See [README.md](README.md) for status, for what works, and for open points.
 
 A job file is short, static JSON: a header and a list of processes. It also replaces a chained
 command line: a session that needs three commands run one after another writes three plain
@@ -871,6 +871,8 @@ copies and jobs run side by side.
 - **Run alone,** Drover picks them from the default range itself, with the same check.
 - **Not for a WSL process:** the checker refuses it there.
 - A plain process takes one too: it is one copy.
+- **More than one, or only for a while:** a process that speaks Droverish asks for as many as it needs while
+  it runs (droverish.md section 4d, since version 0.41).
 
 ## 6h. Leaving
 

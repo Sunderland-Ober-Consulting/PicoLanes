@@ -54,6 +54,9 @@ if args.drover:
   `unit.results`, a dict of name to result. That is the place for closing work.
 - A unit that cannot be made small says how far it is with `unit.progress(done, of, text)`. Call
   it as often as is handy: at most a few lines a second are sent.
+- A unit that needs TCP ports asks with `unit.ports(n)`, which returns a list of `n`, its own until it is done
+  or, with `keep=True`, the process's until it ends; `NoPorts` says why there are none
+  ([../spec/droverish.md](../spec/droverish.md) section 4d).
 - `serve(units, run, slots=10)` runs up to ten units at once, each on its own thread, as Drover
   names them. What a unit's thread prints, to standard output or standard error, is then kept and
   sent with its result. The output of a child process, or of another thread the unit starts,
@@ -319,6 +322,6 @@ Visual Studio 18's ninja is at its usual path or `DROVER_TEST_NINJA` names one o
 
 ## Versions
 
-`drover.VERSION` is this release, by semantic versioning (`0.40.0`). `drover.SPEC` is the version
-of the specification this package writes (`0.40`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself, the lowest version that has what it sends. A job file names its version
+`drover.VERSION` is this release, by semantic versioning (`0.41.0`). `drover.SPEC` is the version
+of the specification this package writes (`0.41`), and `drover.SPEAKS` the versions it reads. `serve` puts `"v"` in the `listed` line by itself, the lowest version that has what it sends. A job file names its version
 in `"version"`, as a string. The rules are in [../spec/README.md](../spec/README.md).

@@ -5,10 +5,11 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
 import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { follow, PREFIX, serve, Skip, SPEC } from '../drover.mjs';
+import { follow, NoPorts, PREFIX, serve, Skip, SPEC } from '../drover.mjs';
 
 // serve() against in-memory pipes; returns the protocol objects it printed.
 async function talk(units, run, names, options = {}) {
@@ -170,6 +171,60 @@ test('slots: each unit named starts at once, is reported as it ends, and serve()
   assert.deepEqual(got[1], { listed: true, v: SPEC });
   assert.deepEqual(got.slice(2), [{ done: 'b', result: 'pass' }, { done: 'c', result: 'pass' }, { done: 'a', result: 'pass' }]);
   assert.equal(most, 3);
+});
+
+// Runs `go` with DROVER_SPEC as given.
+async function speaking(version, go) {
+  const was = process.env.DROVER_SPEC;
+  process.env.DROVER_SPEC = version;
+  try { return await go(); } finally {
+    if (was === undefined) delete process.env.DROVER_SPEC; else process.env.DROVER_SPEC = was;
+  }
+}
+
+test('ports: a unit asks, and is answered while it runs, with one unit at a time and with several', async () => {
+  for (const slots of [1, 2]) {
+    await speaking('0.41', async () => {
+      const input = new PassThrough();
+      const output = new PassThrough();
+      const asked = [];
+      const done = [];
+      let next = 7700;
+      createInterface({ input: output }).on('line', (line) => {
+        if (!line.startsWith(PREFIX)) return;
+        const m = JSON.parse(line.slice(PREFIX.length));
+        if (m.done) { done.push(m); if (done.length === 2) input.end(); }
+        if (m.ports === undefined) return;
+        asked.push(m);
+        const answer = m.ports > 9 ? { ports: null, id: m.id, why: 'too many' }
+          : { ports: Array.from({ length: m.ports }, () => next++), id: m.id };
+        input.write(`${PREFIX}${JSON.stringify(answer)}\n`);
+      });
+      input.write(['a', 'b'].map((n) => `${PREFIX}${JSON.stringify({ run: n, try: 1 })}\n`).join(''));
+      const got = {};
+      await serve(['a', 'b'], async (name, unit) => {
+        got[name] = [await unit.ports(3), await unit.ports(1, { keep: true })];
+        await assert.rejects(unit.ports(10), (e) => e instanceof NoPorts && e.message === 'too many');
+      }, { input, output, slots });
+      assert.deepEqual(done.map((m) => m.result), ['pass', 'pass']);
+      const all = [...got.a.flat(), ...got.b.flat()];
+      assert.deepEqual([...all].sort(), [7700, 7701, 7702, 7703, 7704, 7705, 7706, 7707]);
+      assert.deepEqual(asked.filter((m) => m.ports === 3).map((m) => m.unit).sort(), ['a', 'b']);
+      assert.ok(asked.filter((m) => m.ports === 1).every((m) => !('unit' in m)));
+    });
+  }
+});
+
+test('ports: none from an older Drover, nor once standard input has closed', async () => {
+  const ask = async (name, unit) => { await unit.ports(2); };
+  for (const [version, why] of [['0.40', /this Drover writes 0\.40/], ['0.41', /Drover is ending the process/]]) {
+    for (const slots of [1, 2]) {
+      const got = await speaking(version, () => talk(['a'], ask, ['a'], { slots }));
+      const last = got.at(-1);
+      assert.equal(last.result, 'error');
+      assert.match(last.msg, why);
+    }
+  }
 });
 
 test('slots: a whole number, 1 or more', async () => {

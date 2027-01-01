@@ -18,6 +18,7 @@ import sys
 import tempfile
 import threading
 
+from lanebase import ports as portage
 from lanebase.awake import now as awake
 
 from . import SPEC, launch, refusal
@@ -27,6 +28,7 @@ from .droverish import (
     Listed,
     Listing,
     Log,
+    Ports,
     Progress,
     Ready,
     UnitSpec,
@@ -252,6 +254,35 @@ def drive(
     threading.Thread(target=read_err, daemon=True).start()
     temp_root = tempfile.mkdtemp(prefix="drover-try-")
     flying = {}  # the units now running: name -> (start time, temporary directory)
+    lent = []  # the ports the process asked for and has: (a unit's name or None, ports)
+
+    def give_ports(rec):
+        """Answer a `ports` line, as a run alone does (spec/droverish.md section 4d)."""
+        got, why = None, None
+        if rec.problems:
+            rep.errors.extend(rec.problems)
+            why = rec.problems[0]
+        elif rec.unit is not None and rec.unit not in flying:
+            why = "unit %s is not running" % rec.unit
+            rep.errors.append("a `ports` line for %r, which is not running" % (rec.unit,))
+        else:
+            got = portage.pick(rec.n, taken=[p for _, ports in lent for p in ports])
+            if got is None:
+                why = "%d port(s) were asked for, and fewer are free in %d-%d"
+                why %= (rec.n,) + portage.DEFAULT
+        if rec.id is None:
+            return
+        answer = {"ports": got, "id": rec.id}
+        if got is None:
+            answer["why"] = why
+        else:
+            lent.append((rec.unit, got))
+        try:
+            proc.stdin.write((PREFIX + json.dumps(answer) + "\n").encode("utf-8"))
+            proc.stdin.flush()
+        except OSError:
+            pass  # it has gone: the end of its output says so
+
     stray = [False]
     held = [False]  # an empty line was read and not yet passed on
 
@@ -332,6 +363,8 @@ def drive(
                 break
             elif isinstance(rec, Done):
                 rep.errors.append("`done` for %r before any unit was named" % (rec.name,))
+            elif isinstance(rec, Ports):
+                give_ports(rec)
             elif not isinstance(rec, Ready):
                 # A `log` or `progress` line here names no unit that runs, and a `listed` that
                 # is not true lists nothing: while listing, each is an unknown line.
@@ -534,6 +567,9 @@ def drive(
                         "lines": latest.get(name, {}).get("lines", 0) + 1,
                     }
                 continue
+            if isinstance(rec, Ports):
+                give_ports(rec)
+                continue
             if not isinstance(rec, Done):
                 if isinstance(rec, (Listing, Listed)):
                     rep.errors.append("a list line after `listed`")
@@ -548,6 +584,7 @@ def drive(
                 continue
             t0, temp = flying.pop(name)
             wall = awake() - t0
+            lent[:] = [(of, ports) for of, ports in lent if of != name]
             _check_done(rep, rec)
             finished[name] = rec.result
             out = rec.out

@@ -37,6 +37,11 @@ prints is then kept and sent with its result, since the process's one standard o
 say whose it is. Output of a child process, or of another thread the unit starts, has to be read
 by the unit and handed to `unit.log`.
 
+`unit.ports(n)` asks Drover for `n` TCP ports on 127.0.0.1 and returns them, a list, once it has
+answered: no other process under the same Warden is given them until the unit is done or, with
+`keep=True`, until the process has ended. `NoPorts` is raised if there are not that many, or if
+Drover is older than version 0.41 of the specification (spec/droverish.md section 4d).
+
 serve() returns when Drover closes standard input, once the units then running have ended.
 Standard input is taken away from the process while it serves: children inherit an empty one,
 since the real one carries the protocol.
@@ -47,6 +52,7 @@ job file gives it `leave` is given time for (spec/job-file.md section 6h). Each 
 returns once every unit has, so that what the program does after it runs in time.
 """
 
+import itertools
 import json
 import os
 import queue
@@ -67,6 +73,10 @@ REPORT = 1.0  # seconds between the reports of a running unit's CPU time
 
 class Skip(Exception):
     """Raise inside a unit to report it skipped."""
+
+
+class NoPorts(Exception):
+    """`unit.ports` has none to give: its text says why."""
 
 
 _Popen = subprocess.Popen
@@ -138,6 +148,15 @@ class Unit:
         self._buf = None  # the unit's output, kept when the process runs several units at once
         self._emit = None
         self._told = None  # when progress was last sent
+        self._ports = None  # the requests for ports of its process (`_Ports`)
+
+    def ports(self, n, keep=False):
+        """`n` TCP ports on 127.0.0.1, a list, that no other process under the same Warden is given
+        until this unit is done or, with `keep`, until the process has ended. Waits for Drover's
+        answer. Safe from any thread. Raises NoPorts if there are none to be had."""
+        if self._ports is None:
+            raise NoPorts("the unit does not run under Drover")
+        return self._ports.ask(n, None if keep else self.name)
 
     def progress(self, done, of=None, text=None):
         """Say how far the unit is: `done` work items, out of `of` if the total is known.
@@ -240,6 +259,70 @@ class _Emitter:
                     self._tracker.midline = False
             self._raw.write(head + line.encode("ascii"))
             self._raw.flush()
+
+
+class _Ports:
+    """The ports that units ask Drover for, and its answers, which the thread that reads standard
+    input hands over: a unit that waits for one may be what the loop of serve() is in."""
+
+    SINCE = (0, 41)  # the version of the specification whose Drover answers
+
+    def __init__(self, emit):
+        self._emit = emit
+        self._ids = itertools.count(1)
+        self._lock = threading.Lock()
+        self._waiting = {}  # a request's id: where its answer is put
+        self._closed = False
+
+    def ask(self, n, unit):
+        said = os.environ.get("DROVER_SPEC", "")
+        parts = said.split(".")
+        if not all(x.isdigit() for x in parts) or tuple(map(int, parts)) < self.SINCE:
+            raise NoPorts(
+                "ports are given from version 0.41 of the specification on, and this Drover %s"
+                % ("writes %s" % said if said else "does not say its own")
+            )
+        answer = queue.Queue()
+        with self._lock:
+            ident = "p%d" % next(self._ids)
+            if self._closed:
+                answer.put(None)
+            self._waiting[ident] = answer
+        msg = {"ports": n, "id": ident}
+        if unit is not None:
+            msg["unit"] = unit
+        self._emit(msg)
+        got = answer.get()
+        if got is None:
+            raise NoPorts("Drover is ending the process")
+        if not got.get("ports"):
+            raise NoPorts(str(got.get("why") or "Drover gives none"))
+        return got["ports"]
+
+    def took(self, raw):
+        """Whether a line of standard input is an answer, which is then handed over."""
+        if b'"ports"' not in raw:
+            return False
+        line = raw.decode("utf-8", "replace")
+        try:
+            msg = json.loads(line[len(PREFIX) :]) if line.startswith(PREFIX) else None
+        except ValueError:
+            return False
+        if not isinstance(msg, dict) or "ports" not in msg or "run" in msg:
+            return False
+        with self._lock:
+            answer = self._waiting.pop(msg.get("id"), None)
+        if answer is not None:
+            answer.put(msg)
+        return True
+
+    def close(self):
+        """Standard input has ended: nobody is answered any more."""
+        with self._lock:
+            self._closed = True
+            left, self._waiting = list(self._waiting.values()), {}
+        for answer in left:
+            answer.put(None)
 
 
 def take_stdin():
@@ -449,11 +532,13 @@ def serve(units, run, stdin=None, stdout=None, slots=1, children=False):
     # is told (`unit.leaving`).
     lines = queue.Queue()
     running, leave, closed = set(), threading.Lock(), threading.Event()
+    ports = _Ports(emit)
 
     def read():
         try:
             for raw in iter(stdin.readline, b""):
-                lines.put(raw)
+                if not ports.took(raw):
+                    lines.put(raw)
         except (OSError, ValueError):
             pass
         finally:
@@ -461,6 +546,7 @@ def serve(units, run, stdin=None, stdout=None, slots=1, children=False):
                 closed.set()
                 for unit in running:
                     unit.leaving.set()
+            ports.close()
             lines.put(None)
 
     def gone(unit):
@@ -497,6 +583,7 @@ def serve(units, run, stdin=None, stdout=None, slots=1, children=False):
                 continue
             unit = Unit(name, msg.get("try", 1), msg.get("temp"), msg.get("results"))
             unit._emit = emit
+            unit._ports = ports
             with leave:
                 running.add(unit)
                 if closed.is_set():

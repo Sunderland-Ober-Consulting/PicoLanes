@@ -68,6 +68,7 @@ class Session(Offers):
         self.temp_name = None  # the job's folder under Warden's root, by its name
         self.temp_warden = False  # Warden has the job's folder, and removes it
         self.services_differ = []  # what `welcome` said of shared services that differ
+        self.more_ports = False  # Warden gives ports while the job runs, as `welcome` said
         # Warden's silence (design-server 8.1): a ping every `silence.every` seconds from the
         # main loop, and the time since Warden last sent anything at all.
         self.silence = silence
@@ -181,6 +182,21 @@ class Session(Offers):
         elif t == "no" and m.get("k") is None and self.returning:
             return False
         return True
+
+    def ask_ports(self, number, n):
+        """Ask Warden for `n` ports more; its `ports` is the answer. While another Warden takes
+        over nobody is asked: `back` asks that one."""
+        if self.moving is not None or self.returning:
+            return
+        if self.more_ports:
+            self.link.send({"t": "ports", "a": number, "n": n})
+        else:
+            self.run.asked.answer(
+                number, None, "the Warden that runs is of a release that gives none to a process"
+            )
+
+    def ports_back(self, ports):
+        self.link.send({"t": "ports_back", "ports": ports})
 
     def refused(self):
         KEEPER.rely_no_more(self)
@@ -315,6 +331,7 @@ class Session(Offers):
                 # Kept and not used yet (owner, 2026-12-04).
                 self.services_differ = m.get("services") or []
                 r.default_wall = m.get("wall")  # kept if another Warden takes over
+                self.more_ports = m.get("more_ports") is True
                 # Warden 0.20.0 does not take `sated`; no Warden before 0.20 is provided for
                 # (owner, 2026-12-18).
                 self.sated_ok = bool(m.get("sated"))
@@ -448,7 +465,7 @@ class Session(Offers):
                 "id": self.job_id,
                 "since": round(max(0.0, now - self.t_welcome), 3),
                 "grants": self._grants(now),
-                "ports": [port for ports in r.ports.values() for port in ports],
+                "ports": r.ports_held(),
                 "done": self.n_done,
                 "cpu": self.cpu,
             }
@@ -504,6 +521,9 @@ class Session(Offers):
         self.returning = False
         self._who_looks(m)
         self.sated_ok = bool(m.get("sated"))
+        self.more_ports = m.get("more_ports") is True
+        for number, n in r.asked.unanswered():
+            self.ask_ports(number, n)  # the one before did not answer, or nobody was asked
         n = m.get("lanes")
         if isinstance(n, int) and not isinstance(n, bool) and n >= 1:
             self.shared, r.width = n, min(n, self.fixed or n)
@@ -610,6 +630,9 @@ class Session(Offers):
             return
         if t == "lacks":
             self.lacks = m.get("lanes") or 0
+            return
+        if t == "ports":  # the answer to `ask_ports`
+            r.asked.answer(m.get("a"), m.get("ports"), m.get("why"))
             return
         if t == "budget":
             # Warden's budget was changed while the job runs (since release 0.5.1). A job that

@@ -21,6 +21,11 @@
 // report a test case inside the unit, `progress(done, of, text)`, `log(text)`, and `cpu`, which
 // the unit may set to its CPU seconds so far: a number, or a function that returns one.
 //
+// `await unit.ports(n)` asks Drover for `n` TCP ports on 127.0.0.1 and resolves to them, an array:
+// no other process under the same Warden is given them until the unit is done or, with
+// `{ keep: true }`, until the process has ended. It rejects with a NoPorts if there are not that
+// many, or if Drover is older than version 0.41 of the specification (spec/droverish.md section 4d).
+//
 // serve() resolves to 0 when Drover closes standard input, once the units then running have
 // ended. Do not hand standard input to a child (`stdio: 'inherit'`): it carries the protocol.
 // The default, a pipe, is fine.
@@ -58,6 +63,8 @@ const CHUNK = 200;
 const HERE = fileURLToPath(import.meta.url);
 
 export class Skip extends Error {}
+// `unit.ports` has none to give: its message says why.
+export class NoPorts extends Error {}
 
 const given = (value) => value !== undefined && value !== null;
 
@@ -74,6 +81,14 @@ class Unit {
     this.logs = false;       // with slots: its output goes in `log` lines
     this.part = '';          // with slots: the end of its output that is no whole line yet
     this.control = new AbortController();
+    this.asks = null;        // the requests for ports of its process
+  }
+
+  // `n` TCP ports on 127.0.0.1 that no other process under the same Warden is given until this unit
+  // is done or, with `keep`, until the process has ended.
+  async ports(n, { keep = false } = {}) {
+    if (!this.asks) throw new NoPorts('the unit does not run under Drover');
+    return this.asks.ask(n, keep ? undefined : this.name);
   }
 
   // Aborted when standard input closes while the unit runs: Drover is ending the process, and a
@@ -138,6 +153,50 @@ class Unit {
     if (given(msg)) c.msg = String(msg);
     if (given(at)) c.at = String(at);
     this.cases.push(c);
+  }
+}
+
+// The ports that units ask Drover for, and its answers. They are taken as they are read: with one
+// unit at a time serve() reads no further `run` line while that unit runs.
+class Ports {
+  constructor(emit) {
+    this.emit = emit;
+    this.last = 0;
+    this.waiting = new Map();   // a request's id: the two ends of its promise
+    this.closed = false;
+  }
+
+  ask(n, unit) {
+    const said = process.env.DROVER_SPEC ?? '';
+    const [major, minor] = said.split('.').map(Number);
+    if (!(major > 0 || minor >= 41)) {
+      throw new NoPorts(`ports are given from version 0.41 of the specification on, and this Drover ${said ? `writes ${said}` : 'does not say its own'}`);
+    }
+    if (this.closed) throw new NoPorts('Drover is ending the process');
+    const id = `p${++this.last}`;
+    return new Promise((resolve, reject) => {
+      this.waiting.set(id, { resolve, reject });
+      this.emit(unit === undefined ? { ports: n, id } : { ports: n, id, unit });
+    });
+  }
+
+  // A line of standard input, which may be an answer.
+  take(line) {
+    if (!line.startsWith(PREFIX) || !line.includes('"ports"')) return;
+    let msg;
+    try { msg = JSON.parse(line.slice(PREFIX.length)); } catch { return; }
+    if (!msg || msg.ports === undefined || msg.run !== undefined) return;
+    const asked = this.waiting.get(msg.id);
+    if (!asked) return;
+    this.waiting.delete(msg.id);
+    if (Array.isArray(msg.ports) && msg.ports.length) asked.resolve(msg.ports);
+    else asked.reject(new NoPorts(msg.why ?? 'Drover gives none'));
+  }
+
+  close() {
+    this.closed = true;
+    for (const { reject } of this.waiting.values()) reject(new NoPorts('Drover is ending the process'));
+    this.waiting.clear();
   }
 }
 
@@ -297,8 +356,11 @@ export async function serve(units, run, { input = process.stdin, output = proces
     const lines = createInterface({ input, crlfDelay: Infinity });
     // Standard input closes while units run only when Drover ends the process: each is told.
     let closed = false;
+    const asks = new Ports(emit);
+    lines.on('line', (line) => asks.take(line));
     lines.on('close', () => {
       closed = true;
+      asks.close();
       for (const unit of running) unit.leave();
     });
     for await (const line of lines) {
@@ -313,6 +375,7 @@ export async function serve(units, run, { input = process.stdin, output = proces
       }
       const unit = new Unit(name, msg.try ?? 1, msg.temp ?? null, msg.results);
       unit.emit = emit;
+      unit.asks = asks;
       unit.logs = several;
       if (closed) unit.leave();
       if (several) {

@@ -38,6 +38,7 @@ from lanebase.win import JobObject
 from . import artefacts, chains, inside, jobfile, lockfile, refusal, report, supported, tries
 from .alone import Lock  # noqa: F401  (Lock: the tests take it from here)
 from .arrive import Arrival
+from .asked import Asked
 from .builds import QUIET, BuildPolicy, Builds, Follower, Jobserver
 from .clean import remove_tree
 from .clock import Clock
@@ -47,6 +48,7 @@ from .droverish import (
     Listed,
     Listing,
     Log,
+    Ports,
     Progress,
     Ready,
     UnitSpec,
@@ -415,6 +417,7 @@ class Runner(BuildPolicy):
         self.cpu = CpuTime(job, self.procs, self.time.now, self.warnings.append)
         self.lost = False  # Warden was lost
         self.ports = {}  # a process's name: the ports its copies have (section 6g)
+        self.asked = Asked(self)  # those its processes ask for as they run
         # The seconds a unit may run that names no wall limit, in a job that names none, as Warden's
         # settings say (owner, 2026-12-29: "Yes, 2 hours"). None alone, and for no such limit.
         self.default_wall = None
@@ -575,6 +578,10 @@ class Runner(BuildPolicy):
         for name, copies in self.ports_wanted():
             self.ports[name] = got[at : at + copies]
             at += copies
+
+    def ports_held(self):
+        """Every port the job has: its copies' own, and those asked for as they run."""
+        return [port for ports in self.ports.values() for port in ports] + self.asked.ports()
 
     def own_ports(self):
         """Pick the job's ports from the default range, as a run alone does. Returns a
@@ -1215,12 +1222,30 @@ class Runner(BuildPolicy):
             if _seconds(rec.cpu):
                 u.said = rec.cpu
             self._log(copy, "@ %s %s" % (rec.result, u.name))
+            self.asked.unit_over(copy, u.key)
             self._finish(u, rec.result, rec.msg, rec.at)
+        elif isinstance(rec, Ports):
+            self._on_ports(copy, rec)
         elif not isinstance(rec, Ready):
             # An unknown line, or a `listed` that is not true.
             self._line_warning(
                 copy, "unknown", "unknown protocol line (ignored): %s" % json.dumps(msg)[:120]
             )
+
+    def _on_ports(self, copy, rec):
+        """A process asks for ports (droverish.md section 4d). One that is `plain` is passed over,
+        as with every line of Droverish: it has no standard input to be answered on."""
+        if copy.proc.plain:
+            return
+        key = None if rec.unit is None else "%s/%s" % (copy.proc.space, rec.unit)
+        if rec.problems:
+            self._line_warning(copy, "ports", "%s (ignored)" % rec.problems[0])
+            self.asked.refuse(copy, rec, rec.problems[0])
+        elif key is not None and key not in copy.flying:
+            self._not_running(copy, "ports", rec.unit)
+            self.asked.refuse(copy, rec, "unit %s is not running there" % rec.unit)
+        else:
+            self.asked.ask(copy, rec, key)
 
     def _line_warning(self, copy, kind, text):
         """What `try` refuses of a line that decides no unit's result: a `log` or `progress`
@@ -1392,6 +1417,7 @@ class Runner(BuildPolicy):
         if copy.over:
             return
         copy.over = copy.gone = True
+        self.asked.copy_over(copy)
         code = copy.code
         copy.shut()
         for u in [v for v in copy.flying.values() if v.unnamed is not None]:

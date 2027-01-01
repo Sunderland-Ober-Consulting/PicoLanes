@@ -1187,6 +1187,10 @@ class Server:
             # (topics/build-wants.md; since release 0.20.1).
             if job.welcomed:
                 self.d.sated(job.id, str(msg["token"]), msg.get("uses"))
+        elif t == "ports":
+            self._more_ports(job, msg)
+        elif t == "ports_back":
+            self._ports_back(job, msg["ports"])
         elif t == "bye":
             self._end(job)
         elif t == "stopping":
@@ -1712,6 +1716,8 @@ class Server:
                 "services": differ,
                 "sated": True,
                 "ports": job.ports,
+                # It is given more while it runs (`ports`; spec/droverish.md section 4d).
+                "more_ports": True,
                 # Its units' expected times, for the order of its offers by
                 # chain length (the owner, 2026-12-13): since release 0.18.1.
                 "times": timing.of_job(self.times, job.key),
@@ -1730,6 +1736,31 @@ class Server:
                 "  [%s]" % job.label if job.label else "",
             )
         )
+
+    def _more_ports(self, job, msg):
+        """Ports for a process that asks for them while it runs (spec/droverish.md section 4d): all
+        or none, from the same range and never one another job has. They are the job's until its
+        Drover gives them back, or it ends."""
+        if not job.welcomed or self.swap.to is not None:
+            return  # one that goes to another Warden asks that one again
+        got = portage.pick(msg["n"], self.span, self.ports, self.port_next)
+        if got is None:
+            why = "%d port(s) were asked for, and fewer are free in %d-%d"
+            why %= (msg["n"],) + self.span
+            self._send(job.conn, {"t": "ports", "a": msg["a"], "ports": None, "why": why})
+            return
+        job.ports = job.ports + got
+        for port in got:
+            self.ports[port] = job.id
+        self.port_next = got[-1] + 1
+        self._send(job.conn, {"t": "ports", "a": msg["a"], "ports": got})
+
+    def _ports_back(self, job, ports):
+        """Ports a job has no more use for. One that is not its own is passed over."""
+        back = {port for port in ports if self.ports.get(port) == job.id}
+        for port in back:
+            del self.ports[port]
+        job.ports = [port for port in job.ports if port not in back]
 
     def _offer(self, job, msg):
         if not job.welcomed:

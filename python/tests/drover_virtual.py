@@ -59,6 +59,7 @@ class Warden:
         self.closed = False
         self.quiets = []  # (start, end)
         self.offered = []  # the `k` of each unit offered and not yet granted
+        self.ports_from = 7700  # the next port it gives, or None: it does not answer
 
     # ---- the link's interface, as the runner uses it
 
@@ -138,6 +139,12 @@ class Warden:
             self.offered.append(u["k"])
         if self.grant:
             self.go()
+
+    def on_ports(self, msg):
+        """It gives ports from 7700 up, each once, unless the test has it give none."""
+        if self.ports_from is not None:
+            first, self.ports_from = self.ports_from, self.ports_from + msg["n"]
+            self.say(t="ports", a=msg["a"], ports=list(range(first, self.ports_from)))
 
     def sent(self, t):
         """Drover's messages of type `t`, with their times."""

@@ -14,6 +14,7 @@ import os
 import queue
 
 import lanebase
+from lanebase import ports as portage
 
 from . import jobfile
 from .drive import _kill
@@ -72,6 +73,7 @@ class Alone:
         self.job_locks = []
         self.taken = None  # a resource another job held, at the last look
         self.services = []  # the job's services, started here
+        self.port_next = None  # where the next search for ports begins
 
     def take_job_needs(self):
         """The header's `needs`: held for the whole run. Returns a refusal, or None."""
@@ -147,6 +149,21 @@ class Alone:
             # They cover the services too, and go before the tree, which another job takes at once.
             r.give_lock_files()
             self.give_job_locks()
+
+    def ask_ports(self, number, n):
+        """Ports for a process that asks as it runs: picked here, and answered at once."""
+        r = self.run
+        got = portage.pick(n, taken=r.ports_held(), start=self.port_next)
+        why = None
+        if got is None:
+            why = "%d port(s) were asked for, and fewer are free in %d-%d"
+            why %= (n,) + portage.DEFAULT
+        else:
+            self.port_next = got[-1] + 1
+        r.asked.answer(number, got, why)
+
+    def ports_back(self, ports):
+        """Ports nobody has any more: a run alone keeps no list beside `Runner.ports_held`."""
 
     def refused(self):
         self.end_services()

@@ -133,6 +133,58 @@ class Process(unittest.TestCase):
                 slots,
             )
 
+    PORTS = (
+        "import json, os, socket, sys\n"
+        "from drover.process import NoPorts, serve\n"
+        "def run(name, unit):\n"
+        "    got = unit.ports(3) + unit.ports(1, keep=True)\n"
+        "    held = []\n"
+        "    for port in got:\n"
+        "        held.append(socket.socket()); held[-1].bind(('127.0.0.1', port))\n"
+        "    for s in held: s.close()\n"
+        "    try: unit.ports(1001)\n"
+        "    except NoPorts as e: unit.case(str(e))\n"
+        "    return 'pass', json.dumps(got)\n"
+        "sys.exit(serve(['a', 'b', 'c'], run, slots=int(sys.argv[1])))\n"
+    )
+
+    def test_a_unit_asks_for_ports_and_is_answered(self):
+        # With one unit at a time the loop of serve() is in the unit that waits for the answer.
+        for slots in (1, 3):
+            with self.subTest(slots=slots):
+                rep = drive(
+                    [sys.executable, "-c", self.PORTS, str(slots)], cwd=os.path.dirname(HERE)
+                )
+                self.assertEqual([r["result"] for r in rep.results], ["pass"] * 3, rep.results)
+                got = [json.loads(r["msg"]) for r in rep.results]
+                self.assertEqual([len(set(ports)) for ports in got], [4] * 3, got)
+                kept = [ports[3] for ports in got]
+                self.assertEqual(len(set(kept)), 3, got)  # each for as long as the process runs
+                # `try` refuses the line that asks for too many, and the unit is told.
+                self.assertEqual(len(rep.errors), 3, rep.errors)
+                self.assertIn("a whole number from 1 to 1000, not 1001", rep.errors[0])
+                self.assertIn("not 1001", rep.results[0]["cases"][0]["name"])
+
+    def test_a_unit_that_cannot_be_given_ports_is_told_why(self):
+        from unittest import mock
+
+        from drover.process import NoPorts, Unit
+
+        for said, why in (
+            ("0.40", "this Drover writes 0.40"),
+            ("", "does not say its own"),
+            ("0.41", "Drover is ending the process"),  # its standard input ends
+        ):
+            for slots in (1, 2):
+                with self.subTest(said=said, slots=slots):
+                    with mock.patch.dict(os.environ, DROVER_SPEC=said):
+                        got = talk(["a"], lambda n, u: u.ports(2) and None, ["a"], slots=slots)
+                    self.assertEqual(got[-1]["result"], "error")
+                    self.assertIn("NoPorts: ", got[-1]["msg"])
+                    self.assertIn(why, got[-1]["msg"])
+        with self.assertRaises(NoPorts):
+            Unit("a", 1, None).ports(1)
+
     def test_a_unit_is_told_when_standard_input_closes_while_it_runs(self):
         # Drover closes it with a unit running only when it ends the process (`leave`,
         # job-file.md section 6h): `unit.leaving` is set, and serve() returns once the unit is
@@ -515,7 +567,7 @@ class Drive(unittest.TestCase):
         self.assertEqual(drive(process({"listed": True, "v": "0.1.7"})).errors, [])
         rep = drive(process({"listed": True}))
         self.assertIn("does not say which version", rep.errors[0])
-        rep = drive(process({"listed": True, "v": "0.41"}))
+        rep = drive(process({"listed": True, "v": "0.42"}))
         self.assertIn("update Drover", rep.errors[0])
         # A process is told which version its Drover writes.
         code = (
@@ -523,7 +575,7 @@ class Drive(unittest.TestCase):
             "serve([os.environ['DROVER_SPEC']], lambda n, u: None)"
         )
         rep = drive([sys.executable, "-c", code], cwd=os.path.dirname(HERE))
-        self.assertEqual([u["name"] for u in rep.units], ["0.40"])
+        self.assertEqual([u["name"] for u in rep.units], ["0.41"])
         # Both versions are spoken: a program written for 0.1 runs unchanged.
         self.assertEqual(drive(process({"listed": True, "v": "0.3"})).errors, [])
 
@@ -551,6 +603,20 @@ class Reader(unittest.TestCase):
         self.assertEqual(d.read({"listed": True, "v": "0.29"}), d.Listed("0.29"))
         self.assertEqual(d.read({"listed": 1}), d.Listed(None, ("`listed` is not true",)))
         self.assertEqual(d.read({"log": "a", "text": "x"}), d.Log("a", "x"))
+        self.assertEqual(d.read({"ports": 6, "id": 1, "unit": "a"}), d.Ports(6, 1, "a"))
+        self.assertEqual(d.read({"ports": 1000, "id": "x"}), d.Ports(1000, "x"))
+        for wrong in (
+            {"ports": 0, "id": 1},
+            {"ports": 1001, "id": 1},
+            {"ports": True, "id": 1},
+            {"ports": "6", "id": 1},
+            {"ports": 6},
+            {"ports": 6, "id": ""},
+            {"ports": 6, "id": [1]},
+            {"ports": 6, "id": 1, "unit": 3},
+        ):
+            self.assertEqual(len(d.read(wrong).problems), 1, wrong)
+        self.assertIsNone(d.read({"ports": 6, "id": [1]}).id)
         self.assertEqual(
             d.read({"log": "a"}), d.Log("a", None, ("a `log` line for a has no `text`",))
         )
@@ -884,7 +950,7 @@ class JobFile(unittest.TestCase):
         self.assertOne(E(J(PY, limits={"cpu": 0})), "above 0")
         self.assertOne(E(J(PY, limits={"wall": None})), "came with version 0.33")
         self.assertOne(E(dict(J(PY), version=1)), "as a string")
-        self.assertOne(E(dict(J(PY), version="0.41")), "update Drover")
+        self.assertOne(E(dict(J(PY), version="0.42")), "update Drover")
         job = J(PY)
         del job["version"]
         self.assertOne(E(job), "does not say which version")
@@ -5790,6 +5856,7 @@ class Moves(unittest.TestCase):
         from types import SimpleNamespace
         from unittest import mock
 
+        from drover.asked import Asked
         from drover.builds import Follower
         from drover.offers import Grant
         from drover.session import Session
@@ -5806,7 +5873,8 @@ class Moves(unittest.TestCase):
             q=queue.Queue(),
             builds=[js],
             procs=[],
-            ports={"p": [7701, 7702]},
+            ports_held=lambda: [7701, 7702],
+            asked=Asked(None),
             stops=0,
             time=SimpleNamespace(now=lambda: self.now),
             say=lambda line: None,
@@ -5850,6 +5918,38 @@ class Moves(unittest.TestCase):
         self.assertEqual([u["token"] for u in offer["units"]], ["b", "b"])
         self.assertEqual({u["k"] for u in offer["units"]}, js.offered)
         self.assertEqual(sated, {"t": "sated", "token": "b", "uses": 1})
+
+    def test_ports_asked_for_meanwhile_are_asked_of_the_other_once_it_has_the_job(self):
+        from types import SimpleNamespace
+
+        from drover.asked import Asked
+        from drover.droverish import Ports
+
+        s, run, wrote = self.s, self.s.run, []
+        run.way, run.asked, run.fixed, run.width = s, Asked(run), None, 3
+
+        class Copy:  # a key of `Asked.lent`, which a SimpleNamespace cannot be
+            over, flying, write = False, {"p/a": None}, staticmethod(wrote.append)
+            proc = SimpleNamespace(spec=SimpleNamespace(host="windows"))
+
+        copy = Copy()
+        s.more_ports = True
+        run.asked.ask(copy, Ports(2, "x"), None)  # asked of the first, which does not answer
+        self.assertEqual(s.link.sent, [{"t": "ports", "a": 1, "n": 2}])
+        s.leave()
+        run.asked.ask(copy, Ports(3, "y", "a"), "p/a")  # while there is none
+        second = self.Link()
+        s.arrived(second)
+        run.asked.ask(copy, Ports(4, "z"), None)  # before it has welcomed the job
+        self.assertEqual([m for m in second.sent if m["t"] == "ports"], [])
+        s.back({"t": "welcome", "id": "J-7", "more_ports": True})
+        asked = [(m["a"], m["n"]) for m in second.sent if m["t"] == "ports"]
+        self.assertEqual(asked, [(1, 2), (2, 3), (3, 4)])
+        s.on_message({"t": "ports", "a": 2, "ports": [1, 2, 3]})
+        self.assertEqual(wrote, [{"ports": [1, 2, 3], "id": "y"}])
+        # Nobody waits for an answer to a request that was answered: what it gives goes back.
+        s.on_message({"t": "ports", "a": 2, "ports": [4, 5, 6]})
+        self.assertEqual(second.sent[-1], {"t": "ports_back", "ports": [4, 5, 6]})
 
     def test_what_ends_meanwhile_is_not_among_what_it_holds(self):
         self.s.leave()

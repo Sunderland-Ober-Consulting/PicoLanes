@@ -1,6 +1,6 @@
 # Droverish: the process interface
 
-**Version 0.40.** See [README.md](README.md) for status, for what works, and for open points.
+**Version 0.41.** See [README.md](README.md) for status, for what works, and for open points.
 
 This is what a process does to take part in a job as more than one unit. A process that does not
 speak it is a plain process and needs none of this ([job-file.md](job-file.md), section 2).
@@ -48,9 +48,10 @@ To the process:
 | `done` | from the process | The unit named has ended: `result`, and for a failure `msg` and `at`; `cases` if it has test cases; `out` and `cpu` as section 4a says |
 | `progress` | from the process | How far the unit named is: `n` work items done, out of `of` (section 4c). It may carry `cpu`, the CPU seconds the unit has used so far (section 4a) |
 | `log` | from the process | Output of the unit named, in `text`, sent while the unit runs (section 4a) |
+| `ports` | from the process, and back | How many TCP ports it asks for, and the answer: those it has (section 4d). Since version 0.41 |
 
 - **A line's kind is the one of these keys it holds:** `units`, `listed`, `run`, `done`, `progress`,
-  `log`. No line holds two of them, and no key means two things.
+  `log`, `ports`. No line holds two of them, and no key means two things.
 - **Each protocol line is written whole, in one write, and flushed at once.** A process that writes
   from several threads writes its protocol lines one at a time. A line left in a buffer looks to
   Drover like a unit that hangs.
@@ -65,8 +66,8 @@ To the process:
 - A receiver ignores fields it does not know.
 - **A line that breaks these rules** is reported. In a `units` or `done` line it is an error of
   the job (exit code 2). A `log` line with no `text` or for a unit that is not running, a
-  `progress` line whose `n`, `of` or `cpu` is not a number, 0 or more, a line of no kind named
-  here, and a `units` or `listed` line after `listed` decide no result: a run warns of each,
+  `progress` line whose `n`, `of` or `cpu` is not a number, 0 or more, a `ports` line that section 4d
+  does not allow, a line of no kind named here, and a `units` or `listed` line after `listed` decide no result: a run warns of each,
   once for each process and kind, and takes nothing from it. `try` reports each of them
   (section 6).
 - A process given a name it did not list answers `done` for that name with the result `error`.
@@ -245,6 +246,35 @@ A unit that cannot be made small may say how far it is:
 - Drover keeps the latest line only. A few lines a second are plenty.
 - A new attempt starts again from nothing.
 - This is no reason for long units. A unit over about 30 s is still worth splitting (section 4).
+
+## 4d. Ports asked for while it runs
+
+A process may ask for TCP ports on 127.0.0.1 whenever it needs them, as many as it needs (since version
+0.41). It is for a program that starts servers as it goes, several ports for each; a process that wants
+one port for its whole run has it with no asking by `"port": true` (job-file.md section 6g).
+
+```
+@drover {"ports":6,"id":"c1","unit":"build a"}
+@drover {"ports":[7712,7713,7714,7715,7716,7717],"id":"c1"}
+@drover {"ports":null,"id":"c1","why":"6 port(s) were asked for, and fewer are free in 7700-7999"}
+```
+
+- **The first line is the process's. Drover answers on its standard input** with one of the other two.
+  `ports` is a whole number from 1 to 1000. `id`, a string or a whole number, comes back as it was sent,
+  and tells the answers of several requests apart: an answer may come between `run` lines, and after
+  that of a later request. So a process that waits for one goes on reading its standard input.
+- **All or none,** and at once: nothing waits for a port to come free. They need not be consecutive.
+- **With `unit`, a unit that runs in the process, they are its own until its `done`.** Without it, they
+  are the process's until it has ended, and so are a unit's that Drover cuts short.
+- **No two processes under one Warden have the same port at once,** whichever job they are of, and none is
+  one that a `"port": true` has given. As there, a port is free when it is given, and nothing keeps a program
+  outside PicoLanes from taking it first. A run alone picks them by itself, and knows nothing of other
+  runs.
+- **`null` has a `why`:** too few are free, the line is not as this section says, the unit does not run
+  there, the process is inside WSL, or Warden is older than release 0.41.0.
+- **An older Drover does not answer.** It warns of a line it does not know. A process therefore looks at
+  `DROVER_SPEC` before it asks (README.md, "Versions"). Our modules do, and have a call for it: `unit.ports(n)`
+  raises, or in Node.js rejects with, `NoPorts` where there are none.
 
 ## 5. What Drover does
 

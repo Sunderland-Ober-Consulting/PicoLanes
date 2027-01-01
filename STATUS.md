@@ -7,7 +7,7 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## Where things stand
 
-- **The spec is at version 0.40; the newest release is `spec-0.40.0`.** `spec/CHANGES.md` says
+- **The spec is at version 0.41; the newest release is `spec-0.41.0`.** (Not tagged yet: "In hand". The newest tag is `spec-0.40.0`.) `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.40.0..` lists what is committed since.
 - **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: every tag up to `spec-0.40.0`, and `main` at `2236410`.
   `git log origin/main..` lists what is not pushed.
@@ -55,13 +55,17 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## In hand
 
+- **Built, and not released: a process asks for `n` ports in Droverish while it runs** (the owner, 2027-01-01, "Build it first"; `spec/droverish.md` section 4d,
+  `topics/ports.md` section 1a), Drover's, Warden's and both modules'. The tree names release 0.41.0 already, since a process goes by the version to know whether it is answered; **there is no tag
+  `spec-0.41.0` yet.** Its check has whole runs, so it waits for the owner's word, and the machine's Warden gives such ports once it is of that release. The session's choices not seen by the owner are in `topics/ports.md` section 2.
 - **tbbroker becomes a Python program of this repository** (the owner, 2027-01-01; `topics/broker.md`): a process of its own, with its own
   protocol, and Warden offers the same brokerage in its messages. Nothing is built. **Not yet read by the owner:** that file's text. The four choices of its
   section 3 that were put to the owner stand ("I confirm your 4 choices"); the order of the slices and the names of the messages were shown and not remarked on.
   All that the broker offers goes through Warden, slots and ports too.
   The session's own, new and not read: `for` in the broker's `lease`, without which `release` would not end a lease taken through Warden, and that Warden gives none under today's `tbbroker.exe`.
   Several ports for a lease and for a copy are needed (the owner); their form in section 3a is the session's.
-  A process is to ask for `n` ports in Droverish and be answered (the owner), and how a compiler is told them is the owner's; this needs no broker and can be built first.
+  How a compiler is told its ports is the owner's.
+  The broker goes on giving desktops, slots and ports by its own protocol, until everything uses Drover (the owner).
   **Not decided:** the broker's range of ports; where the twinBASIC sources go, which tblaunch compiles in. stride's `tools/run_launch.py` has to take a broker that is not named `tbbroker.exe` before the service changes.
 - **In release 0.40.0** (the owner, 2027-01-01, "Build it" and "Make the release"), Drover's alone: **a plain process's unit has its peak memory in `result.json`** (`spec/running.md` section 4),
   `peak_process` and `peak_tree`, in bytes. A project no file here names asked for it. Of the session's own choice: the names, bytes,

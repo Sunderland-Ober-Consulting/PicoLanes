@@ -10,6 +10,8 @@ is the owner's (2027-01-01, `owner-decisions.md`, "Services"), and so are four p
 - The broker is maintained here, as part of the Python code, and no longer as a twinBASIC program.
 - It runs as a process of its own, not inside Warden.
 - Its own protocol stays, and **Warden offers the same brokerage in its own messages.**
+- **Its own protocol goes on giving all three, desktops, slots and ports,** to the applications that speak it, which will be for
+  some time. It is retired in the long run, once everything uses Drover.
 
 ## 2. The slices, in the order to build them
 
@@ -81,27 +83,10 @@ its desktop, a port, `hold`, `release`, the queue and the status. No temporary f
 ## 3a. Several ports
 
 **Needed** (the owner, 2027-01-01): a twinBASIC IDE and its compiler talk over WebSockets on TCP, and each compiler has several.
-**Decided** (the same day): a process that speaks Droverish asks for `n` ports while it runs and is answered; what it does with them,
-and how a compiler is told them, is the owner's. The form below is the session's proposal.
 
-```
-@drover {"ports":6,"id":"c1","unit":"build a"}
-@drover {"ports":[7712,7713,7714,7715,7716,7717],"id":"c1"}
-@drover {"ports":null,"id":"c1","why":"6 ports were asked for, and fewer are free in 7700-7999"}
-```
-
-- **The first line is the process's, on standard output; the answer comes on its standard input,** between `run` lines, and is told by
-  its `id`. Several may be asked for at once.
-- **All or none, and no waiting:** the process decides whether to ask again. They are not promised to be consecutive, and are free when
-  given, not kept from a program outside PicoLanes, as a `port` is today.
-- **Held until the unit named is done,** or with no `unit` until the copy has ended.
-- **From Warden's range, and not the broker's.** Drover asks Warden in a message of its own, and a run alone picks them itself. So it works on
-  Linux and with no broker, and needs none of the slices of section 2. `"port": true` stays as it is, from the same range.
-- **A Drover of before answers nothing** and warns of a line it does not know, so a process looks at `DROVER_SPEC` first. Under an
-  older Warden the answer is `null` with the reason, and so it is for a WSL process, which has no `port` today either.
-- **Our modules** get a call for it: `unit.ports(n)` in Python and in Node.js.
-- **How many a compiler wants:** it binds 6 and the IDE's page server 1, by tbLauncher's `REPORT.md` (read, not measured here; an early
-  BETA, 0.15.995), each at port 0, which takes what Windows gives.
+**In Droverish this is built, in release 0.41.0,** from Warden's range and with no broker: `spec/droverish.md` section 4d and
+[ports.md](ports.md) section 1a. How a compiler is told its ports is the owner's. By tbLauncher's `REPORT.md` (read, not measured
+here; an early BETA, 0.15.995) a compiler binds 6 and the IDE's page server 1, each at port 0, which takes what Windows gives.
 
 **In the broker's own protocol and in Warden's `lease`,** `ports` is a count and its answer a list; the broker's `port: true` stays as it is
 and is one port. All or none there too (`no-port`). The broker's 200 ports are few for that, and on this machine they lie inside what

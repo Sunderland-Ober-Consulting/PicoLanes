@@ -949,6 +949,102 @@ class Lines(Case):
         self.assertNotIn("p/b", out.runner.units)
 
 
+class AskedPorts(Case):
+    """Ports that a process asks for as it runs (spec/droverish.md section 4d): from Warden, and in
+    a run alone picked by Drover itself."""
+
+    def go(self, process, **kw):
+        job = self.v.job([{"name": "p", "run": [sys.executable, "-c", "pass"]}])
+        out = self.v.run(job, {"p": process}, **kw)
+        self.assertEqual((out.code, out.record["errors"]), (0, []), out.said)
+        return out
+
+    @staticmethod
+    def answers(out):
+        return {m["id"]: m for c in out.launcher.copies for _, m in c.got if "ports" in m}
+
+    SAYS = {
+        "a": [{"ports": 6, "id": "a", "unit": "a"}, {"ports": 1, "id": "kept"}],
+        "b": [{"ports": 2, "id": 7, "unit": "b"}],
+    }
+
+    def test_warden_gives_them_until_the_unit_is_done_or_the_copy_over(self):
+        welcome = {"welcome": {"more_ports": True}}
+        out = self.go(Script(["a", "b"], secs=2.0, says=self.SAYS), warden=welcome)
+        self.assertEqual(
+            self.answers(out),
+            {
+                "a": {"ports": list(range(7700, 7706)), "id": "a"},
+                "kept": {"ports": [7706], "id": "kept"},
+                7: {"ports": [7707, 7708], "id": 7},
+            },
+        )
+        back = [m["ports"] for _, m in out.warden.sent("ports_back")]
+        self.assertEqual(back, [list(range(7700, 7706)), [7707, 7708], [7706]])
+        self.assertEqual(out.runner.ports_held(), [])
+        self.assertEqual(out.record["warnings"], [])
+
+    def test_a_warden_from_before_gives_none_and_is_not_asked(self):
+        out = self.go(Script(["a"], says=self.SAYS))
+        self.assertEqual(out.warden.sent("ports"), [])
+        for answer in self.answers(out).values():
+            self.assertIsNone(answer["ports"])
+            self.assertIn("of a release that gives none", answer["why"])
+
+    def test_alone_no_two_that_run_have_the_same(self):
+        out = self.go(Script(["a", "b"], secs=2.0, slots=2, says=self.SAYS), warden=False)
+        got = [port for m in self.answers(out).values() for port in m["ports"]]
+        self.assertEqual((len(got), len(set(got))), (9, 9), got)
+        self.assertEqual(out.runner.ports_held(), [])
+
+    def test_ports_that_come_once_the_unit_is_done_go_back(self):
+        # The process asked, and did not wait: the answer is for nobody.
+        def late(clock, warden):
+            warden.on_ports = lambda msg: clock.after(
+                1.0, lambda: warden.post({"t": "ports", "a": msg["a"], "ports": [7700]})
+            )
+
+        says = {"a": [{"ports": 1, "id": 1, "unit": "a"}]}
+        welcome = {"welcome": {"more_ports": True}}
+        script = Script(["a", "b"], secs={"a": 0.5, "b": 3.0}, says=says)
+        out = self.go(script, warden=welcome, script=late)
+        self.assertEqual(
+            self.answers(out), {1: {"ports": None, "id": 1, "why": "the unit is over"}}
+        )
+        self.assertEqual([m["ports"] for _, m in out.warden.sent("ports_back")], [[7700]])
+
+    def test_those_of_a_unit_cut_short_are_kept_until_its_copy_is_over(self):
+        # `a` is ended at its limit, and its process is given 20 s to leave, of which it takes 5.
+        job = self.v.job(
+            [{"name": "p", "leave": 20, "run": [sys.executable, "-c", "pass"]}], version="0.19"
+        )
+        says = {"a": [{"ports": 2, "id": 1, "unit": "a"}]}
+        script = Script([{"name": "a", "wall": 3}], secs=60.0, leaves=5.0, says=says)
+        out = self.v.run(job, {"p": script}, warden={"welcome": {"more_ports": True}})
+        self.assertEqual(out.record["units"][0]["result"], "error", out.said)
+        ((asked, _),) = out.warden.sent("ports")
+        ((back, msg),) = out.warden.sent("ports_back")
+        self.assertEqual(msg["ports"], [7700, 7701])
+        self.assertGreaterEqual(back - asked, 7.9)
+
+    def test_a_line_that_cannot_be_granted_is_answered_and_warned_of(self):
+        says = {"a": [{"ports": 0, "id": 1}, {"ports": 1, "id": 2, "unit": "b"}, {"ports": 1}]}
+        out = self.go(Script(["a", "b"], says=says), warden=False)
+        got = self.answers(out)
+        self.assertEqual(sorted(got), [1, 2])  # one with no `id` cannot be
+        self.assertIn("a whole number from 1 to 1000, not 0", got[1]["why"])
+        self.assertEqual(got[2]["why"], "unit b is not running there")
+        self.assertEqual(len(out.record["warnings"]), 2, out.record["warnings"])
+
+    def test_a_process_inside_wsl_is_given_none(self):
+        job = self.v.job([{"name": "p", "host": "wsl", "run": ["true"]}])
+        out = self.v.run(job, {"p": Script(["a"], says=self.SAYS)}, warden=False)
+        self.assertEqual(
+            {m["why"] for m in self.answers(out).values()},
+            {"a process inside WSL is given no port"},
+        )
+
+
 class ReadyIndex(Case):
     """The index of ready units, kept by hand as units change state (RU12, DR-5), against the
     plain rule worked out afresh over every unit, after every pass that brings it up to date

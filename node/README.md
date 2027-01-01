@@ -23,6 +23,9 @@ if (process.argv.includes('--drover')) {
   case inside the unit.
 - A unit listed with `after: 'all'` runs last, whatever the others' results, and finds them in
   `unit.results`, an object of name to result.
+- A unit that needs TCP ports asks with `await unit.ports(n)`, which gives an array of `n`, its own until it is
+  done or, with `{ keep: true }`, the process's until it ends; it rejects with a `NoPorts` that says why
+  there are none ([../spec/droverish.md](../spec/droverish.md) section 4d).
 - A unit that cannot be made small says how far it is with `unit.progress(done, of, text)`. Call
   it as often as is handy: at most a few lines a second are sent.
 - Do not start a child with `stdio: 'inherit'`: standard input carries the protocol. The default,

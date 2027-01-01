@@ -36,6 +36,22 @@ and other sessions".
   or in a `cwd` names nothing: those are read before a copy has a port. `port` is a reserved
   parameter name. The checker refuses `port` on a WSL process.
 
+## 1a. Ports asked for while a process runs
+
+**In release 0.41.0** (the owner, 2027-01-01: "As long as a process talking droverish can ask for `n` ports and get a result back, I'll
+handle it from there", then "Build it first"). What a process sees is `spec/droverish.md` section 4d.
+
+- **Drover** (`drover/asked.py`, `Asked`): who asked and waits, and what each copy has. A unit's go back at its `done`; all of a copy's
+  go back once it is over, so those of a unit cut short are not given to another while its copy may still use them.
+- **Warden** (`server.py`, `_more_ports`, `_ports_back`): the same range, table and search as for `hello`. The job's Drover sends
+  `ports` (`a`, its number for the request, and `n`) and has `ports` back (`a`, and `ports` or `why`); `ports_back` returns some.
+  `more_ports` in `welcome` says that a Warden can. What is not returned is free with the job.
+- **As Wardens are swapped** the job's `resume` names these ports with its others. A request that the first did not answer is
+  put to the second, after its `welcome`; the first answers none once it has said `moving`, or two Wardens could give for one request.
+- **Alone,** and in `drover try`, they are picked from the default range, past those the run has.
+- **The modules take an answer as it is read,** and not in the loop that reads `run` lines: with one unit at a time that loop is
+  in the very unit that waits.
+
 ## 2. The session's choices
 
 They stand (the owner, 2026-12-13, `owner-decisions.md`, "The session's choices up to release 0.20.0 stand").
@@ -47,6 +63,10 @@ They stand (the owner, 2026-12-13, `owner-decisions.md`, "The session's choices 
 - A job that wants more ports than are free is refused, and does not wait for them.
 - Not for a WSL process.
 - Warden's state does not show a job's ports.
+
+**Of release 0.41.0, put to the owner before "Build it first":** the form of the lines, all or none with no waiting, until the unit's
+`done` or the copy's end, from Warden's range. **Not seen by the owner yet:** the most for one line, 1000; that `try` takes a
+wrong `ports` line for an error and a run warns of it; the names `keep` and `NoPorts` in the modules, and that too few ports raise there.
 
 ## 3. Open
 
