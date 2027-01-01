@@ -149,6 +149,11 @@ class Judge(unittest.TestCase):
         self.assertFalse(self.judge(code=1, output="FAIL\n")["passed"])
         self.assertFalse(self.judge(code=3)["passed"])
 
+    def test_the_quick_steps_come_before_the_whole_runs_and_none_is_lost(self):
+        names = [s["name"] for s in release.STEPS]
+        self.assertEqual(names[:4], ["linux", "sim", "node", "lookout"])
+        self.assertEqual(names[4:], ["tests-1", "tests-2", "plain", "skew"])
+
     def test_the_linux_step_is_judged_as_a_run_of_the_tests(self):
         # The review of 0.29.0, SW-6 (owner, 2026-12-27, "A step in release-check"): no step held
         # a release to Linux.

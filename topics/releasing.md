@@ -55,24 +55,25 @@ A release replaces the previous release's account in these files; it does not ad
 `bin\release-check.cmd` refuses a tree with anything not committed or not tracked, so the release
 commit comes first. `python/tests/runs.csv` is left out, there and in `release-tag`: the check's
 own runs add their lines to it, which the session commits after the tag (the owner, 2026-12-28,
-"Ignore runs.csv there"). Then, one after another, stopping at the first that fails:
+"Ignore runs.csv there"). Then, one after another, stopping at the first that fails, **the quick ones first** (the owner,
+2027-01-01: "Quick steps first"; a fault that the Linux step found had cost two whole runs before it):
 
-1. `bin\tests.cmd`, twice (the owner, 2026-12-11: two clean runs in a row);
-2. `bin\tests.cmd --plain`, when it is due: when no earlier passing check ran it with the same
-   `windows` line of `bootstrap.txt`, `suite.py`, `lanes.py`, `tests.job.json` and `plain.job.json`
-   (`--plain` runs it anyway);
-3. **Linux:** `bin/tests` in the clone in WSL, `/root/lanes-trial`, reset to the commit checked,
+1. **Linux:** `bin/tests` in the clone in WSL, `/root/lanes-trial`, reset to the commit checked,
    fetched from this checkout, under its venv `/root/lanes-venv`, as root (the owner, 2026-12-27:
    "A step in release-check"; `topics/linux.md` section 3). It passes when the run ends with
    `PASS` and names no `ResourceWarning`; its skips are the tests that are Windows' alone, not
    judged one by one. The venv has a ninja of 1.13 beside its Python (`pip install "ninja>=1.13,<1.14"`, 2026-12-31);
    without it the two tests with a real ninja skip, and nothing says so. It holds the Python floor of 3.12 there, as the Windows runs hold 3.13 and 3.14;
-4. `--sim` and `--node`;
-5. `--skew`: this tree against every release from the floor that `python/tests/skew.txt`
+2. `--sim` and `--node`;
+3. Lookout's job, by this checkout's Drover under a Warden of its own (budget 4, a pipe of its
+   own), stopped after: the machine's Warden is not touched;
+4. `bin\tests.cmd`, twice (the owner, 2026-12-11: two clean runs in a row);
+5. `bin\tests.cmd --plain`, when it is due: when no earlier passing check ran it with the same
+   `windows` line of `bootstrap.txt`, `suite.py`, `lanes.py`, `tests.job.json` and `plain.job.json`
+   (`--plain` runs it anyway);
+6. `--skew`: this tree against every release from the floor that `python/tests/skew.txt`
    names, both ways (`skew.py`; the owner, 2026-12-14: "Every tag from a floor"). The floor is
-   raised, at the owner's word, when no project pins a release below it;
-6. Lookout's job, by this checkout's Drover under a Warden of its own (budget 4, a pipe of its
-   own), stopped after: the machine's Warden is not touched.
+   raised, at the owner's word, when no project pins a release below it.
 
 Every run has `DROVER_TEST_WSL=1`, so the test that starts WSL runs. A step fails on a nonzero
 exit, a run that does not end with `PASS`, a skip that is not in `release.ALLOWED` (today only
@@ -89,7 +90,8 @@ they are pruned. If the tree changes while it runs, the check fails.
 ## How
 
 1. `bin\release-bump.cmd X.Y.Z`, then the prose above, by hand.
-2. `bin\tests.cmd` for daily confidence, as ever; then the release commit.
+2. `bin\tests.cmd` for daily confidence, as ever, and the new tests on Linux too ([testing.md](testing.md), "A part of the
+   tests on Linux before a commit"); then the release commit.
 3. `bin\release-check.cmd`. Its output is the record; read the end, and the step that failed if
    one did. A fault found is mended in a new commit, and the check is run again.
 4. `bin\release-tag.cmd X.Y.Z TITLE`: the message is `Release X.Y.Z: TITLE` and the check's

@@ -12,12 +12,11 @@ not here: topics/releasing.md.
 
 The check (the owner, 2026-12-14, "Run it all itself"; the review of 0.17.2, TE6) refuses a tree
 with anything not committed, then runs, one after another and stopping at the first that fails:
-the Python tests twice, the plain run when it is due, the Linux tests in the clone in WSL at the
-commit checked, the simulator's and Node's tests, the tree against every release from a floor
-(skew.py), and
-Lookout's job under a Warden of its own. Every run has `DROVER_TEST_WSL=1`, so the test that
-starts WSL runs; a skip other than those in ALLOWED fails the check ("Run WSL, allow alias"), as
-does a `ResourceWarning` anywhere in what a run kept. The record is
+the Linux tests in the clone in WSL at the commit checked, the simulator's and Node's tests,
+Lookout's job under a Warden of its own, the Python tests twice, the plain run when it is due,
+and the tree against every release from a floor (skew.py). Every run has `DROVER_TEST_WSL=1`, so
+the test that starts WSL runs; a skip other than those in ALLOWED fails the check ("Run WSL,
+allow alias"), as does a `ResourceWarning` anywhere in what a run kept. The record is
 bootstrap/checks/<tree>.json, keyed by the tree's hash, with each run's whole output beside it;
 the tag carries its summary in its message ("Tag message + file").
 """
@@ -393,15 +392,17 @@ def run_linux(commit, out):
         return code, f.read()
 
 
+# The quick ones first, so that what they find costs minutes and not the whole runs before them
+# (the owner, 2027-01-01: "Quick steps first").
 STEPS = [
-    {"name": "tests-1", "kind": "suite", "words": []},
-    {"name": "tests-2", "kind": "suite", "words": []},
-    {"name": "plain", "kind": "suite", "words": ["--plain"]},
     {"name": "linux", "kind": "linux", "words": []},
     {"name": "sim", "kind": "suite", "words": ["--sim"]},
     {"name": "node", "kind": "suite", "words": ["--node"]},
-    {"name": "skew", "kind": "suite", "words": ["--skew"]},
     {"name": "lookout", "kind": "lookout", "words": []},
+    {"name": "tests-1", "kind": "suite", "words": []},
+    {"name": "tests-2", "kind": "suite", "words": []},
+    {"name": "plain", "kind": "suite", "words": ["--plain"]},
+    {"name": "skew", "kind": "suite", "words": ["--skew"]},
 ]
 
 

@@ -900,7 +900,8 @@ accident, add one line "replaces the choice of DATE to ...".
   runs** (the same day): "As long as a process talking droverish can ask for `n` ports and get a result back, I'll handle
   it from there." **That is built before the broker** ("Build it first"), **with 32 ports at most for one request** ("The compiler uses <10"). **Release 0.41.0 is
   tagged with no complete check** ("Tag it as it is"), for that release: the check had stopped at a test's own fault, and the
-  owner had the one test run again and not the whole ("Do not re-run all tests, only the failed ones please"). **The broker goes on giving its three services,
+  owner had the one test run again and not the whole ("Do not re-run all tests, only the failed ones please"). **The release
+  check runs its quick steps first** since (the same day, "Quick steps first"): Linux, the simulator, Node and Lookout, then the whole runs and skew. **The broker goes on giving its three services,
   desktops, slots and ports, by its own protocol** (the same day): "the broker still has to work with legacy applications
   that speak its protocol ... In the long run, the broker protocol will be retired as everything uses drover. But that will take
   some time still."
