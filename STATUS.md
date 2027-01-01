@@ -8,11 +8,11 @@ owner's decisions in `topics/owner-decisions.md`.
 ## Where things stand
 
 - **The spec is at version 0.40; the newest release is `spec-0.40.0`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.39.0..` lists what is committed since.
-- **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: every tag up to `spec-0.39.0`, and `main` at `c543308`.
+  which release of Warden each feature needs. `git log spec-0.40.0..` lists what is committed since.
+- **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: every tag up to `spec-0.39.0`, and `main` at `11e472a`; `spec-0.40.0` is not.
   `git log origin/main..` lists what is not pushed.
-- **The machine's Warden runs 0.38.0** (process 31632, since 2027-01-01 13:32, by `--replace` under two jobs; the owner, "Reload the warden"), and with it the order "least".
-  0.37.0 and 0.39.0 are there too, the last three kept; 0.39.0 is installed since 2027-01-01 and taken up by the next run that finds the Warden idle (`bin\warden.cmd --installed`; `topics/installed-warden.md`). The history as it was before 0.34.2 is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
+- **The machine's Warden runs 0.39.0** (process 18472, since 2027-01-01 14:32, taken up by a run that found the one before idle), and with it the order "least" of 0.38.0.
+  0.38.0 and 0.40.0 are there too, the last three kept; 0.40.0 is installed since 2027-01-01 and taken up by the next run that finds the Warden idle (`bin\warden.cmd --installed`; `topics/installed-warden.md`). The history as it was before 0.34.2 is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
   deleted at the owner's word, once 0.34.2 or later has run for some days. Warden has the defaults for what its settings do not name: the
   brake (14, 13 and 2 s) and `wall`, 2 hours. A swap under running jobs is `bin\warden.cmd --replace`, each use the
   owner's word (`topics/replace-under-jobs.md`): done seventeen times to 2027-01-01, with up to twelve
@@ -24,6 +24,8 @@ owner's decisions in `topics/owner-decisions.md`.
   z80js-10 and two projects no file here names. **Of 0.39.0** on 2027-01-01 those with a session open were told, all but stride-42 and one of the unnamed, with the word that its tag was not on GitHub yet.
   It is there since, and **the owner tells the sessions of that, and the rest of them** ("I'll let other sessions know myself"): nothing is left to send. tbdocs-12 was not told ("Not this time"); tbdocs-11 had been
   told that 0.37.0 is the newest. Whether the docs site is told of each release is not decided: ask each time. Of 0.38.0, Warden's alone, they were told only the rule for names ("In hand").
+  **Of 0.40.0** on 2027-01-01 PELoader-10, tbLauncher-10, tbIDEAutomation-10, z80js-11, z80js-10 and one of the unnamed, the one that asked for it, were told, with the word that its tag was not on GitHub yet; stride-42 and the
+  other unnamed one had no session open, and tbdocs-12 was not told.
   Whether they are told of a push too is asked each time: yes for 0.34.2, 0.34.3, 0.35.0 and 0.36.0, no for 0.34.1 and 0.37.0. tbSkiaSVGInterop and VideoCreator had no session open since 0.29.5.
   Whether a notice was read is not known, and a session's name passes to a new one as it is cleared, so a notice is written
   to stand on its own.
@@ -55,7 +57,9 @@ owner's decisions in `topics/owner-decisions.md`.
 
 - **In release 0.40.0** (the owner, 2027-01-01, "Build it" and "Make the release"), Drover's alone: **a plain process's unit has its peak memory in `result.json`** (`spec/running.md` section 4),
   `peak_process` and `peak_tree`, in bytes. A project no file here names asked for it. Of the session's own choice: the names, bytes,
-  the largest of a unit's tries, each put to the owner before "Build it".
+  the largest of a unit's tries, each put to the owner before "Build it". Not yet read by the owner: the text of section 4 on committed memory, the lines in `spec/limits.md` and `spec/README.md`, and
+  a test made less strict, `test_warden.Watching.test_the_monitor_keeps_the_state_by_the_batches` (more than one batch, where it wanted more than four of the usual five), which had stopped the release's first check
+  (`bootstrap/kept/20270101-143917-14004`). Tried on small processes only, no build of several GB.
 - **What holds long jobs back** (the owner, 2027-01-01, "Look at that"; `topics/long-jobs.md`): some 60% of their time is the queue for a machine that is full, and no more than 4% could be won by using it better.
   **In release 0.38.0, Warden's alone** (the owner, "Make the release"): **the job with the least left to do is served first,** by times that are not in doubt (section 5 there; the owner, "Go ahead with your work."), 8% sooner by the
   week's runs replayed. `order` in `warden.json` goes back. The session's three choices in it stand (the owner, 2027-01-01, "They stand"; `topics/owner-decisions.md`). The machine has it since 2027-01-01 13:32. **To be compared about 2027-01-08** ("What to do first"). If a long job seems stuck behind small ones before that, the owner says its name.
@@ -154,7 +158,7 @@ owner's decisions in `topics/owner-decisions.md`.
 - **The projects' Linux runs inside WSL go alone, outside Warden** (seen 2026-12-28: z80js's vitest and pe-ci's
   `batch/linux.job.json`), and the machine's Warden sees them only as load. A Linux Drover there as a client of the Windows
   Warden is held by the owner. Telling those sessions of their load was offered, and the owner chose tests that are robust to load instead.
-- **The WSL clone** (`/root/lanes-trial`) is at the commit the last release check checked, `69b4063` by the check's record. The check resets
+- **The WSL clone** (`/root/lanes-trial`) is at the commit the last release check checked, `caabd75` by the check's record. The check resets
   it; reset it by hand before a Linux run of one's own.
 - **The LLVM cache service at two threads and two lanes** (`lease-v6-t2-2`) was seen on 2026-12-31 held by two projects'
   jobs at once, its two lanes counted. How well it served them was not looked at.
