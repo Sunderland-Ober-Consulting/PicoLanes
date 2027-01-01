@@ -833,7 +833,7 @@ file is right.* Built so, as version 0.43 (`spec/job-file.md` section 6i).
 - Both can be live on this machine at once while projects move over; Warden's slot numbers are outside
   tbbroker's range.
 - A port, where a unit asks for one, is brokered the same way.
-- That desktops made outside the app can be used by a session's processes is seen since (`broker.md` section 5).
+- That desktops made outside the app can be used by a session's processes is seen since (2027-01-01).
 
 ## 6. Progress and the account
 

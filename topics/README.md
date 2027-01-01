@@ -40,8 +40,8 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
 - [llvm-cache.md](llvm-cache.md): twinBASIC's LLVM cache server and the holder that keeps
   it as a service.
 - [tbbroker.md](tbbroker.md): the twinBASIC broker that this repository's took the place of: an inventory.
-- [broker.md](broker.md): that broker as a Python program of this repository, and brokerage in
-  Warden's messages: decided, both built, and Drover's `desktop`, in release 0.43.0; the service removed, and any broker used, in 0.44.0; its section 5 says what is next.
+- [broker.md](broker.md): the broker of desktops, slots and ports, in Python, and its leases through Warden and
+  Drover: what was decided, how it is built and why, and what is not tried.
 - [ports.md](ports.md): a TCP port for each copy of a process that asks, from Warden's range,
   held for the job's run; and as many as a process asks for while it runs.
 - [chain-order.md](chain-order.md): the order within a job by chain length, and the window

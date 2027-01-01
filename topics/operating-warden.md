@@ -66,6 +66,20 @@ It runs outside the Claude app, so it stays up when the app closes.
 - **Tests and trials never touch it.** They run a Warden on a pipe of their own (`--pipe`, or
   `WARDEN_PIPE`), which uses no settings file and keeps no history; `--history FILE` gives a trial one.
 
+## The broker
+
+It gives private desktops, slots and ports ([broker.md](broker.md)). The machine's Warden has it started as it starts itself, and says in `warden.log` which one it found: `the broker is 1.0 PicoLanes X.Y.Z`,
+or `another program's, and is used`.
+
+- **What it has given out:** `bin\broker.cmd status`, one line of JSON.
+- **`bin\broker.cmd stop` ends whichever broker serves the pipe, and voids every lease,** also those of IDEs started outside Warden: as `--abort`, not without the owner's word. It is started again at the next
+  lease asked of Warden.
+- **Its log is `%LOCALAPPDATA%\tbbroker\tbbroker.log`, and a session of the Claude app reads an old copy of it there,** the app's own, which ends on 2026-12-23. Read it by a process started through WMI that
+  writes what is wanted into `%TEMP%`. Look for `FAULT` and `took no reply`.
+- **A Warden and a broker together are switched** by `bootstrap\switch-warden.ps1`, which the owner runs in a terminal (not in git; `-Release`, its default the release to switch to, is to be set for each). It stops
+  Warden once its jobs are over, asks the broker to stop and starts both. From 0.44.0 on a new Warden sees to an idle older broker by itself, so a plain restart or `--replace` will do.
+- **A trial** has a broker of its own: `bin\broker.cmd start --pipe NAME --prefix TEXT --log none`. A trial Warden asks the usual one all the same; a test sets `server.brokerage.pipe`.
+
 ## A trial with a Warden of its own
 
 For anything that is to be tried on real programs without the machine's Warden. In PowerShell:

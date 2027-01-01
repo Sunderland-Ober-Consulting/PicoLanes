@@ -8,8 +8,8 @@ owner's decisions in `topics/owner-decisions.md`.
 ## Where things stand
 
 - **The spec is at version 0.44; the newest release is `spec-0.44.0`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.42.0..` lists what is committed since.
-- **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: every tag up to `spec-0.43.0`, and `main` at `3cf2bbc`.
+  which release of Warden each feature needs. `git log spec-0.44.0..` lists what is committed since.
+- **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01 at the handover: every tag up to `spec-0.44.0`, and `main` at `fa491a0`.
   `git log origin/main..` lists what is not pushed.
 - **The machine's Warden runs 0.44.0** (process 50672, since 2027-01-01 21:14, by the owner's run of `bootstrap\switch-warden.ps1`), **and the broker is this repository's of that release** (process 20408, ports 7100 to 7599), which Warden has started as it starts itself. It serves the jobs evenly and with no `boost`, and gives ports to a process that asks.
   0.42.0 and 0.43.0 are there too, the last three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`). The history as it was before 0.34.2 is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
@@ -17,14 +17,13 @@ owner's decisions in `topics/owner-decisions.md`.
   brake (14, 13 and 2 s) and `wall`, 2 hours. A swap under running jobs is `bin\warden.cmd --replace`, each use the
   owner's word (`topics/replace-under-jobs.md`): done nineteen times to 2027-01-01, with up to twelve
   jobs, in 1.2 to 3.1 s but for the one to 0.38.0, 4.1 s, whose first start gives the history a column, and the one to 0.34.1, 4.6 s; why was not looked into, and the next was quick again.
-- **Where the projects' pins stand,** read in their last commits on 2027-01-01 after 0.42.0 was pushed, none moved past 0.37.0 yet: `spec-0.37.0` in stride, tbIDEAutomation (`ext/PicoLanes`), twinBASIC-documentation and z80js; `spec-0.34.3` in
-  PELoader, whose checkout has 0.35.0, and in tbLauncher; `spec-0.29.2` in VideoCreator and tbSkiaSVGInterop. Each has GitHub's URL for its submodule, so it gets a tag only once the owner has
+- **Where the projects' pins stand,** read in their last commits on 2027-01-01 21:30, none past 0.37.0: `spec-0.37.0` in stride, tbIDEAutomation (`ext/PicoLanes`), twinBASIC-documentation and z80js; `spec-0.35.0` in
+  PELoader; `spec-0.34.3` in tbLauncher; `spec-0.29.2` in VideoCreator and tbSkiaSVGInterop. Each has GitHub's URL for its submodule, so it gets a tag only once the owner has
   pushed it. Moving a pin is each project's, at the owner's word there.
 - **What the projects were told.** Each release that is not Warden's alone is told to stride-42 (and not stride-10), PELoader-10, tbLauncher-10, tbIDEAutomation-10, z80js-11,
-  z80js-10 and two projects no file here names. Each such notice up to 0.41.0 is sent, and the tags it names are on
-  GitHub since: nothing is left to send, and **the owner tells the sessions of a push** ("I'll let other sessions know myself"). Who was told what on 2027-01-01: of 0.39.0 all with a session open but stride-42 and one of the unnamed; of 0.40.0 PELoader-10, tbLauncher-10,
-  tbIDEAutomation-10, z80js-11, z80js-10 and the unnamed one that asked for it; **of 0.41.0 tbLauncher-10 and one of the unnamed only** (the owner: "The only sessions that need to know"). 0.38.0 and 0.42.0 are Warden's alone: of the first they were told the rule for names ("In hand"), of the second nothing.
-  tbdocs-12 was told of none ("Not this time"), and tbdocs-11 that 0.37.0 is the newest. Whether the docs site is told of a release is not decided: ask each time.
+  z80js-10 and two projects no file here names. **0.44.0 is not told yet, to anybody** ("In hand"); what was to be sent before it is sent, and **the owner tells the sessions of a push** ("I'll let other sessions know myself"). Who was told what on 2027-01-01: of 0.39.0 all with a session open but stride-42 and one of the unnamed; of 0.40.0 PELoader-10, tbLauncher-10,
+  tbIDEAutomation-10, z80js-11, z80js-10 and the unnamed one that asked for it; **of 0.41.0 tbLauncher-10 and one of the unnamed only** (the owner: "The only sessions that need to know"). 0.38.0 and 0.42.0 are Warden's alone: of the first they were told the rule for names ("In hand"), of the second nothing. **Of 0.43.0** tbLauncher-10, tbIDEAutomation-10, PELoader-10, z80js-10 and z80js-11.
+  tbdocs-12 was told of none ("Not this time", of 0.43.0 too), and tbdocs-11 that 0.37.0 is the newest. Whether the docs site is told of a release is not decided: ask each time.
   Whether they are told of a push too is asked each time: yes for 0.34.2, 0.34.3, 0.35.0 and 0.36.0, no for 0.34.1, 0.37.0, 0.40.0 and since. tbSkiaSVGInterop and VideoCreator had no session open since 0.29.5.
   Whether a notice was read is not known, and a session's name passes to a new one as it is cleared, so a notice is written
   to stand on its own.
@@ -39,10 +38,11 @@ owner's decisions in `topics/owner-decisions.md`.
    whether Warden is up, which release it is, with what budget and which jobs. A
    `python/tests/runs.csv` changed and not committed holds the lines of runs since the last
    commit: commit it (below, "In hand").
-2. **Ask the owner what comes next: nothing is half done.** The next large work is **the broker in Python,** decided on 2027-01-01. The broker itself, Warden's messages and Drover's `desktop` are in release 0.43.0. Since then the service is removed and any broker used, in release 0.44.0 ("In hand"). Whatever comes next waits for
-   the owner's word; read `topics/broker.md` whole before it. Small questions that wait for an answer: whether the order `"least"` is taken out of the code,
+2. **Ask the owner what comes next: nothing is half done.** The broker, the large work of 2027-01-01, is whole, released and in use. Small questions that wait for an answer: whether the order `"least"` is taken out of the code,
    and whether the fault "is passed twice" is looked into (both "In hand"). Due, or waited for:
-   - **after some days of 0.42.0** (the machine's Warden since 2027-01-01 17:04), what a short job waits for its first lane now that it has no `boost`: `python -m warden.waits 72 --job PROJECT:JOB` in `python/`, against the days before. In the simulator short jobs ended 4 s later at most; on real work nothing was measured;
+   - **telling five sessions of 0.44.0,** once the owner says so ("Not now", 2027-01-01; its tag is on GitHub), and stride once it has a session ("In hand");
+   - **after some days of the new broker,** how the projects do on it ("In hand");
+   - **after some days with no `boost`** (since 2027-01-01 17:04, when the machine's Warden became 0.42.0), what a short job waits for its first lane now that it has no `boost`: `python -m warden.waits 72 --job PROJECT:JOB` in `python/`, against the days before. In the simulator short jobs ended 4 s later at most; on real work nothing was measured. That evening a job of this repository's tests, short units and some 7 s of work on offer, took 887 s among 17 jobs: one run, and not looked into;
    - **once projects pin 0.39.0, which units its warning names,** and whether those that `topics/brake.md` section 12 lists claim more or use less. How to measure it again is there;
    - **a word from PELoader-10,** if it comes, on a unit that hung ("In hand"). It need not answer.
 
@@ -60,22 +60,15 @@ owner's decisions in `topics/owner-decisions.md`.
   Droverish while it runs,** 32 at most at a time (`spec/droverish.md` section 4d, `topics/ports.md` section 1a; the session's choices in it are in section 2 there). It needs both, and the machine's
   Warden has it. Not tried with a real IDE or compiler. It was tagged by hand with no complete check
   ("Tag it as it is"; the tag's message says what was run); the check of 0.42.0, whose tree has it, was complete and passed.
-- **In release 0.44.0** (the owner, 2027-01-01, "then make the release"; `topics/broker.md` section 6): the shared service `tbbroker` is gone, and a job file that declares it is refused; Warden takes leases from any
-  broker that serves the pipe; `lookout/trial.py` has its desktop through Drover. An older broker of ours that is idle gives way as the machine's Warden starts. The broker's ports are 7100 to 7599 in it.
-  **No session is told of 0.44.0 yet:** it stops a job file that declares the service `tbbroker` at the new pin, so they are to be, at the owner's word and once the tag is pushed.
-- **To look at after some days of the Python broker** (since 2027-01-01 20:27, of 0.44.0 since 21:14): how the projects' clients do on it. tbLauncher's took over 250 leases in its first evening, eleven at once, with no fault in the broker's log; `FAULT` in
-  `%LOCALAPPDATA%\tbbroker\tbbroker.log`, which a session reads from outside the app, since inside it sees the app's own old copy. A job of two processes with `"desktop": true` ran on it that evening, each on its own desktop.
-  **stride's `tools/run_launch.py` takes no broker that is not named `tbbroker.exe`:** until it does, its launches make desktops of their own, which leak in DWM. stride had no session open to be told.
-  **Told of 0.43.0 and the new broker on 2027-01-01,** at the owner's word: tbLauncher-10, tbIDEAutomation-10, PELoader-10, z80js-10 and z80js-11. Not stride, which had no session, nor tbdocs-12, whose own
-  client speaks to the broker, nor a parked one.
-- **tbbroker becomes a Python program of this repository** (the owner, 2027-01-01; `topics/broker.md`): a process of its own, with its own
-  protocol, and Warden offers the same brokerage in its messages. **In release 0.43.0** (the owner, 2027-01-01, "Let's make the release"): **slice 1,** `spec/broker.md` and `python/tests/test_broker.py`, which `tbbroker.exe` passes, **and slice 2,** the pool, `python/broker/pool.py`, **slice 3,** Windows' calls, `python/broker/machine.py`, **slice 4,** the server, **slice 5,** its command, `bin\broker.cmd`, which a Warden's install takes along, **slice 6,** Warden's messages, `python/warden/brokerage.py`, **and of slice 7** Drover's `desktop`, `python/drover/desktops.py`; nothing that runs has changed. **Not yet read by the owner:** `spec/broker.md`, and `topics/broker.md`'s text. The four choices of its
-  section 3 that were put to the owner stand ("I confirm your 4 choices"); the order of the slices and the names of the messages were shown and not remarked on.
-  All that the broker offers goes through Warden, slots and ports too.
-  `for` and the form of several ports stand ("They stand"). **Not read by the owner:** the session's choices in slices 2 to 7, listed in that file's section 5.
-  How a compiler is told its ports is the owner's.
-  The broker goes on giving desktops, slots and ports by its own protocol, until everything uses Drover (the owner).
-  **Not decided:** where the twinBASIC sources go, which tblaunch compiles in.
+- **The broker of desktops, slots and ports is this repository's, in Python** (releases 0.43.0 and 0.44.0; `topics/broker.md`, whose section 4 has the session's choices that the owner has not read, and section 5 what is
+  not tried). Warden passes its leases on, and uses whichever broker serves the pipe; `"desktop": true` in a job file gives each copy of a process a private desktop (`spec/job-file.md` section 6i).
+  - **No session is told of 0.44.0 yet,** at the owner's word ("Not now", 2027-01-01). What they need to know: the shared service `tbbroker` is gone, and once a project's pin is at 0.44.0 Drover refuses a job file that
+    declares it, and says to take it out of `services`; nothing takes its place there, and nothing changes before the pin moves. For tbLauncher-10, tbIDEAutomation-10, PELoader-10, z80js-10 and z80js-11.
+  - **stride's `tools/run_launch.py` takes no broker whose program is not named `tbbroker.exe`:** until it does, its launches make desktops of their own, which leak in DWM. stride had no session open on 2027-01-01 to be told,
+    and the owner is to say when it has one.
+  - **How the projects do on it, to look at after some days** (ours since 2027-01-01 20:27, of 0.44.0 since 21:14). That evening tbLauncher's jobs took over 250 leases, eleven at once, with no `FAULT` in the broker's log; its
+    `broker-client` passed. Some tests failed then, and whether by the broker is not known: tbLauncher's `clipboard` ones and `layout`, which passed in a later run, and tbIDEAutomation's `breakpoints`.
+    How its log is read is in `topics/operating-warden.md`.
 - **In release 0.40.0** (the owner, 2027-01-01, "Build it" and "Make the release"), Drover's alone: **a plain process's unit has its peak memory in `result.json`** (`spec/running.md` section 4),
   `peak_process` and `peak_tree`, in bytes. A project no file here names asked for it. Of the session's own choice: the names, bytes,
   the largest of a unit's tries, each put to the owner before "Build it". Not yet read by the owner: the text of section 4 on committed memory, and the lines in `spec/limits.md` and `spec/README.md`.
@@ -182,7 +175,7 @@ owner's decisions in `topics/owner-decisions.md`.
 - **The projects' Linux runs inside WSL go alone, outside Warden** (seen 2026-12-28: z80js's vitest and pe-ci's
   `batch/linux.job.json`), and the machine's Warden sees them only as load. A Linux Drover there as a client of the Windows
   Warden is held by the owner. Telling those sessions of their load was offered, and the owner chose tests that are robust to load instead.
-- **The WSL clone** (`/root/lanes-trial`) is at the commit the last release check checked, `b3a1b58`, as read on 2027-01-01. The check resets
+- **The WSL clone** (`/root/lanes-trial`) is at the commit the last release check checked, `13fed77` by that check's record. The check resets
   it; reset it by hand before a Linux run of one's own.
 - **The LLVM cache service at two threads and two lanes** (`lease-v6-t2-2`) was seen on 2026-12-31 held by two projects'
   jobs at once, its two lanes counted. How well it served them was not looked at.

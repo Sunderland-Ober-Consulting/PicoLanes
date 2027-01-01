@@ -104,6 +104,8 @@ PicoLanes is in [bootstrap.md](bootstrap.md).
   (`preexec_fn`), as `test_posix.Program.test_a_second_ctrl_c_cuts_the_ending_short_and_leaves_nothing` does (it failed so on 2026-12-31).
 - **Lookout's new test on the code before:** `git archive HEAD` whole into a folder of the scratchpad, the new `tests.c` over it, and its job file run under a trial
   Warden (`WARDEN_PIPE`). `tests.c`'s test of the reader's limits fails there too, and not in the checkout; why was not looked into.
+- **To show that new tests catch faults, put one fault each into copies** of the tree (`git ls-files -co --exclude-standard`) and run on each, by `--tree`, only the tests that are to catch it, all side by side: ten take a
+  minute or so. **Read why each failed:** on 2027-01-01 two were caught by a warning in the output and not by the check they were meant for, and one not at all, since the test had the wrong pipe's name.
 - **Several parts at once, each on a copy of its own:** the tests' job holds its tree, so two runs of one tree follow each other. Copies of the
   working tree in the scratchpad (`git ls-files`, and the new files) with `--tree` run side by side, and the checkout can be edited meanwhile. A run
   with `--tree` adds no line to `runs.csv`.

@@ -24,7 +24,9 @@ its own, of the one line `@WIP.md`.
 - **Drover** (`python/drover/`) is the runner, one per job: `python -m drover run JOBFILE`. It
   offers Warden the units that are ready and starts each on Warden's `go`. `--alone` and
   `--width N` are for special circumstances only, never for a routine run.
-- **`python/lanebase/`** is what both import, standard library only; the release number lives there.
+- **The broker** (`python/broker/`, `bin\broker.cmd`) hands out private desktops, slots and ports, on a pipe
+  of its own. Warden starts it and passes its leases on; another program's that serves the pipe is used as it is.
+- **`python/lanebase/`** is what all of them import, standard library only; the release number lives there.
 - **A job file** lists processes; a process lists its units and runs the one Drover names, in
   lines prefixed `@drover ` (the interface is **Droverish**). A plain command is one unit.
 - **Lookout** (`lookout/`) is the window that shows Warden's state; `drover status` the command.
@@ -135,6 +137,7 @@ instructions bind any work done in it: read them before running anything there.
 | The contract, and its limits | [spec/README.md](spec/README.md), [spec/limits.md](spec/limits.md) |
 | Running the tests, writing one | [topics/testing.md](topics/testing.md) |
 | Warden on this machine, a restart, a trial | [topics/operating-warden.md](topics/operating-warden.md) |
+| The broker of desktops, slots and ports | [topics/broker.md](topics/broker.md) |
 | Making a release | [topics/releasing.md](topics/releasing.md) |
 | Everything else, by subject | [topics/README.md](topics/README.md) |
 
