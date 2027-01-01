@@ -24,9 +24,9 @@ owner's decisions in `topics/owner-decisions.md`.
   z80js-10 and two projects no file here names. **Of 0.39.0** on 2027-01-01 those with a session open were told, all but stride-42 and one of the unnamed, with the word that its tag was not on GitHub yet.
   It is there since, and **the owner tells the sessions of that, and the rest of them** ("I'll let other sessions know myself"): nothing is left to send. tbdocs-12 was not told ("Not this time"); tbdocs-11 had been
   told that 0.37.0 is the newest. Whether the docs site is told of each release is not decided: ask each time. Of 0.38.0, Warden's alone, they were told only the rule for names ("In hand").
-  **Of 0.40.0** on 2027-01-01 PELoader-10, tbLauncher-10, tbIDEAutomation-10, z80js-11, z80js-10 and one of the unnamed, the one that asked for it, were told, with the word that its tag was not on GitHub yet (it is since; they were not told of that); stride-42 and the
+  **Of 0.40.0** on 2027-01-01 PELoader-10, tbLauncher-10, tbIDEAutomation-10, z80js-11, z80js-10 and one of the unnamed, the one that asked for it, were told, with the word that its tag was not on GitHub yet (it is since, and the owner tells them: "I'll tell them"); stride-42 and the
   other unnamed one had no session open, and tbdocs-12 was not told.
-  Whether they are told of a push too is asked each time: yes for 0.34.2, 0.34.3, 0.35.0 and 0.36.0, no for 0.34.1 and 0.37.0. tbSkiaSVGInterop and VideoCreator had no session open since 0.29.5.
+  Whether they are told of a push too is asked each time: yes for 0.34.2, 0.34.3, 0.35.0 and 0.36.0, no for 0.34.1, 0.37.0 and 0.40.0. tbSkiaSVGInterop and VideoCreator had no session open since 0.29.5.
   Whether a notice was read is not known, and a session's name passes to a new one as it is cleared, so a notice is written
   to stand on its own.
 - **The reviews of 0.17.2, 0.21.2 and 0.29.0 are worked through,** every finding mended, dropped or decided (`topics/review-0.17.2.md`,
