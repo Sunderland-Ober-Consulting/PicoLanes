@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 
 # Warden runs only on Windows: off it this module is one skip, before it imports what has no other
 # platform.
@@ -223,6 +224,61 @@ class Brokerage(test_warden.WardenCase):
             self.assertEqual((said["t"], said["code"]), ("no", "broker"))
         self.assertIn("gives no leases through Warden", said["why"])
         self.assertEqual(self.ask(a, "leases")["broker"]["version"], "1.0")
+
+    # What a process finds: the desktop it runs on, as Windows has it, and what it was told.
+    SAYS = (
+        "import ctypes, json, os, sys\n"
+        "u, k = ctypes.WinDLL('user32'), ctypes.WinDLL('kernel32')\n"
+        "u.GetThreadDesktop.restype = ctypes.c_void_p\n"
+        "P = ctypes.c_void_p\n"
+        "u.GetUserObjectInformationW.argtypes = [P, ctypes.c_int, P, P, P]\n"
+        "name = ctypes.create_unicode_buffer(200)\n"
+        "desktop = u.GetThreadDesktop(k.GetCurrentThreadId())\n"
+        "u.GetUserObjectInformationW(desktop, 2, name, 400, None)\n"
+        "says = [name.value] + [os.environ.get('DROVER_' + n) for n in ('DESKTOP', 'SLOT')]\n"
+        "print(json.dumps(says + sys.argv[1:]), file=sys.stderr)\n"
+    )
+    LISTS = (
+        "from drover.process import serve\nsys.exit(serve(['u', 'v'], lambda name, unit: 'pass'))\n"
+    )
+
+    def run_on_desktops(self, warden):
+        """Run a plain process and a Droverish one that ask for a desktop; what each said."""
+        from drover.run import run
+
+        command = [sys.executable, "-c"]
+        job = {"project": "t", "job": "d", "version": "0.43", "env": {"PYTHONPATH": PYTHON}}
+        job["processes"] = [
+            {"name": "one", "plain": True, "desktop": True}
+            | {"run": [*command, self.SAYS, "{desktop}", "{slot}"]},
+            {"name": "many", "desktop": True, "run": [*command, self.SAYS + self.LISTS]},
+        ]
+        path, logs = os.path.join(self.dir, "d.job.json"), os.path.join(self.dir, "logs")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(job, f)
+        said = []
+        code = run(path, width=2, logs=logs, say=said.append, warden=warden)
+        self.assertEqual(code, 0, said)
+        out = []
+        for name in ("one.log", "many.1.log"):
+            with open(os.path.join(logs, name), encoding="utf-8") as f:
+                text = f.read()
+            self.assertIn("[", text, text)
+            out.append(json.loads(text[text.index("[") :].splitlines()[0]))
+        return out
+
+    def test_a_process_that_asks_runs_on_a_desktop_of_its_own(self):
+        self.serve()
+        name = self.options[1] + "1"
+        for warden in (self.pipe, False):  # under Warden, and alone by the broker itself
+            with (
+                self.subTest(warden=warden),
+                unittest.mock.patch.dict(os.environ, LANES_TEST_BROKER=self.broker_pipe),
+            ):
+                one, many = self.run_on_desktops(warden)
+                self.assertEqual(one, [name, name, "1", name, "1"])
+                self.assertEqual(many, [name, name, "1"])
+                self.until("both leases are over", lambda: not self.leases())
 
     def test_what_is_wrong_in_a_message_is_refused(self):
         for msg in (

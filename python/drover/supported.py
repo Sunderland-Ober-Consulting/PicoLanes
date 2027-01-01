@@ -88,6 +88,14 @@ READY_PIPE = Part(
     other=False,
     lacking="a service that is ready by a named `pipe` is started on Windows only",
 )
+DESKTOP = Part(
+    row="A `desktop` of a process's own",
+    windows=True,
+    linux=False,
+    wsl=False,
+    other=False,
+    lacking="a private desktop is a thing of Windows'",
+)
 ARTEFACTS = Part(
     row="`artefacts`",
     windows=True,
@@ -120,4 +128,4 @@ INSIDE_WSL = Part(
     other=False,
     lacking="a process inside WSL is started from Windows only",
 )
-PARTS = (CPU, PRIORITY, NINJA, LOCK, READY_PIPE, ARTEFACTS, LIST, WARDEN, INSIDE_WSL)
+PARTS = (CPU, PRIORITY, NINJA, LOCK, READY_PIPE, DESKTOP, ARTEFACTS, LIST, WARDEN, INSIDE_WSL)

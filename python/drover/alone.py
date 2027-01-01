@@ -74,6 +74,7 @@ class Alone:
         self.taken = None  # a resource another job held, at the last look
         self.services = []  # the job's services, started here
         self.port_next = None  # where the next search for ports begins
+        self.brokerage = None  # the talk with the broker of desktops, once one is asked for
 
     def take_job_needs(self):
         """The header's `needs`: held for the whole run. Returns a refusal, or None."""
@@ -142,6 +143,8 @@ class Alone:
         """The last step of the job: its locks given back and its services ended, each
         service in a step of its own."""
         r = self.run
+        if self.brokerage is not None:
+            self.brokerage.close()
         if not r.lock_files:
             self.give_job_locks()
         self.end_services(r.dog, step + stop_within)
@@ -161,6 +164,34 @@ class Alone:
         else:
             self.port_next = got[-1] + 1
         r.asked.answer(number, got, why)
+
+    def no_leases(self):
+        """A run alone asks the broker itself, and by the same rules as Warden."""
+        return None
+
+    def say_lease(self, msg):
+        if self.brokerage is None:
+            from warden.brokerage import Brokerage
+
+            r = self.run
+            self.brokerage = Brokerage(
+                lambda item: r.q.put(("lease", *item)),
+                lambda: self,
+                lambda text: r.say(text.replace("warden:", "drover:", 1)),
+            )
+        self.brokerage.ask(self, msg, os.getpid())
+
+    def told(self, conn, told):
+        """What the broker said, in the runner's loop."""
+        self.brokerage.told(conn, told)
+
+    # What a `Brokerage` asks of connections: there is one, this run, which does not close.
+
+    def waiting(self, conn):
+        return 0 if conn is self else None
+
+    def send(self, conn, msg):
+        self.run.desktops.on_message(msg)
 
     def ports_back(self, ports):
         """Ports nobody has any more: a run alone keeps no list beside `Runner.ports_held`."""

@@ -4,11 +4,11 @@ The **broker** hands out private desktops, slot numbers and TCP ports to the pro
 and takes each back when the processes that use it have ended. This file is what a client of it is
 written against, and what a broker has to do: `python/tests/test_broker.py` holds a broker to it.
 The broker that runs today is `tbbroker.exe`, the shared service `tbbroker`
-([shared-services.md](shared-services.md)). This repository's own, `bin\broker.cmd`, is built and in no release yet; what
+([shared-services.md](shared-services.md)). This repository's own, `bin\broker.cmd`, comes with release 0.43.0; what
 only it has is marked **(new)**.
 
-A process under Drover needs none of this for its ports: it asks for them in Droverish
-([droverish.md](droverish.md) section 4d).
+A process under Drover needs none of this. It says `"desktop": true` in its job file ([job-file.md](job-file.md) section 6i), and asks for ports
+in Droverish ([droverish.md](droverish.md) section 4d).
 
 The text is made from `WIP.Broker.md` of the twinBASIC documentation repository, and from that
 broker's source where the text there is silent. It is version 1 of the protocol.

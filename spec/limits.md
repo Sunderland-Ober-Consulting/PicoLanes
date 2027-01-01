@@ -14,7 +14,7 @@ Beside the table "What works" in [README.md](README.md), which says what differs
 - **In Drover:** `--rerun`; the vitest plug-in; the `node --test` layer; a measure of a unit's CPU
   time by the Node module (the unit gives it); any use of what `welcome` says about a shared
   service that differs.
-- **In Warden:** desktops; process starts as grants; a restart under running jobs; its raised
+- **In Warden:** process starts as grants; a restart under running jobs; its raised
   priority; the cycle check for what a process holds; pause; any look for a server it did not
   start.
 - **In the job file:** `{ "shared": name }`. A job file copies a shared service's declaration whole

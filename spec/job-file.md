@@ -1,6 +1,6 @@
 # The job file
 
-**Version 0.42.** See [README.md](README.md) for status, for what works, and for open points.
+**Version 0.43.** See [README.md](README.md) for status, for what works, and for open points.
 
 A job file is short, static JSON: a header and a list of processes. It also replaces a chained
 command line: a session that needs three commands run one after another writes three plain
@@ -68,6 +68,7 @@ these may say `"0.1"`. The checker refuses a lower one.
 | `{python}` | 0.30 |
 | `null` for `limits.wall` | 0.33 |
 | `lock` on a tree request | 0.34 |
+| what `desktop` does | 0.43 |
 
 ## 1a. The same name is the same work
 
@@ -119,7 +120,7 @@ unlike things does, since its time is believed.
 | `holds` | Resources the process holds from its start to its exit |
 | `port` | `true`: each copy of the process has a TCP port of its own on 127.0.0.1, in `DROVER_PORT` and as `{port}` (section 6g) |
 | `leave` | For a process that speaks Droverish: the seconds, 1 to 60, it is given to leave when Drover ends it. Its standard input is closed first, and its tree is ended only once they have passed (section 6h) |
-| `desktop` | The process runs on a private desktop of its own, whose name it finds in the environment variable `DROVER_DESKTOP`, so it makes none itself. **Not built** |
+| `desktop` | `true`: each copy of the process runs on a private desktop of its own, whose name it finds in `DROVER_DESKTOP` and as `{desktop}`, so it makes none itself (section 6i). In a job file that says a version before 0.43 it does nothing, with a warning |
 | `defaults` | Attributes for the process's units, where a unit does not say otherwise |
 | `judge`, `cases` | **Reserved, not to be used.** The names are kept for a plain process that needs more than its exit code: a way to decide its result, and a way to read its test cases from its output. Neither is specified, and a job file that has either is refused. They may be specified later. Until then such a program speaks Droverish and judges itself |
 | `on_timeout` | A command to run before a timed-out process's tree is ended. **Not built:** Drover warns, and runs none |
@@ -169,7 +170,8 @@ the header, in processes and in services, and of a process's `wrapper`.
 - `root`, `jobdir`, `n` and `port` cannot be parameter names, nor `python` in a job file of
   version 0.30 or later; in an older one a parameter of that name is still its own, and
   `{python}` is its value. `{n}` is the width of a process that
-  has a `width`; `{port}` the port of a copy of a process that says `"port": true` (section 6g).
+  has a `width`; `{port}` the port of a copy of a process that says `"port": true` (section 6g);
+  `{desktop}` and `{slot}` those of a copy of one that says `"desktop": true` (section 6i).
 - **Every plain process finds its width in the environment variable `DROVER_WIDTH`**:
   the width chosen for a process that has a
   `width`, and `1` for one that has none, since such a process holds one lane. Drover sets it
@@ -309,7 +311,7 @@ A named resource is held for one of three lifetimes:
 | Lifetime | Where it is asked for |
 |---|---|
 | A unit | The unit's `needs`, in its list entry or in the process's `defaults` |
-| A process | `holds`, `desktop`, and its ports (section 6g) |
+| A process | `holds`, `desktop` (section 6i), and its ports (section 6g) |
 | The job | The header's `needs` and `services` |
 
 A request is a name (`"afd"`), which asks for the resource exclusively, or
@@ -905,6 +907,29 @@ says how long it needs with `leave` (since version 0.19):
 - Our modules tell a unit that runs when standard input closes: in Python `unit.leaving` is set,
   a threading.Event; in Node.js `unit.signal`, an AbortSignal, is aborted. `serve` returns once
   the units have ended, so that what the program does after it runs in its time.
+
+## 6i. A desktop
+
+A process that opens windows, such as one that starts an IDE, says `"desktop": true` (since version 0.43). Each of its copies then runs on a private desktop,
+out of the user's sight, which no other job or tool has meanwhile.
+
+```json
+{ "name": "ui", "copies": 4, "desktop": true,
+  "run": ["node", "ui.mjs", "--drover", "--profile", "{root}/build/profile-{slot}"] }
+```
+
+- **The process is started on it,** and what it starts is on it too unless it says otherwise. The desktop's name is in the environment
+  variable `DROVER_DESKTOP` and stands for `{desktop}` in the process's `run`, `wrapper` and `env`.
+- **With it comes a slot,** a small number that no other lease has at the time, in `DROVER_SLOT` and as `{slot}`: for naming folders and profiles. It is used again
+  later, so a process empties what it names by it first. It has nothing to do with the `slots` of a list (droverish.md), which are the units a copy
+  can run at once.
+- **It is a lease of the broker's** ([broker.md](broker.md)), one for each copy. Drover asks for it before the copy's units are offered, so that
+  **no lane waits for a desktop,** and gives it back as the copy ends. With none free the job waits, and that wait counts toward its wait limit.
+- **A process that leaves something running on the desktop** keeps nobody waiting but the next lease of that slot: it is given out again once its windows have gone.
+- **If none can be had** the process is not started: a plain process's unit is an `error`, and a process that lists ends the job as BROKEN, each with the reason. That is so
+  under a Warden before release 0.43, and while the broker that runs is `tbbroker.exe`, which gives none through Warden.
+- **Run alone,** Drover asks the broker itself, and starts one if none runs.
+- **On Windows only.** On Linux the job is refused, and for a WSL process the checker refuses it.
 
 ## 7. What Drover gives every process
 

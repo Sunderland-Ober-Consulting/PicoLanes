@@ -9,6 +9,7 @@ threads post to its queue: `("out" | "err", copy, line)`, `("eof" | "eof-err", c
 `("exit", copy, code)`.
 """
 
+import functools
 import itertools
 import json
 import os
@@ -82,6 +83,7 @@ class Copy:
         self.proc, self.index = proc, index
         self.now = now or Clock().now  # the runner's clock: when its readers began to wait
         self.port = None  # its own port, if its process asks for one
+        self.lease = self.desktop = None  # its own desktop, and the lease of it (desktops.py)
         self.popen = self.log = self.temp = None
         self.meter = None  # of the CPU time of its whole tree (cpu.py; wslcpu.py inside WSL)
         self.v = None  # the version it said in `listed`
@@ -305,10 +307,10 @@ class Launcher:
         self.wsl_groups = "%s/drover.%s." % (CGROUPS, os.path.basename(job.jobdir))
         self._groups = 0  # how many were named
 
-    def env(self, spec, temp, n=None, js=None, port=None):
+    def env(self, spec, temp, n=None, js=None, port=None, lease=None):
         under, over = js.environment() if js is not None else ({}, {})
         env = launch.with_env(dict(os.environ), under)
-        for src in (spec.job_env, spec.environment(n, port)):
+        for src in (spec.job_env, spec.environment(n, port, lease)):
             env = launch.with_env(env, src)  # `Path` is `PATH` (spec/job-file.md section 7)
         # TMPDIR too: Python prefers it to TEMP, and some shells set it.
         for k in ("TEMP", "TMP", "TMPDIR"):
@@ -330,15 +332,18 @@ class Launcher:
         env.update(width_env(spec, n))
         if port is not None:
             env["DROVER_PORT"] = str(port)  # its own port (job-file.md section 6g)
+        if lease is not None:
+            env["DROVER_DESKTOP"] = lease["desktop"]  # section 6i
+            env["DROVER_SLOT"] = str(lease["slot"])
         env = launch.with_env(env, over)
         if spec.host != "wsl":
             env = launch.python_first(env)  # a batch file's `python` stays in the job (RU5)
         return env
 
-    def command(self, spec, env, n=None, port=None, group="", weight=LANE_WEIGHT):
+    def command(self, spec, env, n=None, port=None, group="", weight=LANE_WEIGHT, lease=None):
         """The command, its folder and its environment, as Popen is to be given them. `group` and
         `weight`: the cgroup a WSL process is to make and enter."""
-        cmd = spec.command(n, port)
+        cmd = spec.command(n, port, lease)
         if spec.host != "wsl":
             return cmd, spec.cwd, env
         # Inside WSL the environment is handed over on the command line, by `env`.
@@ -468,18 +473,18 @@ class Launcher:
                 p.kill()
                 p.wait()
 
-    def _spawn(self, proc, temp, stdin, n=None, js=None, port=None, group=None):
+    def _spawn(self, proc, temp, stdin, n=None, js=None, port=None, group=None, lease=None):
         """Start a copy. Returns it, the meter of its CPU time, which is None inside WSL, where
         `start` gives it one, and wherever a job object cannot be had, and the pipe of its
         standard error."""
-        env = self.env(proc.spec, temp, n, js, port)
+        env = self.env(proc.spec, temp, n, js, port, lease)
         if proc.spec.host == "wsl":
             # A plain process is its unit. One that lists units has no unit yet: its weight is said
             # as each is named (`wsl_make`).
             first = weight([proc.unit] if proc.plain else [])
             cmd, cwd, env = self.command(proc.spec, env, n, port, group=group, weight=first)
         else:
-            cmd, cwd, env = self.command(proc.spec, env, n, port)
+            cmd, cwd, env = self.command(proc.spec, env, n, port, lease=lease)
         # A plain process is its unit. One that speaks Droverish starts as any other, and is
         # raised while a unit of priority `timing` runs in it (`Copy.raise_to`).
         timing = proc.plain and proc.unit.timing and proc.spec.host != "wsl"
@@ -496,8 +501,13 @@ class Launcher:
         meter = cpu.tree_meter() if proc.spec.host != "wsl" else None
         if meter and WINDOWS:
             flags |= cpu.SUSPENDED
+        make = subprocess.Popen
+        if lease is not None:
+            from lanebase import ondesktop
+
+            make = functools.partial(ondesktop.Popen, desktop=lease["desktop"])
         try:
-            popen = subprocess.Popen(
+            popen = make(
                 launch.args(cmd, cwd, env),
                 cwd=cwd,
                 env=env,
@@ -566,7 +576,7 @@ class Launcher:
         if again:
             copy.log.write("@ try %d of %d (the try before: %s)\n" % again)
 
-    def start(self, proc, index, n=None, js=None, port=None):
+    def start(self, proc, index, n=None, js=None, port=None, lease=None):
         """Start copy number `index` of `proc`, told a width of `n` and served by the build `js`
         if it has one. Returns (copy, None), or (None, why it could not be started)."""
         copy = Copy(proc, index, self.time.now)
@@ -585,6 +595,7 @@ class Launcher:
                 js,
                 port,
                 copy.group,
+                lease,
             )
         except OSError as e:
             copy.log.close()

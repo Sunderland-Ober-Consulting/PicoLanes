@@ -3,6 +3,7 @@ both import). It decides nothing, and imports neither of them.
 
 - lanebase.win    job objects, a process started suspended, process handles, named pipes
 - lanebase.desktops  Windows' desktops: made, opened, the windows on one counted
+- lanebase.ondesktop  a process started on another desktop than its parent's
 - lanebase.outside  a program started outside this process's job, through WMI
 - lanebase.posix  off Windows: the user's locks and folders, a session for each process and its
   end, Drover as a subreaper
@@ -25,9 +26,9 @@ import sys
 # The release, by semantic versioning: SPEC and a count of fixes that change nothing a job file or
 # a process may rely on. The tag is `spec-` and this. `drover.VERSION` and `warden.VERSION` are
 # this one, as are their `SPEC`s (spec/README.md, "Versions" and "Which Warden is running").
-VERSION = "0.42.0"
+VERSION = "0.43.0"
 # The version of the specification this release was written for.
-SPEC = "0.42"
+SPEC = "0.43"
 
 PROTOCOL = "proto-1"  # the messages between Drover and Warden; not part of the specification
 

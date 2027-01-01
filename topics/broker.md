@@ -1,7 +1,7 @@
 # The broker in Python
 
 tbbroker, the broker of private desktops, slots and ports, becomes a Python program of this
-repository. What it is today is in [tbbroker.md](tbbroker.md). **Its first six slices are built (section 5): `bin\broker.cmd` is a whole broker, and Warden passes its leases on, in no release yet. Nothing but a `lease` asked of such a Warden starts it.** Section 1
+repository. What it is today is in [tbbroker.md](tbbroker.md). **Its first six slices are built, and of the seventh Drover's `desktop` (section 5): in the tree as release 0.43.0, which is not tagged yet. The machine's service is `tbbroker.exe` still.** Section 1
 is the owner's (2027-01-01, `owner-decisions.md`, "Services"), and so are four points of section 3, marked
 *confirmed*; `for` and the form of several ports stand too (the owner, the same day, "They stand"). The rest is the session's proposal.
 
@@ -23,11 +23,11 @@ is the owner's (2027-01-01, `owner-decisions.md`, "Services"), and so are four p
 | 4. Pipe server, *built* | One JSON object a line, in byte mode. Warden's connections are framed as messages and do not serve for it | `python/broker/` |
 | 5. Command and start, *built* | `start`, `status`, `stop`; an installed copy, as Warden has; a start outside the app's job through WMI | `python/broker/`, `warden/install.py`, `lanebase/outside.py` |
 | 6. Warden's messages, *built* | Section 3 | `python/warden/` |
-| 7. Clients | `hold.py`, `lookout/trial.py`, and Drover's `desktop` field through section 3 | as named |
+| 7. Clients | Drover's `desktop` field through section 3, *built*; `hold.py` and the service, `lookout/trial.py` | as named |
 
 ## 3. Brokerage in Warden's messages
 
-**Built but for what it says of Drover.** The contract is `spec/broker.md` sections 3a and 8; what is here is the reasoning.
+**Built.** The contract is `spec/broker.md` sections 3a and 8, and `spec/job-file.md` section 6i for Drover; what is here is the reasoning.
 
 **The broker alone owns the pool.** Warden is a client of it, keeps no second pool and gives no slot
 numbers of its own, so a lease taken through Warden and one taken from the broker never collide.
@@ -73,12 +73,11 @@ its desktop, a port, `hold`, `release`, the queue and the status. No temporary f
 
 | The process finds | In | And as |
 |---|---|---|
-| The desktop's name | `DROVER_DESKTOP` (specified, not built) | `{desktop}` |
+| The desktop's name | `DROVER_DESKTOP` | `{desktop}` |
 | The slot's number | `DROVER_SLOT` | `{slot}` |
 | The port | `DROVER_PORT` (built) | `{port}` (built) |
 
-- It asks before it offers the copy's units, so that no lane waits for a desktop. To be looked at before it is built:
-  where in Drover a copy's start can wait so. A Warden of before has no `lease`; `welcome` says which has.
+- It asks before it offers the copy's units, so that no lane waits for a desktop. A Warden of before has no `lease`; `leases` in `welcome` says which has.
 - **A slot here is not the `slots` of Droverish,** which are the units a process can run at once; the spec has to say so.
 - **Ports in Drover are Warden's own,** 7700 to 7999, and not the broker's (section 3a; [ports.md](ports.md)).
 
@@ -156,7 +155,7 @@ codes of `tbbroker.exe`. Each of nine faults put in on a copy was caught.
 
 **Slice 6 is built** (the owner, 2027-01-01, "They stand, start 6"): `keeper`, `for` and `ports` in the broker, and `python/warden/brokerage.py`, which passes
 `lease`, `hold`, `release` and `leases` on. `python/tests/test_brokerage.py` has a Warden and a broker of its own for each test. Each of nine faults put in on a copy
-was caught. **Slice 7, the clients, is next.** The session's choices in it, none read by the owner:
+was caught. The session's choices in it, none read by the owner:
 
 - **The broker says what it can in `can`,** a list in its answer to `hello`, and Warden goes by that. `tbbroker.exe` has none, and so gives none through Warden.
 - **`for` in a `hold` and a `release` too.** Without it any process could let go of any other's lease through Warden, which itself keeps no list that would
@@ -165,8 +164,23 @@ was caught. **Slice 7, the clients, is next.** The session's choices in it, none
 - **The answers `held` and `released`,** and the code `broker` for a broker that cannot be had.
 - **A lease that was waited for by a connection now closed** is given back as it comes. Until then it has its turn.
 - **After a swap of Wardens nobody is told `unleased`** of a lease taken before it: the new Warden does not know who asked. The lease itself is as good as before.
-- **Not there:** a word in `welcome` that Warden has this, which Drover needs (slice 7); a real swap by `--replace` with a lease out, tried only as one Warden
+- **Not there:** a real swap by `--replace` with a lease out, tried only as one Warden
   stopped and another started.
+
+**Of slice 7, Drover's part is built** (the owner, 2027-01-01, "Start with Drover"): `python/drover/desktops.py`, as version 0.43 of the text, which the tree names and no tag has. It is
+tested on the set clock (`test_drover_clock.Desktops`) and with a real Warden and broker; each of eight faults put in on a copy was caught. The session's choices, none read by the owner:
+
+- **A copy is started on its desktop,** and not only told its name. Python's `subprocess` cannot, also not from a thread that is on the desktop, so `lanebase/ondesktop.py` has a `Popen` of its
+  own for that one step. It overrides a private method of `subprocess.Popen`: a new Python may change it, and a test would say so.
+- **Only a job file that says 0.43 gets one.** In an older one `desktop` does nothing, with the warning of before.
+- **One that cannot be had is an error,** and the process is not started without: it would open its windows before the user. So it is under an older Warden, and **while the machine's broker is
+  `tbbroker.exe`, every process that asks fails.** A project can use the field once the service has changed.
+- **No more leases are asked for than could run,** as many as the job has lanes, beside those that run. A lease refused because the broker was lost is asked for once more.
+- **A run alone** asks by the same code as Warden, `warden/brokerage.py`, in its own process.
+- **Not tried:** a desktop's lease through a swap of Wardens; a real IDE on one; the `{slot}` of a process with a `follows` or a ninja build.
+
+**What is left: the service.** `hold.py` and the service's `version`, once stride's `run_launch.py` takes a broker of another name and the projects' clients were tried on this one, each at the owner's word;
+then `lookout/trial.py`. And the broker's range of ports.
 
 Of slice 1:
 

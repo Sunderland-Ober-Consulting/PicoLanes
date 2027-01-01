@@ -99,6 +99,7 @@ class Refused(str):
 
 SCOPES = ("job", "project", "machine")
 LEAVE_MOST = 60  # the most seconds a process's `leave` may give it (section 6h)
+DESKTOP = ("desktop", "slot")  # what a copy on a desktop of its own has in place of these
 PORT_SHOWN = "<port>"  # {port} where no copy's port is known: in `check`, and to show
 SERVICE = {
     "name",
@@ -319,6 +320,7 @@ SINCE = {
     "units' backstop": (23, "`backstop` in `defaults`"),
     "params' paths": (25, "`{root}` or `{jobdir}` in a parameter's value"),
     PYTHON: (30, "`{python}`"),
+    "desktop": (43, "what `desktop` does"),
 }
 
 
@@ -344,7 +346,11 @@ def _since(c, where, version, what):
 
 def _reserved(name, version):
     """True if no parameter may have this name in a job file of this `version`."""
-    return name in RESERVED or (name == PYTHON and not _before(version, SINCE[PYTHON][0]))
+    return (
+        name in RESERVED
+        or (name == PYTHON and not _before(version, SINCE[PYTHON][0]))
+        or (name in DESKTOP and not _before(version, SINCE["desktop"][0]))
+    )
 
 
 def _load_in(c, where, needs, version):
@@ -449,6 +455,7 @@ class Process:
     unbuilt: list  # fields it uses that Drover does not do yet
     artefacts: list  # patterns of a failed try's files to keep (topics/artefacts.md)
     port: bool  # each copy is given a port of its own (section 6g)
+    desktop: bool  # each copy runs on a desktop of its own (section 6i)
     leave: object  # seconds to leave in when Drover ends it, or None (section 6h)
     copies: int
     width: object  # [least, most], or None
@@ -467,19 +474,21 @@ class Process:
     raw_env: dict
     raw_wrapper: list
 
-    def _values(self, n, port=None):
+    def _values(self, n, port=None, lease=None):
         vals = self.values if n is None else dict(self.values, n=str(n))
+        if lease is not None:
+            vals = dict(vals, desktop=lease["desktop"], slot=str(lease["slot"]))
         return vals if port is None else dict(vals, port=str(port))
 
-    def command(self, n=None, port=None):
+    def command(self, n=None, port=None, lease=None):
         """The wrapper, if there is one, then the command, with every placeholder replaced (the
         review of 0.17.2, FA-2: a wrapper's were checked and not replaced)."""
-        vals = self._values(n, port)
+        vals = self._values(n, port, lease)
         return [expand(a, vals, lambda t: None) for a in self.raw_wrapper + self.raw_run]
 
-    def environment(self, n=None, port=None):
+    def environment(self, n=None, port=None, lease=None):
         """The process's own `env`, placeholders replaced; None removes a variable."""
-        vals = self._values(n, port)
+        vals = self._values(n, port, lease)
         return {
             k: (None if v is None else expand(v, vals, lambda t: None))
             for k, v in self.raw_env.items()
@@ -1011,6 +1020,10 @@ def _process(r, k, p, header_env):
         # {port} in its `run`, `wrapper` and `env`: each copy's own, given as it starts
         # (job-file.md section 6g). Not in the header's `env` or a `cwd`, read before.
         vals["port"] = PORT_SHOWN
+    # Before version 0.43 `desktop` was taken, with a warning, and nothing was done.
+    on_desktop = p.get("desktop") is True and not _before(r.version, SINCE["desktop"][0])
+    if on_desktop:
+        vals.update({name: "<%s>" % name for name in DESKTOP})
 
     cwd = p.get("cwd", "")
     if not isinstance(cwd, str):
@@ -1108,7 +1121,12 @@ def _process(r, k, p, header_env):
             cwd=cwd_win,
             cwd_host=to_wsl(cwd_win) if host == "wsl" else cwd_win,
             job_env=job_env,
-            unbuilt=[x for x in ("desktop", "scratch", "secret_env") if p.get(x)],
+            unbuilt=[
+                x
+                for x in ("desktop", "scratch", "secret_env")
+                if p.get(x) and not (x == "desktop" and on_desktop)
+            ],
+            desktop=on_desktop,
             artefacts=[a for a in p.get("artefacts") or [] if isinstance(a, str)]
             if isinstance(p.get("artefacts"), list) and supported.ARTEFACTS.on(host)
             else [],

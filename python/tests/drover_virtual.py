@@ -60,6 +60,8 @@ class Warden:
         self.quiets = []  # (start, end)
         self.offered = []  # the `k` of each unit offered and not yet granted
         self.ports_from = 7700  # the next port it gives, or None: it does not answer
+        self.slots = []  # the slots it has to lease; who finds none waits for a `release`
+        self.leased, self.asking = {}, []  # a lease -> its slot; the `k` of those that wait
 
     # ---- the link's interface, as the runner uses it
 
@@ -130,6 +132,21 @@ class Warden:
     def say_waiting(self):
         what, holder, *why = self.waiting
         self.say(t="waiting", **{"for": what, "holder": holder}, **({"why": why[0]} if why else {}))
+
+    def on_lease(self, msg):
+        self.asking.append(msg["k"])
+        self.lease()
+
+    def on_release(self, msg):
+        self.slots.append(self.leased.pop(msg["lease"]))
+        self.say(t="released", lease=msg["lease"])
+        self.lease()
+
+    def lease(self):
+        while self.asking and self.slots:
+            n, slot = len(self.got), self.slots.pop(0)
+            self.leased[n] = slot
+            self.say(t="leased", k=self.asking.pop(0), lease=n, slot=slot, desktop="d%d" % slot)
 
     def on_ping(self, msg):
         self.say(t="pong", key=msg.get("key"))
@@ -444,7 +461,7 @@ class Launcher(RealLauncher):
         self.reader = Reader(clock, q)
         self.make_secs = 0.0  # how long a unit's folder inside WSL takes to make
 
-    def start(self, proc, index, n=None, js=None, port=None):
+    def start(self, proc, index, n=None, js=None, port=None, lease=None):
         plan = self.plans.get(proc.name)
         if proc.plain:
             copy = Copy(proc, index, self.clock, self.q, plan or Plan())

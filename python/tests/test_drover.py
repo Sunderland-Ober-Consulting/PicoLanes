@@ -567,7 +567,7 @@ class Drive(unittest.TestCase):
         self.assertEqual(drive(process({"listed": True, "v": "0.1.7"})).errors, [])
         rep = drive(process({"listed": True}))
         self.assertIn("does not say which version", rep.errors[0])
-        rep = drive(process({"listed": True, "v": "0.43"}))
+        rep = drive(process({"listed": True, "v": "0.44"}))
         self.assertIn("update Drover", rep.errors[0])
         # A process is told which version its Drover writes.
         code = (
@@ -575,7 +575,7 @@ class Drive(unittest.TestCase):
             "serve([os.environ['DROVER_SPEC']], lambda n, u: None)"
         )
         rep = drive([sys.executable, "-c", code], cwd=os.path.dirname(HERE))
-        self.assertEqual([u["name"] for u in rep.units], ["0.42"])
+        self.assertEqual([u["name"] for u in rep.units], ["0.43"])
         # Both versions are spoken: a program written for 0.1 runs unchanged.
         self.assertEqual(drive(process({"listed": True, "v": "0.3"})).errors, [])
 
@@ -950,7 +950,7 @@ class JobFile(unittest.TestCase):
         self.assertOne(E(J(PY, limits={"cpu": 0})), "above 0")
         self.assertOne(E(J(PY, limits={"wall": None})), "came with version 0.33")
         self.assertOne(E(dict(J(PY), version=1)), "as a string")
-        self.assertOne(E(dict(J(PY), version="0.43")), "update Drover")
+        self.assertOne(E(dict(J(PY), version="0.44")), "update Drover")
         job = J(PY)
         del job["version"]
         self.assertOne(E(job), "does not say which version")
@@ -3580,11 +3580,11 @@ class Run(unittest.TestCase):
         calls = self.wsl_calls = []
         stat = tempfile.mkdtemp(dir=self.dir)
 
-        def command(launcher, spec, env, n=None, port=None, group=None, weight=None):
+        def command(launcher, spec, env, n=None, port=None, group=None, weight=None, lease=None):
             calls.append(("start", group, weight))
             if group:
                 env = dict(env, TEST_CPU=os.path.join(stat, group.rsplit(".", 1)[1]))
-            return spec.command(n, port), spec.cwd, env
+            return spec.command(n, port, lease), spec.cwd, env
 
         def wsl_run(launcher, args, wait):
             calls.append(tuple(args))

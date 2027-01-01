@@ -1736,6 +1736,8 @@ class Server:
                 "ports": job.ports,
                 # It is given more while it runs (`ports`; spec/droverish.md section 4d).
                 "more_ports": True,
+                # Leases of desktops too (`brokerage.py`): a Warden from before says nothing to one.
+                "leases": True,
                 # Its units' expected times, for the order of its offers by
                 # chain length (the owner, 2026-12-13): since release 0.18.1.
                 "times": timing.of_job(self.times, job.key),

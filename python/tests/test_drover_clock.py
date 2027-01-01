@@ -1517,6 +1517,120 @@ class Progress(Case):
         self.assertEqual(out.lines("progress"), [], out.said)
 
 
+class Desktops(Case):
+    """`"desktop": true` (job-file.md section 6i): a lease for each copy, before its units are
+    offered, and back as the copy ends."""
+
+    def go(self, plans, slots=(1,), copies=1, budget=3, script=None, version="0.43", **warden):
+        processes = [
+            dict(
+                {"name": name, "desktop": True, "run": [sys.executable, "-c", "pass"]},
+                **({"copies": copies} if isinstance(plan, Script) else {"plain": True}),
+            )
+            for name, plan in plans.items()
+        ]
+
+        def begin(clock, link):
+            link.slots = list(slots)
+            if script:
+                script(clock, link)
+
+        welcome = {"leases": True} if version == "0.43" else {}
+        welcome = warden.pop("welcome", welcome)
+        return self.v.run(
+            self.v.job(processes, version=version),
+            plans,
+            warden=dict(warden, budget=budget, welcome=welcome),
+            script=begin,
+        )
+
+    def results(self, out):
+        return {u["name"]: u["result"] for u in out.record["units"]}
+
+    @unittest.skipUnless(sys.platform == "win32", "a desktop is a thing of Windows'")
+    def test_a_unit_is_offered_once_its_process_has_a_desktop(self):
+        out = self.go({"a": Plan(5.0), "b": Plan(1.0)})
+        self.assertEqual(out.code, 0, out.said)
+        offers = [(t, u["unit"]) for t, m in out.warden.sent("offer") for u in m["units"]]
+        self.assertEqual([name for _, name in offers], ["a", "b"])
+        self.assertGreaterEqual(offers[1][0], 5.0)  # there is one slot, and `a` had it
+        self.assertEqual([c.desktop for c in out.launcher.copies], ["d1", "d1"])
+        self.assertEqual(out.warden.slots, [1])  # given back
+        self.assertEqual(out.warden.sent("lease")[0][1]["tag"], "t:a/a")
+
+    @unittest.skipUnless(sys.platform == "win32", "a desktop is a thing of Windows'")
+    def test_each_copy_has_its_own_and_one_that_takes_another_s_place_a_new_lease(self):
+        script = Script(["u%d" % n for n in range(6)], secs=2.0, exits_after=2)
+        out = self.go({"p": script}, slots=(1, 2), copies=2)
+        self.assertEqual(out.code, 0, out.said)
+        copies = out.launcher.copies
+        self.assertGreater(len(copies), 2)
+        self.assertEqual({c.desktop for c in copies}, {"d1", "d2"})
+        self.assertEqual(sorted(out.warden.slots), [1, 2])
+        self.assertEqual(out.warden.leased, {})
+
+    @unittest.skipUnless(sys.platform == "win32", "a desktop is a thing of Windows'")
+    def test_no_more_are_asked_for_than_could_run(self):
+        # None gets a lane: two have a desktop and wait, and the other four ask for none.
+        def stop(clock, link):
+            clock.at(5.0, lambda: link.say(t="stop"))
+
+        plans = {"p%d" % n: Plan(1.0) for n in range(6)}
+        out = self.go(plans, slots=range(1, 9), budget=2, grant=False, script=stop)
+        self.assertEqual(out.code, 5, out.said)
+        self.assertEqual(len(out.warden.sent("lease")), 2)
+        self.assertEqual(out.warden.leased, {})
+
+    @unittest.skipUnless(sys.platform == "win32", "a desktop is a thing of Windows'")
+    def test_one_that_cannot_be_had_is_an_error_of_the_process(self):
+        def none(code):
+            def script(clock, link):
+                link.on_lease = lambda m: link.say(t="no", k=m["k"], code=code, why="no such luck")
+
+            return script
+
+        for plans, name in (({"a": Plan(1.0)}, "a"), ({"p": Script(["u"])}, None)):
+            for code, asked in (("desktop", 1), ("broker", 2)):  # it may have been lost: once more
+                with self.subTest(name=name, code=code):
+                    out = self.go(plans, script=none(code))
+                    self.assertNotEqual(out.code, 0)
+                    self.assertEqual(out.launcher.copies, [])
+                    self.assertEqual(len(out.warden.sent("lease")), asked)
+                    self.assertIn("has no desktop: no such luck", "\n".join(map(str, out.said)))
+
+    @unittest.skipUnless(sys.platform == "win32", "a desktop is a thing of Windows'")
+    def test_an_older_warden_gives_none_and_an_older_file_asks_for_none(self):
+        out = self.go({"a": Plan(1.0)}, welcome={})
+        self.assertEqual(self.results(out), {"a": "error"})
+        self.assertEqual(out.warden.sent("lease"), [])
+        self.assertIn("a release before 0.43", "\n".join(map(str, out.said)))
+        out = self.go({"a": Plan(1.0)}, version="0.42")
+        self.assertEqual(self.results(out), {"a": "pass"})
+        self.assertEqual((out.warden.sent("lease"), out.launcher.copies[0].lease), ([], None))
+        self.assertIn("`desktop` is not acted on", out.record["warnings"][0])
+
+    @unittest.skipUnless(sys.platform == "win32", "a desktop is a thing of Windows'")
+    def test_one_that_is_had_and_not_used_goes_back(self):
+        # `a` has its desktop and waits for a lane as the job is stopped.
+        def stop(clock, link):
+            clock.at(5.0, lambda: link.say(t="stop"))
+
+        out = self.go({"a": Plan(1.0)}, grant=False, script=stop)
+        self.assertEqual(out.code, 5, out.said)
+        self.assertEqual(out.launcher.copies, [])
+        self.assertEqual((out.warden.slots, out.warden.leased), ([1], {}))
+
+    @unittest.skipUnless(sys.platform == "win32", "a desktop is a thing of Windows'")
+    def test_a_broker_that_goes_is_warned_of_and_the_copy_goes_on(self):
+        def lose(clock, link):
+            clock.at(2.0, lambda: link.say(t="unleased", lease=next(iter(link.leased))))
+
+        out = self.go({"a": Plan(5.0)}, script=lose)
+        self.assertEqual(self.results(out), {"a": "pass"})
+        self.assertIn("the lease of d1", out.record["warnings"][0])
+        self.assertEqual(out.warden.sent("release"), [])
+
+
 class Port(Case):
     """What a module of Drover's reaches of another is public, and every attribute of a unit, a
     process and a copy is made with it (the review of 0.29.0, SW-4 and SW-8)."""

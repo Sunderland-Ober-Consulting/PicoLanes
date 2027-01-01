@@ -69,6 +69,8 @@ class Session(Offers):
         self.temp_warden = False  # Warden has the job's folder, and removes it
         self.services_differ = []  # what `welcome` said of shared services that differ
         self.more_ports = False  # Warden gives ports while the job runs, as `welcome` said
+        self.leases = False  # it passes the broker's leases on, as `welcome` said
+        self.unsaid = []  # leases given back while another Warden takes over
         # Warden's silence (design-server 8.1): a ping every `silence.every` seconds from the
         # main loop, and the time since Warden last sent anything at all.
         self.silence = silence
@@ -194,6 +196,19 @@ class Session(Offers):
             self.run.asked.answer(
                 number, None, "the Warden that runs is of a release that gives none to a process"
             )
+
+    def no_leases(self):
+        """Why no desktop can be had through this Warden, or None."""
+        if self.leases:
+            return None
+        return "the Warden that runs is of a release before 0.43, which gives none"
+
+    def say_lease(self, msg):
+        """Say `lease` or `release`. While another Warden takes over, that one is told (`back`)."""
+        if self.moving is None and not self.returning:
+            self.link.send(msg)
+        elif msg["t"] == "release":
+            self.unsaid.append(msg)
 
     def ports_back(self, ports):
         self.link.send({"t": "ports_back", "ports": ports})
@@ -332,6 +347,7 @@ class Session(Offers):
                 self.services_differ = m.get("services") or []
                 r.default_wall = m.get("wall")  # kept if another Warden takes over
                 self.more_ports = m.get("more_ports") is True
+                self.leases = m.get("leases") is True
                 # Warden 0.20.0 does not take `sated`; no Warden before 0.20 is provided for
                 # (owner, 2026-12-18).
                 self.sated_ok = bool(m.get("sated"))
@@ -522,6 +538,11 @@ class Session(Offers):
         self._who_looks(m)
         self.sated_ok = bool(m.get("sated"))
         self.more_ports = m.get("more_ports") is True
+        self.leases = m.get("leases") is True
+        unsaid, self.unsaid = self.unsaid, []
+        for msg in unsaid:
+            self.link.send(msg)
+        r.desktops.again()
         for number, n in r.asked.unanswered():
             self.ask_ports(number, n)  # the one before did not answer, or nobody was asked
         n = m.get("lanes")
@@ -606,6 +627,8 @@ class Session(Offers):
             return self.leave()
         if t == "welcome":
             return self.back(m)
+        if t in ("leased", "released", "unleased") or (t == "no" and "code" in m):
+            return r.desktops.on_message(m)
         if t == "no" and k is None and self.returning:
             r.say("drover: the Warden that took over does not take this job: %s" % m.get("why"))
             r.lost = True

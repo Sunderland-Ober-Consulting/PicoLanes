@@ -10,6 +10,7 @@ here holds a lane, and dispatch knows nothing of it.
 """
 
 import itertools
+import os
 import queue
 import threading
 import traceback
@@ -150,7 +151,8 @@ class Brokerage:
 
         if self.link is not None and not self.link.lost:
             return self.link
-        pipe = self.pipe or options.usual_pipe()
+        # LANES_TEST_BROKER stands in for the usual pipe, for tests of a run alone.
+        pipe = self.pipe or os.environ.get("LANES_TEST_BROKER") or options.usual_pipe()
         try:
             try:
                 link = client.Link(pipe)

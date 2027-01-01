@@ -11,7 +11,7 @@ it is told.
                          [--only PAT]... [--exclude PAT]...
 
 What it does not do yet is said in python/README.md and in spec/README.md, "What works". In
-short: no `runs`, no desktops or ports; and in a run alone a resource shared between jobs is a
+short: no `runs`; and in a run alone a resource shared between jobs is a
 named mutex of Windows, exclusive only.
 
 A ninja build (`"tool": "ninja"`) is one unit that holds one lane, the slot ninja always has. The
@@ -43,6 +43,7 @@ from .builds import QUIET, BuildPolicy, Builds, Follower, Jobserver
 from .clean import remove_tree
 from .clock import Clock
 from .cputime import CpuTime
+from .desktops import Desktops
 from .droverish import (
     Done,
     Listed,
@@ -352,8 +353,8 @@ class Runner(BuildPolicy):
     `ready_split`; asks `no_room`, `least_lanes`, `fits` and `no_place`, and
     `more_copies` where no copy has room; starts with `start_plain` or `start_on`; and ends what
     cannot run with `drop`. Besides
-    it uses `scope`, `ports_wanted`, `deal_ports`, `own_ports`, `wait_over`, `on_stop` and
-    `trace`. `--list` uses `select` and `picked`, the index of ready units `unit_after`, and a
+    it uses `scope`, `desktops`, `ports_wanted`, `deal_ports`, `own_ports`, `wait_over`, `on_stop`
+    and `trace`. `--list` uses `select` and `picked`, the index of ready units `unit_after`, and a
     build the port in `BuildPolicy`."""
 
     def __init__(
@@ -418,6 +419,7 @@ class Runner(BuildPolicy):
         self.lost = False  # Warden was lost
         self.ports = {}  # a process's name: the ports its copies have (section 6g)
         self.asked = Asked(self)  # those its processes ask for as they run
+        self.desktops = Desktops(self)  # a private desktop for each copy that asks (section 6i)
         # The seconds a unit may run that names no wall limit, in a job that names none, as Warden's
         # settings say (owner, 2026-12-29: "Yes, 2 hours"). None alone, and for no such limit.
         self.default_wall = None
@@ -561,8 +563,14 @@ class Runner(BuildPolicy):
             if not free:
                 return None, "every port of the process is held by a copy of it still running"
             port = free[0]
-        copy, problem = self.launcher.start(proc, len(proc.copies) + 1, n, js, port)
-        if copy is not None:
+        lease, problem = self.desktops.take(proc)
+        if problem:
+            return None, problem
+        copy, problem = self.launcher.start(proc, len(proc.copies) + 1, n, js, port, lease)
+        if copy is None:
+            self.desktops.give(lease)
+        else:
+            copy.lease, copy.desktop = lease, lease and lease["desktop"]
             copy.fresh = all(c.gone for c in proc.copies)
             proc.copies.append(copy)
             self.cpu.started(copy)
@@ -1418,6 +1426,7 @@ class Runner(BuildPolicy):
             return
         copy.over = copy.gone = True
         self.asked.copy_over(copy)
+        self.desktops.over(copy)
         code = copy.code
         copy.shut()
         for u in [v for v in copy.flying.values() if v.unnamed is not None]:
@@ -1472,6 +1481,8 @@ class Runner(BuildPolicy):
                 continue
             if p.plain:
                 continue  # started by the way's `dispatch`, when lanes and resources allow
+            if not self.desktops.ready(p):
+                continue  # in a later pass, once it has one
             copy, problem = self.start_copy(p)
             if problem:
                 self.errors.append(problem)
@@ -1788,6 +1799,7 @@ class Runner(BuildPolicy):
                 and p.selected
                 and self._after_state(p) == "go"
                 and p.unit.state == "wait"
+                and self.desktops.ready(p)
             ):
                 out.append(p.unit)
         self._ready_again()
@@ -1910,14 +1922,25 @@ class Runner(BuildPolicy):
             if p.state != "running" or not self._may_widen(p, live):
                 continue
             if len(live) < p.spec.copies and (not live or u.key in live[0].can):
+                if not self.desktops.ready(p):
+                    return
                 copy, problem = self.start_copy(p)
                 if problem:
                     self.errors.append(problem)
                     p.narrow = True  # not tried again in every pass
                 return
 
+    def _wants_a_copy(self, p):
+        """Whether another copy of `p` may yet be started, for which a desktop is kept."""
+        if p.plain:
+            return p.selected and p.state == "pending" and p.unit.state == "wait"
+        if p.state == "pending":
+            return p.selected
+        return p.state == "running" and bool(self.index.waiting_units[p.space])
+
     def _close_finished(self):
         """A process whose units are all final gets its standard input closed, and then exits."""
+        self.desktops.sweep(self._wants_a_copy)
         now = self.time.now()
         for p in self.procs:
             if p.plain or p.state != "running":
@@ -1936,6 +1959,8 @@ class Runner(BuildPolicy):
                 # there are put back to wait only then (`_copy_died`, from `_on_eof`).
                 # Every copy is gone and units remain: start a fresh one for them.
                 if self.index.waiting_units[p.space]:
+                    if not self.desktops.ready(p):
+                        continue
                     copy, problem = self.start_copy(p)
                     if problem:
                         self.errors.append(problem)
@@ -2006,7 +2031,11 @@ class Runner(BuildPolicy):
         return over.text
 
     def _waits_for(self):
-        return self.way.waits_for() or "its own processes, with no unit ready to start"
+        return (
+            self.desktops.waits_for()
+            or self.way.waits_for()
+            or "its own processes, with no unit ready to start"
+        )
 
     def _waiting(self):
         """The wait clock (`WaitClock`): runs while nothing of the job's runs. Says what the
@@ -2115,6 +2144,8 @@ class Runner(BuildPolicy):
                 )
         if self.lock_files and not supported.LOCK.on():
             return self._refuse(supported.LOCK.lacking)
+        if any(p.spec.desktop for p in self.procs) and not supported.DESKTOP.on():
+            return self._refuse(supported.DESKTOP.lacking)
         if not supported.READY_PIPE.on():
             for s in self.job.services:
                 if "pipe" in s.ready:
@@ -2218,6 +2249,8 @@ class Runner(BuildPolicy):
                         else:
                             self.session.heard()
                             self.session.on_message(raw)
+                    elif kind == "lease":  # of the broker's, in a run alone
+                        self.alone.told(copy, raw)
                     elif kind == "moved":  # a connection to the Warden that took over, or None
                         self.lost = not self.session.arrived(raw) or self.lost
                     elif kind == "token":  # `copy` is a Jobserver: ninja gave one back
@@ -2289,6 +2322,8 @@ class Runner(BuildPolicy):
                 js.close()
             self.lanes_log.close()
             self.lanes_log = None
+            if not self.lost:
+                self.desktops.close()
             # A service that says how it is stopped has STOP_WITHIN seconds to do so.
             self.way.end(END_STEP, STOP_WITHIN)
         return stopped
