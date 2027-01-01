@@ -39,7 +39,8 @@ class Settings:
     # logical processors (owner, 2026-12-11). Such units run above normal priority.
     timing = TIMING
     # Whose units come first once a lane is free: "even", the job with the fewest lanes, or "least",
-    # the one with the least left to do (the owner, 2027-01-01; topics/long-jobs.md section 5).
+    # the one with the least left to do (topics/long-jobs.md section 5), which starves a long job
+    # while short ones keep coming: no default (the owner, 2027-01-01; section 6 there).
     order = "even"
     patience = 300.0  # seconds after which what a job has left counts half, for "least"
     stop_after = 10.0  # a unit needing several resources waits this long before it stops them
@@ -912,7 +913,8 @@ class Warden:
         has left, of which its running units have done some. Where a part of it is not known, it is
         what the job has used and the allowance, besides what is known: a job that has used little
         comes early, and one that goes on and on falls back. Either counts for less the longer
-        the job is there, so that none waits for ever behind smaller ones that keep coming."""
+        the job is there, by far too little to keep a long job from waiting for as long as short
+        ones keep coming (topics/long-jobs.md section 6)."""
         p, running = j.plan, [o for o in j.grants.values() if o.t_go is not None]
         if p is not None and p.sure:
             done = sum(

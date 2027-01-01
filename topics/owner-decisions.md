@@ -592,7 +592,9 @@ accident, add one line "replaces the choice of DATE to ...".
   progress (throughput) for latency, and I don't want that." Chosen over a reserve of lanes for
   short units on the whole machine and over a cap on each job's long units; a job of long units
   may take every lane nobody else uses, as before.
-- **The job with the least left to do is served first** (2027-01-01: "Simulate it", then "Go ahead with your work."), in place of the even share past a job's
+- **The jobs are served evenly again, and not the one with the least left first** (2027-01-01): "it preempts longer jobs with shorter ones. In principle, a
+  barrage of short jobs will be a denial of service. So we have to undo that change". Replaces the decision below of the same day; `long-jobs.md` section 6.
+- *(Undone, above.)* **The job with the least left to do is served first** (2027-01-01: "Simulate it", then "Go ahead with your work."), in place of the even share past a job's
   first 30 lane-seconds; the setting `order` has the even share back. **On the owner's conditions:** a unit whose CPU time was never measured is one whose time
   is not known; what projects read says that the same name is the same work; and their sessions are told what not to do. The session added that times far
   apart are not known either (`long-jobs.md` section 5). Its three choices stand ("They stand", the same day): the new order is the default; times more

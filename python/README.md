@@ -250,7 +250,7 @@ bin\warden.cmd --installed        list the installed releases, and which one run
 
   ```json
   { "budget": 12, "grace": 30, "silence": 300, "temp": null,
-    "history": 30, "wall": 7200, "order": "least" }
+    "history": 30, "wall": 7200, "order": "even" }
   ```
 
   `budget` is the lanes to share, three quarters of the logical processors Warden may use if the
@@ -275,9 +275,9 @@ bin\warden.cmd --installed        list the installed releases, and which one run
   `wall` (since release 0.33.0) is the seconds after which a unit is ended that names no wall limit, in a
   job whose `limits` name none: 7200 if the file does not say, `null` for no such limit. A Warden
   started with options has the 7200 too, since release 0.34.0. A job is told as it begins, so a reload changes it for the jobs that begin after.
-  `order` (since release 0.38.0) says whose units come first when a lane is free: `"least"`, the job with the least left
-  to do by the times Warden knows, if the file does not say, or `"even"`, the job with the fewest lanes, as before
-  (`topics/long-jobs.md` section 5). It changes at once on a reload. A Warden started with options goes evenly.
+  `order` (since release 0.38.0) says whose units come first when a lane is free: `"even"`, the job with the fewest lanes, if the file
+  does not say, or `"least"`, the job with the least left to do by the times Warden knows, which was the default of releases 0.38.0 to 0.41.0.
+  **Under `"least"` a long job gets nothing for as long as short ones keep coming** (`topics/long-jobs.md` section 6). It changes at once on a reload. A Warden started with options goes evenly.
   `temp` changes at the next start, and so does whether there is a history. A file that cannot be used starts no Warden, and on a
   reload changes nothing; either way the reason is said.
 - **The log** is `warden.log` in the same folder: every line Warden says, with the date, and the

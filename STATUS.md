@@ -11,8 +11,8 @@ owner's decisions in `topics/owner-decisions.md`.
   which release of Warden each feature needs. `git log spec-0.41.0..` lists what is committed since.
 - **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: every tag up to `spec-0.40.0`, and `main` at `2236410`.
   `git log origin/main..` lists what is not pushed.
-- **The machine's Warden runs 0.40.0** (process 51816, since 2027-01-01 14:59, by `--replace` under five jobs; the owner, "Install and update Warden please"), and with it the order "least" of 0.38.0.
-  **0.41.0 is installed and does not run yet:** the next run that finds Warden idle replaces it, or `--replace` at the owner's word; until then a process that asks for ports is answered that there are none. 0.39.0 is there too, the last three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`). The history as it was before 0.34.2 is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
+- **The machine's Warden runs 0.41.0** (process 28388, since 2027-01-01 16:28, by a run that found 0.40.0 idle), so a process that asks for ports is given them, and it serves the jobs evenly by its settings file ("In hand").
+  0.39.0 and 0.40.0 are there too, the last three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`). The history as it was before 0.34.2 is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
   deleted at the owner's word, once 0.34.2 or later has run for some days. Warden has the defaults for what its settings do not name: the
   brake (14, 13 and 2 s) and `wall`, 2 hours. A swap under running jobs is `bin\warden.cmd --replace`, each use the
   owner's word (`topics/replace-under-jobs.md`): done eighteen times to 2027-01-01, with up to twelve
@@ -42,7 +42,6 @@ owner's decisions in `topics/owner-decisions.md`.
    `python/tests/runs.csv` changed and not committed holds the lines of runs since the last
    commit: commit it (below, "In hand").
 2. **The broker in Python is decided and not begun** ("In hand"): its first slice waits for the owner's word. Else ask the owner what comes next; nothing is half done. Due, or waited for:
-   - **about 2027-01-08, whether runs end sooner** since the job with the least left is served first ("In hand"; `topics/long-jobs.md`, its end, has the two commands and the figures before). It only reads the history. tbIDEAutomation's conformance runs are much shorter since that day for a reason of their own ("In hand"), so leave them out;
    - **once projects pin 0.39.0, which units its warning names,** and whether those that `topics/brake.md` section 12 lists claim more or use less. How to measure it again is there;
    - **a word from PELoader-10,** if it comes, on a unit that hung ("In hand"). It need not answer.
 
@@ -57,8 +56,8 @@ owner's decisions in `topics/owner-decisions.md`.
 ## In hand
 
 - **In release 0.41.0** (the owner, 2027-01-01, "Build it first" and "Make the release"), Drover's, Warden's and both modules': **a process asks for `n` ports in
-  Droverish while it runs,** 32 at most at a time (`spec/droverish.md` section 4d, `topics/ports.md` section 1a; the session's choices in it are in section 2 there). It needs both: the machine's
-  Warden gives such ports once it is of that release. Not tried with a real IDE or compiler. **Tagged by hand with no complete check** (the owner, "Do not re-run all tests", then "Tag it as it is"): a Linux step that failed for
+  Droverish while it runs,** 32 at most at a time (`spec/droverish.md` section 4d, `topics/ports.md` section 1a; the session's choices in it are in section 2 there). It needs both, and the machine's
+  Warden is of that release. Not tried with a real IDE or compiler. **Tagged by hand with no complete check** (the owner, "Do not re-run all tests", then "Tag it as it is"): a Linux step that failed for
   a test's own fault stopped the first, and the owner the second. The simulator's and Lookout's steps were not run for it, Node's and skew's only before its last changes; the tag's message says so. The next release's check runs them.
 - **tbbroker becomes a Python program of this repository** (the owner, 2027-01-01; `topics/broker.md`): a process of its own, with its own
   protocol, and Warden offers the same brokerage in its messages. Nothing is built. **Not yet read by the owner:** that file's text. The four choices of its
@@ -73,9 +72,10 @@ owner's decisions in `topics/owner-decisions.md`.
   `peak_process` and `peak_tree`, in bytes. A project no file here names asked for it. Of the session's own choice: the names, bytes,
   the largest of a unit's tries, each put to the owner before "Build it". Not yet read by the owner: the text of section 4 on committed memory, and the lines in `spec/limits.md` and `spec/README.md`.
   The test made less strict for it stands (`topics/owner-decisions.md`). Tried on small processes only, no build of several GB.
-- **What holds long jobs back** (the owner, 2027-01-01, "Look at that"; `topics/long-jobs.md`): some 60% of their time is the queue for a machine that is full, and no more than 4% could be won by using it better.
-  **In release 0.38.0, Warden's alone** (the owner, "Make the release"): **the job with the least left to do is served first,** by times that are not in doubt (section 5 there; the owner, "Go ahead with your work."), 8% sooner by the
-  week's runs replayed. `order` in `warden.json` goes back. The session's three choices in it stand (the owner, 2027-01-01, "They stand"; `topics/owner-decisions.md`). The machine has it since 2027-01-01 13:32. **To be compared about 2027-01-08** ("What to do first"). If a long job seems stuck behind small ones before that, the owner says its name.
+- **The jobs are served evenly again** (the owner, 2027-01-01, "we have to undo that change"; `topics/long-jobs.md` section 6): the order of 0.38.0, the least left first, gave a long job nothing while short ones kept
+  coming. The machine has the even order since 2027-01-01 16:28, by `order` in `warden.json` and a reload. **In the code the default is even again, not in a release yet:** releases 0.38.0 to 0.41.0 take the other
+  for a settings file that does not say, which concerns only another machine. Not decided: whether `"least"` is taken out of the code, and whether the even order's own smaller hole is closed, by which jobs under 30
+  lane-seconds shut a long one out if more of them are there at once than lanes. What holds long jobs back otherwise is in that file's sections 1 to 3.
 - **The same name is the same work** (`spec/job-file.md` section 1a): nine sessions were told on 2027-01-01, tbdocs-11 among them, whose jobs `one` were the worst and are gone since 2026-12-29.
 - **In release 0.39.0** (the owner, 2027-01-01, "Build the warning" and "Make the release"), Drover's alone: **Drover warns of a unit that uses far more processors than its lanes**
   (`spec/running.md` section 4). What was found before it, and in which jobs, is in `topics/brake.md` section 12.

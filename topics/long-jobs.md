@@ -1,7 +1,7 @@
 # What holds long jobs back
 
 A note of 2027-01-01 (the owner, of why long jobs use few lanes: "Look at that"). Read from this machine's history of the seven days before: 7,545 runs, 648 lane-hours. The
-scripts were the session's, not kept. What came of it is section 5, in release 0.38.0.
+scripts were the session's, not kept. What came of it is section 5, in release 0.38.0, **and was undone the same day: section 6.**
 
 ## 1. Where a long run's time goes
 
@@ -78,19 +78,19 @@ Mean seconds of a run, by its size in lane-seconds:
 
 **Not in it:** resources (a wait for one is taken as it was), a process that follows the lanes (its mean width), and that a session starts its next run sooner when the one before ends sooner.
 
-## 5. Built: the least left first, and only by times that are not in doubt
+## 5. Built, and no longer the default: the least left first, and only by times that are not in doubt
 
 The owner, 2027-01-01: a unit whose CPU time was never measured is one whose time is not known; the files that projects read are to say that unlike work has unlike names
 (`spec/job-file.md` section 1a); and the projects' sessions are told. "Only then I see a chance of success." Then: "Go ahead with your work."
 
 - **The order** (`dispatch.Warden.rank`, `Settings.order`): of the jobs with a unit that could start, the one with the lowest figure is served. The figure is the lane-seconds it has left, less what its running
-  units have done. It counts for less the longer the job is there: for half at 5 minutes, a third at 10. So none waits for ever.
+  units have done. It counts for less the longer the job is there: for half at 5 minutes, a third at 10. That was to keep any from waiting for ever, and does not (section 6).
 - **A time is not known** (`times.Times.sure`) for a unit that has never passed, one whose CPU time was never measured, and one whose last ten times are more than three times apart, from three on, times under
   half a second counting as that. A build that compiles now much and now nothing is such a one, under the best of names. Nor is it known what a unit takes whose lanes come and go (one with a
   `width`, and a build once it has a token), nor what a process has that has yet to list.
 - **A job with anything not known is not guessed at:** its figure is what it has used so far, 30 lane-seconds, and what is known of the rest. A new one comes early, and one that goes on falls back.
 - **Everything else of the order stays:** lanes kept for a wide unit, turns at a resource, the brake, the share that builds and processes of a width are held to.
-- **The setting** `order` in `warden.json`: `"least"` if the file does not say, `"even"` to have the old order, at once on `--reload`. A Warden with no settings file goes evenly, and so does a run alone.
+- **The setting** `order` in `warden.json`: `"least"` if the file did not say, in releases 0.38.0 to 0.41.0, `"even"` to have the old order, at once on `--reload`. A Warden with no settings file goes evenly, and so does a run alone.
 - **Whether a unit's CPU time was ever measured** is in the history (`unit.measured`); a file from before is given it from the rows it has.
 
 **How good the times are,** in the week: of 447,000 units, 5% had no passing run before, with 23% of the lane time; where there was one, half of the times were within a seventh of the middle one, and nine in ten within
@@ -101,7 +101,7 @@ has all of a run's units from the start: there the gain will be less.
 
 **The jobs of one name that did unlike things** were `one`, `one-wide` and `one-timing` of the docs site, 796 runs in 30 days. Its session took them out on 2026-12-29 by itself: a job now has the name of its tool, and the unit that of its command line.
 
-**To look at after a week of use,** about 2027-01-08 (the machine has the order since 2027-01-01 13:32): `python topics/run-times.py "2027-01-01 13:32"`, against the same for the time before,
+**How it was to be looked at after a week of use,** had it stayed (the machine had it on 2027-01-01 from 13:32 to 16:28): `python topics/run-times.py "2027-01-01 13:32"`, against the same for the time before,
 `python topics/run-times.py "2026-12-25 00:00" "2027-01-01 13:32"`, which the history has until about 2027-01-24:
 
 | A run of up to, lane-seconds | Runs | Median, s | Mean, s | Nine in ten below, s |
@@ -116,3 +116,29 @@ has all of a run's units from the start: there the gain will be less.
 
 There were 4.5 runs at once then, with 9.7 lanes in use. **The mean of all says little,** since it goes by which jobs were run: compare size by size, and only if the machine was about as busy. The replay promised 8%, and less is expected.
 Also: whether a long run was passed over for long, by the longest of its units' waits (`python -m warden.waits 168 --job PROJECT:JOB`); and the two figures that are the session's guesses, the 5 minutes and the three times.
+
+## 6. Undone: short jobs that keep coming shut a long one out
+
+The owner, 2027-01-01, of the machine that afternoon: "it preempts longer jobs with shorter ones. In principle, a barrage of short jobs will be a denial of service. So we have to undo
+that change". It ends nothing that runs; a long job gets no lane that comes free.
+
+**Why.** What a job has left counts for half after 5 minutes. So a job with 10,000 lane-seconds left comes before a new one of 30 only once it has waited some 28 hours. The week replayed in section 4 had no such
+barrage, and its table of means shows nothing of one: the session's claim that none waits for ever was not tried, and was wrong.
+
+**Measured** on `dispatch.py`, 12 lanes: one long job beside sessions that each submit a short job again as soon as the last is over, for 20 minutes.
+
+| Short jobs | Lanes of the long job, least | Even | The longest it was given nothing, least | Even |
+|---|---|---|---|---|
+| 6 sessions, 4 units of 5 s | 0.1 | 6.0 | all 20 minutes | 15 s |
+| 6 sessions, 20 units of 5 s | 0.1 | 2.1 | all | 25 s |
+| 12 sessions, 20 units of 5 s | 0.1 | 1.1 | all | 40 s |
+| 14 sessions, 4 units of 5 s | 0.1 | 0.9 | all | 30 s |
+| 20 sessions, 4 units of 5 s | 0.1 | 0.1 | all | all but 30 s |
+| 20 sessions, 20 units of 5 s | 0.1 | 1.0 | all | 40 s |
+
+On the machine a unit of PELoader's `all` stood on offer for 2,899 s that afternoon, for lanes alone.
+
+- **The default is `"even"` again,** and the machine's settings file says it since 16:28 that day, because the release that runs there takes `"least"` for a file that says nothing. `"least"` can still be asked for.
+- **The even order has a smaller hole, as old as Warden:** a job is served first for its first 30 lane-seconds (step 3 of `design-server.md` section 4.3), so jobs smaller than that shut a long one out too, once more of
+  them are there at once than there are lanes: the row of 20 sessions. Nothing is built against it. A way: a job with no lane that has waited so long is served before any that is small.
+- `sim/test_scenarios.py` holds that a stream of short jobs leaves a long one its share.

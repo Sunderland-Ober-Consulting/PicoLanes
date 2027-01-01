@@ -2740,7 +2740,7 @@ class SettingsFile(unittest.TestCase):
                 "ports": [7700, 7999],
                 "brake": braking.default(),
                 "wall": 7200.0,
-                "order": "least",
+                "order": "even",
             },
         )
         # At the budget and the overdraft, let go one below, over 2 s (owner, 2026-12-26).
@@ -2802,8 +2802,9 @@ class SettingsFile(unittest.TestCase):
         self.assertEqual(read_settings(self.file)[0]["wall"], 7200.0)
         self.put(wall=None)  # null: a unit that names no limit has none
         self.assertEqual(read_settings(self.file)[0]["wall"], None)
-        self.put(order="even")  # as it was before release 0.38.0
         self.assertEqual(read_settings(self.file)[0]["order"], "even")
+        self.put(order="least")
+        self.assertEqual(read_settings(self.file)[0]["order"], "least")
         self.put(brake=None)  # null: no brake
         self.assertEqual(read_settings(self.file)[0]["brake"], None)
         self.put(brake={"at": 3, "below": 2.5, "after": 1})
@@ -2819,7 +2820,7 @@ class SettingsFile(unittest.TestCase):
 
     def test_warden_takes_its_settings_from_the_file_and_again_on_reload(self):
         root = os.path.join(self.dir, "root")
-        self.put(budget=5, grace=7, temp=root, brake=braking.default())
+        self.put(budget=5, grace=7, temp=root, brake=braking.default(), order="least")
         state = self.start()
         self.assertEqual(state["budget"], 5)
         self.assertEqual(os.path.normcase(state["temp"]), os.path.normcase(root))

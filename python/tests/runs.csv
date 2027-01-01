@@ -339,3 +339,6 @@ when,platform,commit,dirty,kind,words,tests,ran,passed,failed,skipped,wall,verdi
 2027-01-01 16:24:08,windows,26e4e2ab515b,yes,part,--only tests/test_release.* --only tests/test_docs.* --only tests/test_style.*,1016,36,35,1,0,6,FAIL,test_style.Style.test_the_linter_finds_no_mistake,,,,,
 2027-01-01 16:24:21,windows,26e4e2ab515b,yes,part,--only tests/test_release.* --only tests/test_docs.* --only tests/test_style.*,1016,36,35,1,0,5,FAIL,test_style.Style.test_the_linter_finds_no_mistake,,,,,
 2027-01-01 16:24:35,windows,26e4e2ab515b,yes,part,--only tests/test_release.* --only tests/test_docs.* --only tests/test_style.*,1016,36,36,0,0,7,PASS,,,,,,
+2027-01-01 16:30:32,windows,7ad0d9a4de03,yes,part,--only tests/test_warden.SettingsFile.* --only tests/test_warden.Reload.* --only tests/test_warden.Defaults.* --only tests/test_warden.Swap* --only tests/test_warden_clock.* --only tests/test_docs.* --only tests/test_release.*,1016,167,167,0,0,71,PASS,,,,,,
+2027-01-01 16:31:19,windows,7ad0d9a4de03,yes,part,--only tests/test_docs.* --only tests/test_style.* --only tests/test_warden_clock.WhoComesFirst.*,1016,27,27,0,0,11,PASS,,,,,,
+2027-01-01 16:32:11,windows,7ad0d9a4de03,yes,part,--only tests/test_docs.* --only tests/test_release.*,1016,34,34,0,0,7,PASS,,,,,,

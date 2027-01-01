@@ -2547,7 +2547,8 @@ DEFAULTS = {
     "ports": list(portage.DEFAULT),
     "brake": braking.default(),
     "wall": 7200.0,
-    "order": "least",
+    # Not "least": short jobs that keep coming then shut a long one out (the owner, 2027-01-01).
+    "order": "even",
 }
 ORDERS = {
     "least": "the job with the least left to do is served first",

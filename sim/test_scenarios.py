@@ -38,6 +38,22 @@ class Scenarios(unittest.TestCase):
         self.assertLessEqual(w.max_used, w.s.budget + w.s.overdraft)
         return w
 
+    # ------------------------------------------------------------ a barrage of short jobs
+
+    def test_short_jobs_that_keep_coming_do_not_shut_a_long_one_out(self):
+        """Every 8 s a job of 100 lane-seconds, which alone is more than the machine can do. The
+        order "least", the default of releases 0.38.0 to 0.41.0, gave the long one nothing (the
+        owner, 2027-01-01; topics/long-jobs.md section 6)."""
+
+        def lanes(**kw):
+            short = [Job("s%d" % i, at=1 + 8 * i, units=units("u", 20, 5.0)) for i in range(50)]
+            long = Job("long", units=units("l", 800, 10.0), room=24)
+            w = self.run_world([long] + short, until=400, settings=Settings(budget=12, **kw))
+            return [w.mean_lanes("long", t, t + 68) for t in range(60, 400, 68)]
+
+        self.assertGreater(min(lanes()), 0.9)  # a lane at every time
+        self.assertEqual(lanes(order="least")[:2], [0, 0])
+
     # ------------------------------------------------------------ priority `timing`
 
     def test_work_of_priority_timing_has_so_many_lanes_over_every_job(self):
