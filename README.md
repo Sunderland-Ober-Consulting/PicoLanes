@@ -106,7 +106,9 @@ Warden's rules: neither is needed to take PicoLanes on.
 Then:
 
 1. **Write a job file** for one run the project has today, a batch or a suite. A command that is
-   fine as one piece of work is a plain process and needs no change. Commands that must not run
+   fine as one piece of work is a plain process and needs no change. **Name the job and its units after the work they do,**
+   and never run unlike things under one name: Warden expects a unit to take what its name took before
+   (`spec/job-file.md` section 1a). Commands that must not run
    together name a resource; commands that must follow one another say `after`.
 2. **Give a test program with its own table of tests a flag**, by convention `--drover`, under
    which it calls `serve` from `python/drover/process.py` or `node/drover.mjs`. Without the flag

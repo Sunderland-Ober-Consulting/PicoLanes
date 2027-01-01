@@ -32,7 +32,7 @@ because each process has its own namespace (section 3).
 
 | Field | Meaning |
 |---|---|
-| `project`, `job` | Identity. Together they key the history of the job and of its units |
+| `project`, `job` | Identity. Together they key the history of the job and of its units: **the same name is the same work** (section 1a) |
 | `version` | The version of this specification the file was written for, a string such as `"0.20"`. A file that uses a field or name says at least the version that added it (the table below). Required. Drover refuses a file written for a version it does not speak (README.md, "Versions") |
 | `limits` | The job's total CPU time and wall time, and the longest it may wait, in seconds (section 5) |
 | `params` | Named parameters a caller may set (`tier=slow`): an object of names and default values, `null` for a parameter the caller must give. Part of the job's history key. A command reads one through a placeholder (section 2a) |
@@ -68,6 +68,35 @@ these may say `"0.1"`. The checker refuses a lower one.
 | `{python}` | 0.30 |
 | `null` for `limits.wall` | 0.33 |
 | `lock` on a tree request | 0.34 |
+
+## 1a. The same name is the same work
+
+Warden knows how long a unit takes by what it took before, and finds that by four things: the project, the
+job, the values of its `params`, and the unit's full name. A job's expected end, the order of its units and, in a Warden
+that says so, the turn it has among other jobs go by those times. So:
+
+- **Different work has a different name.** A job named `one`, `run` or `tmp` that runs whatever command it is
+  given is one unit to Warden, of 3 s today and of 90 s tomorrow: every time on record is then wrong for the next run.
+- **A job file for any command takes the command as a parameter,** and each command has a history of its own under the one
+  job's name:
+
+  ```json
+  { "project": "demo", "job": "script", "version": "0.7", "params": { "args": "" },
+    "processes": [ { "name": "script", "plain": true, "env": { "DEMO_ARGS": "{args}" },
+                     "run": ["python", "run_args.py"] } ] }
+  ```
+
+  A command that comes by the caller's environment, by a file that is written anew, or by a job file that is written
+  over under the same names, is not seen, and its runs are mixed.
+- **A job written for one occasion has a name that says what it does:** `probe-font-cache`, not `probe`. So does its process, and so do its units.
+- **Work that is done again keeps its name.** A date, a number that counts up, a commit or a folder made for the run, in a name or
+  in a parameter, makes every run new work with no time on record. What differs from run to run and does not change the work goes
+  by the environment (section 7).
+- **The same work at another size is other work:** the whole suite and ten tests of it are one job whose units each have their own name; a plain process
+  that does one or the other takes which as a parameter.
+
+A name with no run on record does no harm: its time is not known, and Warden goes without it. A name used for
+unlike things does, since its time is believed.
 
 ## 2. A process
 

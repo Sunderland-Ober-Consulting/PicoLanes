@@ -147,7 +147,8 @@ file. A process does not send one, and a receiver that meets one ignores it.
 - **Keep units small but not tiny.** A unit should run for at least two Windows clock ticks, about
   31 ms; list smaller cases together as one unit and report each as a case. A unit over about 30 s is
   worth splitting.
-- **Print the list the same way every time.** Names are the key to the history.
+- **Print the list the same way every time.** Names are the key to the history: the same name is the same work, in every
+  run, and other work has another name (job-file.md section 1a).
 
 ## 4a. Several units at once
 

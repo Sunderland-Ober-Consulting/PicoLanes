@@ -15,6 +15,10 @@ stand is [STATUS.md](STATUS.md). Read those, not this.
   holds two runs to one budget: two runs of `--width 12` on 16 logical processors are 24. A run
   that finds no Warden starts one by itself, with the owner's settings; beyond that, do not start
   or stop a Warden and do not change its settings: those are the owner's to do.
+- **The same name is the same work.** Warden expects a unit to take what its project, job, parameters and name took
+  before. A one-off job has a name of its own that says what it does; unlike commands are never run under one job and unit name, such as
+  `one` or `run`; a job file that runs any command takes it as a `--param`; and work that is done again keeps its name, with no date or
+  counter in it (`spec/job-file.md` section 1a).
 - **What a run starts ends with the run.** Every process a job starts, and what those start, is
   ended when Drover ends. A helper that must outlive the job, such as a cache server, is a
   service (`spec/job-file.md` section 6b); one that several repositories use is defined here

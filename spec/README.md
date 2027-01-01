@@ -28,7 +28,8 @@ test program uses to speak Droverish. [../node/](../node/README.md) has that las
 This file also specifies one command: how to ask which Warden is running
 ("Which Warden is running", below).
 
-A project that only runs its builds and tests needs the first two files. `monitor.md` is for
+A project that only runs its builds and tests needs the first two files, and **names each job and unit after the work it does,
+unlike work never under one name** (job-file.md section 1a). `monitor.md` is for
 whoever writes a program that shows what Warden is doing.
 
 Not specified here, because no project writes against it: the protocol between Drover and Warden
