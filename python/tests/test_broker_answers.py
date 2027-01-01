@@ -10,9 +10,9 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
-from broker.__main__ import Usage, options, words_of  # noqa: E402
 from broker.answers import Answers  # noqa: E402
 from broker.log import Log  # noqa: E402
+from broker.options import Usage, options, words_of  # noqa: E402
 from broker.pool import Pool  # noqa: E402
 from broker.request import Request  # noqa: E402
 from tests.test_broker_pool import Machine  # noqa: E402
@@ -58,7 +58,7 @@ class Reading(unittest.TestCase):
 
 class Conn:
     def __init__(self, number):
-        self.number, self.pid, self.name = number, 100 + number, ""
+        self.number, self.pid, self.name, self.keeper = number, 100 + number, "", ""
         self.got = []
 
     def send(self, data):
@@ -105,6 +105,26 @@ class Answering(unittest.TestCase):
         self.answers.line(self.a, b'{"op":"hello","client":"\xff\\ud800"}')
         self.ask(self.a, '{"op":"status"}')
         self.assertEqual(self.a.got[-1]["connections"][0]["client"], "\ufffd?")
+
+    def test_a_keeper_takes_ports_and_leases_for_others(self):
+        self.answers.pool.ports = (50, 59)
+        self.machine.running.add(7)
+        for text in (
+            '{"op":"lease","for":7}',
+            '{"op":"lease","ports":33}',
+            '{"op":"lease","ports":"2"}',
+        ):
+            self.ask(self.a, text)
+            self.assertEqual(self.a.got[-1]["error"], "bad-request", text)
+        for c in (self.a, self.b):
+            self.ask(c, '{"op":"hello","keeper":"k"}')
+            self.assertEqual(c.got[-1]["can"], ["keeper", "ports"])
+        self.ask(self.a, '{"op":"lease","for":7,"ports":2}')
+        self.assertEqual((self.a.got[-1]["port"], self.a.got[-1]["ports"]), (0, [50, 51]))
+        self.ask(self.b, '{"op":"release","lease":1,"for":8}')
+        self.assertEqual(self.b.got[-1]["error"], "not-yours")
+        self.ask(self.b, '{"op":"release","lease":1,"for":7}')
+        self.assertEqual(self.b.got[-1], {"ok": True})
 
     def test_once_it_is_stopping_nothing_more_is_answered(self):
         self.ask(self.a, '{"op":"stop"}')

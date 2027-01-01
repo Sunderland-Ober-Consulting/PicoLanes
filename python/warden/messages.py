@@ -351,6 +351,25 @@ def _ports_back(msg):
     return None
 
 
+def _lease(msg):
+    if not _key(msg.get("k")):
+        return "`k` is a whole number, not %s" % _shown(msg.get("k"))
+    if msg.get("ports") is not None and not (_whole(msg["ports"], 0) and msg["ports"] <= 32):
+        return "`ports` is how many ports, 32 at most, not %s" % _shown(msg["ports"])
+    if msg.get("tag") is not None and not _text(msg["tag"]):
+        return "`tag` is a string, not %s" % _shown(msg["tag"])
+    if msg.get("wait") is not None and not isinstance(msg["wait"], bool):
+        return "`wait` is true or false, not %s" % _shown(msg["wait"])
+    return None
+
+
+def _of_lease(msg):
+    for f in ("lease", "pid") if msg["t"] == "hold" else ("lease",):
+        if not _whole(msg.get(f), 1):
+            return "`%s` is a whole number, 1 or more, not %s" % (f, _shown(msg.get(f)))
+    return None
+
+
 def _now(msg):
     if msg.get("now") is not None and not isinstance(msg["now"], bool):
         return "`now` is true or false, not %s" % _shown(msg["now"])
@@ -377,6 +396,9 @@ CHECKS = {
     "sated": _sated,
     "ports": _ports,
     "ports_back": _ports_back,
+    "lease": _lease,
+    "hold": _of_lease,
+    "release": _of_lease,
 }
 
 

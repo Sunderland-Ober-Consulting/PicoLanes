@@ -450,6 +450,9 @@ cannot start one and hand it over: a process never leaves the job object it was 
   Without it the answer is `given`: the jobs that have begun, the services with their handles, the last
   job number and the Warden's options. It says `taken`, or `no`; and is told `gone`.
 
+- **`lease`, `hold`, `release` and `leases`** (built, in no release yet) are passed on to the broker of desktops, slots and ports: `spec/broker.md` section 8 is
+  the contract, `warden/brokerage.py` the code. Anyone may say them, with no `hello`; the answers are `leased`, `held`, `released`, `leases` and `no`, and `unleased` comes unasked.
+
 ```json
 {"t":"state","v":"proto-1","budget":12,"used":9,"peak":12,"draining":false,
  "temp":"C:\\lt","pid":74536,"log":"...\\Lanes\\warden.log","settings":"...\\Lanes\\warden.json",

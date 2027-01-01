@@ -4,7 +4,8 @@ The **broker** hands out private desktops, slot numbers and TCP ports to the pro
 and takes each back when the processes that use it have ended. This file is what a client of it is
 written against, and what a broker has to do: `python/tests/test_broker.py` holds a broker to it.
 The broker that runs today is `tbbroker.exe`, the shared service `tbbroker`
-([shared-services.md](shared-services.md)).
+([shared-services.md](shared-services.md)). This repository's own, `bin\broker.cmd`, is built and in no release yet; what
+only it has is marked **(new)**.
 
 A process under Drover needs none of this for its ports: it asks for them in Droverish
 ([droverish.md](droverish.md) section 4d).
@@ -63,10 +64,10 @@ A reply is `{"id":...,"ok":true,...}` or `{"id":...,"ok":false,"error":"<code>",
 
 | `op` | Members | The reply's members |
 |---|---|---|
-| `hello` | `client`, optional: a name for this connection, shown by `status` | `protocol`, 1; `version`, a string; `pid`, the broker's; `client`, the process id of the caller as the broker sees it |
-| `lease` | `port` (bool), a port as well; `tag` (string), what it is for, shown by `status`; `wait` (bool), wait for a slot. All optional | `lease`, its number; `slot`; `desktop`, its name; `port`, 0 if none was asked for |
-| `hold` | `lease`, `pid` | None. The lease is kept for as long as that process runs too. A lease may have several held processes |
-| `release` | `lease` | None. This connection keeps the lease no longer. It ends at once if no held process runs, else when the last has ended |
+| `hello` | `client`, optional: a name for this connection, shown by `status`. `keeper`, optional (new): section 3a | `protocol`, 1; `version`, a string; `pid`, the broker's; `client`, the process id of the caller as the broker sees it; `can` (new), a list of what this broker has beyond the first: `keeper`, `ports` |
+| `lease` | `port` (bool), a port as well; `tag` (string), what it is for, shown by `status`; `wait` (bool), wait for a slot; `ports` (new), how many ports, 32 at most, beside that of `port`; `for` (new), section 3a. All optional | `lease`, its number; `slot`; `desktop`, its name; `port`, 0 if none was asked for; `ports` (new), a list, if any were asked for so |
+| `hold` | `lease`, `pid`; `for` (new) | None. The lease is kept for as long as that process runs too. A lease may have several held processes |
+| `release` | `lease`; `for` (new) | None. This connection keeps the lease no longer. It ends at once if no held process runs, else when the last has ended |
 | `status` | | `broker`, `connections`, `slots`, `leases`, `waiting` (section 5) |
 | `stop` | | None. The broker then ends, and its desktops and every lease with it |
 
@@ -87,6 +88,20 @@ A lease that finds no slot is `full` also when there is no port either: the slot
 **`protocol` stays 1** when something is added: clients ask for exactly 1. A client ignores members it does not
 know.
 
+**Several ports are all given or none:** if there are fewer, the answer is `no-port`. **A client that wants what is new looks for it in
+`can`:** a broker without it passes over the member, and gives a lease without it.
+
+## 3a. A keeper, for who takes leases for others (new)
+
+A program that takes leases on behalf of other processes, as Warden does, says a name for itself as `keeper` in `hello`.
+
+- **What one connection of a keeper took, any connection that says the same name** may `hold` and `release`.
+- **`for` in a `lease`** is a process id. That process then keeps the lease in the connection's place: the lease ends when it is released or
+  the process has ended, and, as ever, once no held process runs. The end of the connection changes nothing. In `status` the process is the lease's `client`.
+- **`for` in a `hold` or `release`** says on whose behalf it is: it is `not-yours` if the lease was taken for another process.
+- **One that waits** still belongs to its connection, and is dropped with it. It is answered `no-process` if its process has ended by its turn.
+- `for` from a connection that said no `keeper` is a `bad-request`.
+
 ## 4. Waiting
 
 - **A `lease` with `wait`** that finds no free slot is put behind those that wait already, and answered when
@@ -102,7 +117,7 @@ know.
 | `broker` | `pid`, `protocol`, `version`, `pipe` (its whole name), `prefix`, `max`, `ports` (`"48000-48199"`, or `""` for none), `started`, `log` (a path, or `""`) |
 | `connections` | For each, `connection` (its number), `pid`, `client` (its name from `hello`, or `""`) |
 | `slots` | For each slot whose desktop is made, `slot`, `desktop`, `state` (`free`, `leased` or `dirty`), `lease` (0 if none), `windows`, how many top-level windows are on it now |
-| `leases` | For each, `lease`, `slot`, `desktop`, `port`, `tag`, `client` (the process that took it), `connected` (whether its connection still keeps it), `holds` (the held process ids), `taken` |
+| `leases` | For each, `lease`, `slot`, `desktop`, `port`, `tag`, `client` (the process that took it), `connected` (whether its connection, or the process it was taken for, still keeps it), `holds` (the held process ids), `taken`; `ports`, a list, and `keeper`, a name or `""` (new) |
 | `waiting` | How many leases wait |
 
 `started` and `taken` are local time, as `2027-01-01 17:04:00`.
@@ -149,3 +164,33 @@ tbbroker --serve [options]   be the broker; what `start` runs
 6. **A lost connection voids its leases.** A new broker finds a desktop in use and waits until it is empty, but may
    give the slot's number out again later while an old program still names a folder by it.
 7. Make no desktop beside the broker's, and do not run the broker elevated.
+
+## 8. Asking Warden instead (new)
+
+Warden passes on the same brokerage in its own messages, so that a program that talks to Warden needs no second connection. The broker alone has
+the pool: a lease taken through Warden and one taken from the broker never collide. **A lease holds no lane.** The connection is that of
+[monitor.md](monitor.md) section 2, and any process of the user's may ask, with no `hello`.
+
+```json
+{"t": "lease", "k": 7, "ports": 6, "tag": "app:ui/copy 2", "wait": true}
+{"t": "hold", "lease": 181, "pid": 4242}
+{"t": "release", "lease": 181}
+{"t": "leases"}
+```
+
+| Message | Members | Answer |
+|---|---|---|
+| `lease` | `k`, a whole number of the asker's; `ports`, how many, 32 at most; `tag`; `wait`. All but `k` optional | `leased`: `k`, `lease`, `slot`, `desktop`, `ports` (a list, empty if none were asked for) |
+| `hold` | `lease`, `pid` | `held`: `lease` |
+| `release` | `lease` | `released`: `lease` |
+| `leases` | | `leases`: the members of section 5; `broker` alone, `null`, if no broker runs |
+
+- **Any of them may have a `k`,** which its answer then has too. Answers come in any order.
+- **A refusal is `no`,** with `code`, one of section 3's, and `why`, and with the `k` and the `lease` of what it answers. One code is Warden's own: `broker`, when the
+  broker could not be started, was lost, or is one without `keeper` and `ports`, such as `tbbroker.exe`.
+- **A lease is kept by the process that asked, not by its connection.** It ends at `release`, or with that process, once no held process runs.
+  Only that process, on any connection, may `hold` or `release` it. So a lease outlives a Warden that is replaced or lost.
+- **A `lease` that still waits** is lost with its connection, and with that Warden: ask again.
+- **Warden starts the broker** when a lease is asked for and none runs, outside its own job, and never stops it.
+- **`{"t": "unleased", "lease": 181}`** is sent, unasked, on the connection that took the lease, if it is still open and to the same Warden, when the broker is lost
+  and the lease with it.

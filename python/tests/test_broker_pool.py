@@ -126,11 +126,13 @@ class Leases(PoolCase):
                         "slot": 1,
                         "desktop": "d1",
                         "port": 50,
+                        "ports": [],
                         "tag": "ide",
                         "client": 77,
                         "connected": True,
                         "holds": [5],
                         "taken": "at 1.00",
+                        "keeper": "",
                     }
                 ],
                 "waiting": 0,
@@ -220,6 +222,76 @@ class Ports(PoolCase):
         pool = self.pool(most=1)
         pool.take("a", 1)
         self.refused("full", pool.take, "a", 1, port=True)
+
+    def test_several_at_once_are_all_or_none_and_beside_that_of_port(self):
+        self.machine.taken = {51}
+        pool = self.pool(ports=(50, 55))
+        first = pool.take("a", 1, port=True, ports=2)
+        self.assertEqual((first["port"], first["ports"]), (50, [52, 53]))
+        self.refused("no-port", pool.take, "a", 1, ports=3)
+        self.assertEqual(pool.take("a", 1, ports=2)["ports"], [54, 55])
+        self.assertEqual(pool.status()["leases"][0]["ports"], [52, 53])
+        pool.release("a", 1)
+        self.assertEqual(pool.take("a", 1, ports=3)["ports"], [50, 52, 53])
+
+
+class Keeper(PoolCase):
+    """Leases that one takes for processes, as Warden does."""
+
+    def take(self, pool, owner, pid, **more):
+        self.machine.running.add(pid)
+        return pool.take(owner, 1, keeper="k", keep_for=pid, request=pid, **more)
+
+    def test_the_process_keeps_it_and_not_the_connection(self):
+        pool = self.pool()
+        self.take(pool, "a", 5)
+        pool.gone("a")
+        self.pass_time(pool, 1)
+        lease = pool.status()["leases"][0]
+        self.assertEqual((lease["client"], lease["connected"], lease["keeper"]), (5, True, "k"))
+        self.machine.end(5)
+        self.pass_time(pool, TICK)
+        self.assertEqual(self.states(pool), {1: "free"})
+        self.assertEqual(self.machine.handles, {})
+
+    def test_release_ends_it_while_the_process_runs_by_any_of_the_keeper_s(self):
+        pool = self.pool()
+        self.take(pool, "a", 5)
+        self.refused("not-yours", pool.release, "b", 1)
+        self.refused("not-yours", pool.release, "b", 1, "another")
+        self.refused("not-yours", pool.release, "b", 1, "k", 6)  # another process's word
+        pool.release("b", 1, "k", 5)
+        self.assertEqual(self.states(pool), {1: "free"})
+        self.assertEqual(self.machine.handles, {})
+
+    def test_a_held_process_outlives_the_one_it_was_taken_for(self):
+        pool = self.pool()
+        self.take(pool, "a", 5)
+        self.machine.running.add(9)
+        pool.hold("b", 1, 9, "k", 5)
+        self.machine.end(5)
+        self.pass_time(pool, 1)
+        self.assertEqual(self.states(pool), {1: "leased"})
+        self.machine.end(9)
+        self.pass_time(pool, TICK)
+        self.assertEqual(self.states(pool), {1: "free"})
+
+    def test_one_that_waits_goes_with_its_process_or_its_connection(self):
+        pool = self.pool(most=1)
+        pool.take("x", 1)
+        for owner, pid in (("a", 5), ("b", 6), ("a", 7)):
+            self.assertIsNone(self.take(pool, owner, pid, wait=True))
+        self.machine.end(5)
+        pool.gone("b")
+        pool.release("x", 1)
+        self.pass_time(pool, TICK)
+        self.assertEqual(self.answers, [(TICK, 5, "no-process"), (TICK, 7, 1)])
+        pool.release("a", 2, "k")
+        self.refused("no-process", pool.take, "a", 1, keep_for=99)
+        self.take(pool, "a", 7)
+        self.refused("full", self.take, pool, "a", 8)
+        pool.release("a", 3, "k")
+        self.assertEqual(self.machine.handles, {})
 
 
 class Queue(PoolCase):

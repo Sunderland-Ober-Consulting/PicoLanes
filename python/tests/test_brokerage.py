@@ -1,0 +1,236 @@
+"""The brokerage in Warden's messages (spec/broker.md section 8; warden/brokerage.py): a Warden and
+a broker of the test's own, on pipes of their own. What the broker itself does: test_broker.py."""
+
+import json
+import os
+import random
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+# Warden runs only on Windows: off it this module is one skip, before it imports what has no other
+# platform.
+if sys.platform != "win32":
+    raise unittest.SkipTest("Warden runs only on Windows")
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PYTHON = os.path.dirname(HERE)
+sys.path.insert(0, PYTHON)
+
+from broker import client as broker_client  # noqa: E402
+from lanebase import connect  # noqa: E402
+from tests import test_warden  # noqa: E402
+from warden import messages  # noqa: E402
+from warden.dispatch import Settings  # noqa: E402
+from warden.server import Server  # noqa: E402
+
+WITHIN = 30.0
+
+
+class Brokerage(test_warden.WardenCase):
+    def setUp(self):
+        super().setUp()
+        tail = "lanes-brokerage-%d-%d" % (os.getpid(), random.randrange(10**6))
+        self.broker_pipe = "\\\\.\\pipe\\" + tail
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(folder.cleanup)
+        log = os.path.join(folder.name, "broker.log")
+        self.options = ["--prefix", tail + "-", "--max", "1", "--ports", "8000-9899", "--log", log]
+        self.addCleanup(self.stop_broker)
+        self.brokers = []
+        self.uses(self.server)
+
+    def uses(self, server):
+        server.brokerage.pipe, server.brokerage.options = self.broker_pipe, self.options
+
+    def serve(self, command=None):
+        """Start a broker as the test's own process, which `start` of Warden's then finds."""
+        command = command or [sys.executable, "-m", "broker", "--serve"]
+        p = subprocess.Popen(
+            [*command, "--pipe", self.broker_pipe, *self.options],
+            cwd=PYTHON,
+            stdin=subprocess.DEVNULL,
+        )
+        self.brokers.append(p)
+        self.until("the broker serves", lambda: broker_client.serves(self.broker_pipe))
+
+    def stop_broker(self):
+        try:
+            broker_client.ask(self.broker_pipe, "stop")
+        except FileNotFoundError:
+            pass
+        for p in self.brokers:
+            p.wait(WITHIN)
+        self.until("the broker has gone", lambda: not broker_client.serves(self.broker_pipe))
+
+    def until(self, what, check):
+        end = time.monotonic() + WITHIN
+        while not (got := check()):
+            self.assertLess(time.monotonic(), end, "not within %d s: %s" % (WITHIN, what))
+            time.sleep(0.05)
+        return got
+
+    def connect(self):
+        conn = connect(self.pipe)
+        self.addCleanup(conn.close)
+        return conn
+
+    def read(self, conn):
+        self.assertTrue(conn.poll(WITHIN), "no answer")
+        return json.loads(conn.recv_bytes())
+
+    def ask(self, conn, t, **msg):
+        conn.send_bytes(json.dumps(dict(msg, t=t)).encode())
+        return self.read(conn)
+
+    def asks(self):
+        """Another process that asks, by a function that sends and returns the answer."""
+        p = subprocess.Popen(
+            [sys.executable, os.path.join(HERE, "fixtures", "asks.py"), self.pipe],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+
+        def say(line):
+            p.stdin.write((line if isinstance(line, str) else json.dumps(line)) + "\n")
+            p.stdin.flush()
+            said = p.stdout.readline()
+            return said.strip() if isinstance(line, str) else json.loads(said)
+
+        def end():
+            p.stdin.close()
+            p.stdout.close()
+            p.wait(WITHIN)
+
+        self.addCleanup(end)
+        return p, say, end
+
+    def leases(self):
+        return json.loads(broker_client.ask(self.broker_pipe, "status"))["leases"]
+
+    def test_warden_starts_the_broker_when_a_lease_is_asked_for_and_leaves_it_there(self):
+        a = self.connect()
+        self.assertEqual(self.ask(a, "leases", k=1), {"t": "leases", "k": 1, "broker": None})
+        self.assertEqual(self.ask(a, "release", lease=1)["code"], "no-lease")
+        self.assertFalse(broker_client.serves(self.broker_pipe))  # neither started one
+        got = self.ask(a, "lease", k=7, ports=6, tag="ide")
+        self.assertEqual((got["t"], got["k"], got["slot"]), ("leased", 7, 1))
+        self.assertEqual(got["desktop"], self.options[1] + "1")
+        self.assertEqual(len(set(got["ports"])), 6)
+        [lease] = self.ask(a, "leases")["leases"]
+        self.assertEqual((lease["tag"], lease["client"]), ("ide", os.getpid()))
+        self.assertEqual(self.ask(a, "lease", k=8)["code"], "full")
+        self.assertEqual(
+            self.ask(a, "release", lease=got["lease"]), {"t": "released", "lease": got["lease"]}
+        )
+        self.assertEqual(self.ask(a, "release", lease=got["lease"])["code"], "no-lease")
+        self.server.stop()
+        self.thread.join(5)
+        self.assertEqual(self.leases(), [])  # it answers, with Warden gone
+
+    def test_a_lease_is_its_process_s_through_the_end_of_its_connection_and_of_warden(self):
+        self.serve()
+        p, say, end = self.asks()
+        got = say({"t": "lease", "k": 1})
+        self.assertEqual((got["t"], got["ports"]), ("leased", []))
+        self.assertEqual(say("close"), "closed")
+        # Another process has no word on it.
+        a = self.connect()
+        self.assertEqual(self.ask(a, "release", lease=got["lease"])["code"], "not-yours")
+        self.assertEqual(
+            self.ask(a, "hold", lease=got["lease"], pid=os.getpid())["code"], "not-yours"
+        )
+        self.server.stop()
+        self.thread.join(5)
+        time.sleep(0.6)  # two looks of the broker's
+        self.assertEqual([x["lease"] for x in self.leases()], [got["lease"]])
+        end()
+        self.until("the lease has ended with its process", lambda: not self.leases())
+
+    def test_another_warden_lets_go_of_what_the_first_one_took(self):
+        self.serve()
+        a = self.connect()
+        lease = self.ask(a, "lease", k=1)["lease"]
+        self.server.stop()
+        self.thread.join(5)
+        pipe = test_warden.new_pipe(self)
+        second = Server(pipe, Settings(budget=1), say=self.log.append, root=self.dir + "-2")
+        self.uses(second)
+        second.start()
+        thread = test_warden.threading.Thread(target=second.serve, daemon=True)
+        thread.start()
+        try:
+            self.pipe = pipe
+            b = self.connect()
+            self.assertEqual(self.ask(b, "release", lease=lease)["t"], "released")
+            self.assertEqual(self.leases(), [])
+        finally:
+            second.stop()
+            thread.join(5)
+
+    def test_a_held_process_keeps_it_after_the_release(self):
+        self.serve()
+        p, say, end = self.asks()
+        a = self.connect()
+        lease = self.ask(a, "lease", k=1)["lease"]
+        self.assertEqual(
+            self.ask(a, "hold", k=2, lease=lease, pid=p.pid), {"t": "held", "lease": lease, "k": 2}
+        )
+        self.assertEqual(self.ask(a, "release", lease=lease)["t"], "released")
+        time.sleep(0.6)
+        self.assertEqual(len(self.leases()), 1)
+        end()
+        self.until("the lease has ended", lambda: not self.leases())
+
+    def test_a_wait_holds_up_nobody_and_one_whose_asker_has_gone_takes_nothing(self):
+        self.serve()
+        a, gone, b = self.connect(), self.connect(), self.connect()
+        lease = self.ask(a, "lease", k=1)["lease"]
+        for n, conn in enumerate((gone, b), 1):
+            conn.send_bytes(json.dumps({"t": "lease", "k": 5, "wait": True}).encode())
+            self.until("%d wait" % n, lambda n=n: self.ask(a, "leases")["waiting"] == n)
+        self.assertEqual(self.ask(b, "ping", key=1)["t"], "pong")  # on the one that waits, too
+        gone.close()
+        self.until("Warden knows", lambda: len(self.server.conns._out) == 2)
+        self.ask(a, "release", lease=lease)
+        got = self.read(b)  # only once the slot has gone through the hands of the one before
+        self.assertEqual((got["t"], got["k"], got["slot"]), ("leased", 5, 1))
+        self.assertEqual([x["lease"] for x in self.leases()], [got["lease"]])
+
+    def test_a_broker_that_is_lost_is_said_and_the_next_lease_has_another(self):
+        self.serve()
+        a, b = self.connect(), self.connect()
+        lease = self.ask(a, "lease", k=1)["lease"]
+        b.send_bytes(b'{"t": "lease", "k": 2, "wait": true}')
+        self.until("it waits", lambda: self.ask(a, "leases")["waiting"] == 1)
+        self.stop_broker()
+        self.assertEqual(self.read(a), {"t": "unleased", "lease": lease})
+        lost = self.read(b)
+        self.assertEqual((lost["t"], lost["k"], lost["code"]), ("no", 2, "broker"))
+        self.serve()
+        self.assertEqual(self.ask(a, "lease", k=3)["t"], "leased")
+
+    def test_the_twinbasic_broker_gives_none_through_warden_and_shows_its_own(self):
+        from tests.test_broker import holder
+
+        self.serve([holder().runnable(), "--serve"])
+        a = self.connect()
+        for t, more in (("lease", {"k": 1}), ("release", {"lease": 1})):
+            said = self.ask(a, t, **more)
+            self.assertEqual((said["t"], said["code"]), ("no", "broker"))
+        self.assertIn("gives no leases through Warden", said["why"])
+        self.assertEqual(self.ask(a, "leases")["broker"]["version"], "1.0")
+
+    def test_what_is_wrong_in_a_message_is_refused(self):
+        for msg in (
+            {"t": "lease"},
+            {"t": "lease", "k": 1, "ports": 33},
+            {"t": "lease", "k": 1, "wait": 1},
+            {"t": "hold", "lease": 1},
+            {"t": "release", "lease": "1"},
+        ):
+            self.assertIsNotNone(messages.problem(msg), msg)
+        self.assertIsNone(messages.problem({"t": "release", "lease": 1}))

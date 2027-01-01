@@ -67,6 +67,7 @@ from . import rows as numbering
 from . import store as storing
 from . import times as timing
 from .answers import Answers, Found
+from .brokerage import Brokerage, Told
 from .causes import Causes, Snapshot
 from .clock import Clock
 from .connections import Connections
@@ -672,6 +673,8 @@ class Server:
             else None
         )
         self.answers = Answers(self.past, self.store, self.conns, self.q.put, self.clock)
+        # Desktops, slots and ports, which the broker gives (`brokerage.py`).
+        self.brokerage = Brokerage(self.q.put, lambda: self.conns, lambda text: self.say(text))
         # Who looks for launchers (lanebase/launchers.py), while a job wants them looked for.
         self.keeper = launchers.KEEPER
         self.looking = False  # it tells this Warden of them
@@ -783,6 +786,7 @@ class Server:
     def stop(self):
         self.q.put((None, "stop"))
         self.answers.stop()
+        self.brokerage.close()
         self.keeper.unlisten(self)
         if self.causes is not None:
             self.causes.stop()
@@ -1097,6 +1101,9 @@ class Server:
         if isinstance(msg, Found):
             self._shown("the answers about the past", self.answers.found, conn, msg)
             return
+        if isinstance(msg, Told):
+            self.brokerage.told(conn, msg)
+            return
         if isinstance(msg, Snapshot):
             self._shown("what keeps the machine busy", self.past.cause, msg.what)
             return
@@ -1127,6 +1134,7 @@ class Server:
             self._drop(conn)
             self._unwatch(conn)
             self.answers.forget(conn)
+            self.brokerage.gone(conn)
             if job is not None:
                 self._lost(job)
             try:
@@ -1148,6 +1156,8 @@ class Server:
             self._watch(conn, msg)
         elif t == "history":
             self.answers.ask(conn, msg)
+        elif t in ("lease", "hold", "release", "leases"):
+            self.brokerage.ask(conn, msg, getattr(conn, "client", None))
         elif t == "reload":
             self._send(conn, self._reload())
         elif t == "drain":

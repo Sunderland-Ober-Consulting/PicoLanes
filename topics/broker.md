@@ -1,9 +1,9 @@
 # The broker in Python
 
 tbbroker, the broker of private desktops, slots and ports, becomes a Python program of this
-repository. What it is today is in [tbbroker.md](tbbroker.md). **Its first five slices are built (section 5): `bin\broker.cmd` is a whole broker with its command, in no release yet, and no service or client starts it.** Section 1
+repository. What it is today is in [tbbroker.md](tbbroker.md). **Its first six slices are built (section 5): `bin\broker.cmd` is a whole broker, and Warden passes its leases on, in no release yet. Nothing but a `lease` asked of such a Warden starts it.** Section 1
 is the owner's (2027-01-01, `owner-decisions.md`, "Services"), and so are four points of section 3, marked
-*confirmed*; the rest is the session's proposal.
+*confirmed*; `for` and the form of several ports stand too (the owner, the same day, "They stand"). The rest is the session's proposal.
 
 ## 1. Decided
 
@@ -22,10 +22,12 @@ is the owner's (2027-01-01, `owner-decisions.md`, "Services"), and so are four p
 | 3. Windows' calls, *built* | Make and open a desktop, count its windows. Process handles and the check of a port were there | `python/lanebase/`, `python/broker/` |
 | 4. Pipe server, *built* | One JSON object a line, in byte mode. Warden's connections are framed as messages and do not serve for it | `python/broker/` |
 | 5. Command and start, *built* | `start`, `status`, `stop`; an installed copy, as Warden has; a start outside the app's job through WMI | `python/broker/`, `warden/install.py`, `lanebase/outside.py` |
-| 6. Warden's messages | Section 3 | `python/warden/` |
+| 6. Warden's messages, *built* | Section 3 | `python/warden/` |
 | 7. Clients | `hold.py`, `lookout/trial.py`, and Drover's `desktop` field through section 3 | as named |
 
 ## 3. Brokerage in Warden's messages
+
+**Built but for what it says of Drover.** The contract is `spec/broker.md` sections 3a and 8; what is here is the reasoning.
 
 **The broker alone owns the pool.** Warden is a client of it, keeps no second pool and gives no slot
 numbers of its own, so a lease taken through Warden and one taken from the broker never collide.
@@ -115,8 +117,8 @@ The new broker is held to the same tests, and passes them all: `Protocol` has th
 that the test sets, and by 200 random schedules. Each of ten faults put into it on a copy was caught.
 - **The pool asks a `machine`** for all that is Windows': seven calls, listed at the head of `pool.py`. Slice 3 is that class, real.
 - **It has no time of its own:** slice 4 calls `tick` four times a second and sends the answers it returns to those that waited.
-- **Who keeps a lease is an `owner`,** which the pool only compares: a connection now, and the name of a `keeper` once slice 6 has it. Neither `keeper` and `for`
-  nor several ports for a lease are in it yet: the form of both is the session's and not read by the owner.
+- **Who keeps a lease is an `owner`,** which the pool only compares: a connection now, and the name of a `keeper` once slice 6 has it. `keeper`, `for` and
+  several ports came with slice 6.
 - **It behaves as the twinBASIC one does,** the gap before a tick too: a slot let go is given to those that wait at the next tick, up to 250 ms later, and
   a lease without `wait` that comes between takes it.
 
@@ -140,7 +142,7 @@ real pipe, and those of `test_broker_answers.py` with none. Each of nine faults 
 - **Not tried:** the Node client of the docs repository and the other projects' clients on it, which is to be done before the service changes.
 
 **Slice 5 is built** (the owner, 2027-01-01, "Start slice 5"): `python -m broker`, or `bin\broker.cmd`, with `start`, `status` and `stop`, the options and exit
-codes of `tbbroker.exe`. Each of nine faults put in on a copy was caught. **Slice 6, Warden's messages, is next.**
+codes of `tbbroker.exe`. Each of nine faults put in on a copy was caught.
 
 - **`start` always goes through WMI,** as Warden's start in the background does, so that the broker outlives the Claude app; `tbbroker.exe start` ends with it.
   Where WMI starts nothing it is started as a child, with a warning. That a process is in a job says nothing: on this machine every process is in one
@@ -151,6 +153,20 @@ codes of `tbbroker.exe`. Each of nine faults put in on a copy was caught. **Slic
   installed does not replace it, since that would void every lease.
 - **`outside.py` is `lanebase`'s now,** moved from `warden/`, since both start programs so.
 - **Its log is where the twinBASIC one's is,** `%LOCALAPPDATA%\tbbroker\tbbroker.log`.
+
+**Slice 6 is built** (the owner, 2027-01-01, "They stand, start 6"): `keeper`, `for` and `ports` in the broker, and `python/warden/brokerage.py`, which passes
+`lease`, `hold`, `release` and `leases` on. `python/tests/test_brokerage.py` has a Warden and a broker of its own for each test. Each of nine faults put in on a copy
+was caught. **Slice 7, the clients, is next.** The session's choices in it, none read by the owner:
+
+- **The broker says what it can in `can`,** a list in its answer to `hello`, and Warden goes by that. `tbbroker.exe` has none, and so gives none through Warden.
+- **`for` in a `hold` and a `release` too.** Without it any process could let go of any other's lease through Warden, which itself keeps no list that would
+  survive a swap. So the broker checks it.
+- **The link is two threads',** begun when the first asks: a Warden that nobody asks for a lease is as before. `leases`, `hold` and `release` start no broker.
+- **The answers `held` and `released`,** and the code `broker` for a broker that cannot be had.
+- **A lease that was waited for by a connection now closed** is given back as it comes. Until then it has its turn.
+- **After a swap of Wardens nobody is told `unleased`** of a lease taken before it: the new Warden does not know who asked. The lease itself is as good as before.
+- **Not there:** a word in `welcome` that Warden has this, which Drover needs (slice 7); a real swap by `--replace` with a lease out, tried only as one Warden
+  stopped and another started.
 
 Of slice 1:
 

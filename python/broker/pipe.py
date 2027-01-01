@@ -34,7 +34,7 @@ class Connection:
     def __init__(self, pipe, handle):
         self.pipe, self.handle = pipe, handle
         self.number = self.pid = None
-        self.name = ""
+        self.name = self.keeper = ""
         self.data = b""  # what has come of a line that has not ended
         self.out = []  # replies not yet given to Windows
         self.reading = False

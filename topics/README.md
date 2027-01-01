@@ -41,7 +41,7 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
   it as a service.
 - [tbbroker.md](tbbroker.md): the lease broker for slots, desktops and ports.
 - [broker.md](broker.md): that broker as a Python program of this repository, and brokerage in
-  Warden's messages: decided, the broker itself built, Warden's messages not; its section 5 says what is next.
+  Warden's messages: decided, both built, in no release yet; its section 5 says what is next.
 - [ports.md](ports.md): a TCP port for each copy of a process that asks, from Warden's range,
   held for the job's run; and as many as a process asks for while it runs.
 - [chain-order.md](chain-order.md): the order within a job by chain length, and the window
