@@ -36,7 +36,8 @@ def serve(got):
         except Taken:
             return 3
         pool = Pool(Machine(), got["--prefix"], got["--max"], got["--ports"], log=log.say)
-        log.say("serving %(--pipe)s: slots %(--prefix)s1-%(--max)d, ports %(--ports)s" % got)
+        ports = "ports %d-%d" % got["--ports"] if got["--ports"] else "no ports"
+        log.say("serving %(--pipe)s: slots %(--prefix)s1-%(--max)d, " % got + ports)
         pipe.serve(Answers(pool, got["--pipe"], got["--log"], log.say))
     except Exception:
         # One started in the background has nowhere else to say it.

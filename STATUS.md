@@ -11,8 +11,8 @@ owner's decisions in `topics/owner-decisions.md`.
   which release of Warden each feature needs. `git log spec-0.42.0..` lists what is committed since.
 - **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: every tag up to `spec-0.42.0`, and `main` at `f7f7d38`; `spec-0.43.0` is not.
   `git log origin/main..` lists what is not pushed.
-- **The machine's Warden runs 0.42.0** (process 47024, since 2027-01-01 17:04, by `--replace` under one job; the owner, "Switch it now"). It serves the jobs evenly and with no `boost`, and gives ports to a process that asks.
-  **0.43.0 is installed and waits for the switch** ("In hand"); 0.41.0 is there too, the last three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`). The history as it was before 0.34.2 is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
+- **The machine's Warden runs 0.43.0** (process 50520, since 2027-01-01 20:27, by the owner's run of `bootstrap\switch-warden.ps1`), **and its broker is the Python one** (process 56248), which Warden starts as it starts itself. It serves the jobs evenly and with no `boost`, and gives ports to a process that asks.
+  0.41.0 and 0.42.0 are there too, the last three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`). The history as it was before 0.34.2 is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
   deleted at the owner's word, once 0.34.2 or later has run for some days. Warden has the defaults for what its settings do not name: the
   brake (14, 13 and 2 s) and `wall`, 2 hours. A swap under running jobs is `bin\warden.cmd --replace`, each use the
   owner's word (`topics/replace-under-jobs.md`): done nineteen times to 2027-01-01, with up to twelve
@@ -39,7 +39,7 @@ owner's decisions in `topics/owner-decisions.md`.
    whether Warden is up, which release it is, with what budget and which jobs. A
    `python/tests/runs.csv` changed and not committed holds the lines of runs since the last
    commit: commit it (below, "In hand").
-2. **Ask the owner what comes next: nothing is half done.** The next large work is **the broker in Python,** decided on 2027-01-01. The broker itself, Warden's messages and Drover's `desktop` are in release 0.43.0. What is left, the switch of this machine ("In hand") and then the service, waits for
+2. **Ask the owner what comes next: nothing is half done.** The next large work is **the broker in Python,** decided on 2027-01-01. The broker itself, Warden's messages and Drover's `desktop` are in release 0.43.0. What is left, the service's holder and `lookout/trial.py`, waits for
    the owner's word; read `topics/broker.md` whole before it. Small questions that wait for an answer: whether the order `"least"` is taken out of the code,
    and whether the fault "is passed twice" is looked into (both "In hand"). Due, or waited for:
    - **after some days of 0.42.0** (the machine's Warden since 2027-01-01 17:04), what a short job waits for its first lane now that it has no `boost`: `python -m warden.waits 72 --job PROJECT:JOB` in `python/`, against the days before. In the simulator short jobs ended 4 s later at most; on real work nothing was measured;
@@ -60,11 +60,11 @@ owner's decisions in `topics/owner-decisions.md`.
   Droverish while it runs,** 32 at most at a time (`spec/droverish.md` section 4d, `topics/ports.md` section 1a; the session's choices in it are in section 2 there). It needs both, and the machine's
   Warden has it. Not tried with a real IDE or compiler. It was tagged by hand with no complete check
   ("Tag it as it is"; the tag's message says what was run); the check of 0.42.0, whose tree has it, was complete and passed.
-- **The switch of this machine to 0.43.0 and its broker is the owner's to run:** `bootstrap\switch-warden.ps1` (not in git), which stops Warden once its jobs are over, ends the
-  `tbbroker.exe` of the usual pipe, starts the Python broker and starts the newest installed Warden. Tried on 2027-01-01 on a Warden and a broker of their own; the service's `hold.py` took the Python one.
-  A run that finds Warden idle replaces it by itself before that, and `tbbroker.exe` then stays. **Before it,** stride's `tools/run_launch.py` has to take a broker of another name, or its launches make
-  desktops of their own, which leak in DWM: stride had no session open on 2027-01-01 20:25 to be told. **After it:** look in `warden.log` for the line `the broker is 1.0 PicoLanes`, and whether the projects' clients
-  do well on it, which none has been tried on. **No session is told of 0.43.0 yet:** who is, and when, is the owner's to say, as of the releases before.
+- **To look at after some days of 0.43.0 and the Python broker** (both since 2027-01-01 20:27): how the projects' clients do on it, which none had been tried on; `FAULT` in
+  `%LOCALAPPDATA%\tbbroker\tbbroker.log`, which a session reads from outside the app, since inside it sees the app's own old copy. A job of two processes with `"desktop": true` ran on it that evening, each on its own desktop.
+  **stride's `tools/run_launch.py` takes no broker that is not named `tbbroker.exe`:** until it does, its launches make desktops of their own, which leak in DWM. stride had no session open to be told.
+  **No session is told of 0.43.0 yet:** who is, and when, is the owner's to say. The declared service `tbbroker` and its `hold.py` are as before, and hold on to the Python broker where it runs;
+  where none does, as after `bin\broker.cmd stop`, they start `tbbroker.exe`.
 - **tbbroker becomes a Python program of this repository** (the owner, 2027-01-01; `topics/broker.md`): a process of its own, with its own
   protocol, and Warden offers the same brokerage in its messages. **In release 0.43.0** (the owner, 2027-01-01, "Let's make the release"): **slice 1,** `spec/broker.md` and `python/tests/test_broker.py`, which `tbbroker.exe` passes, **and slice 2,** the pool, `python/broker/pool.py`, **slice 3,** Windows' calls, `python/broker/machine.py`, **slice 4,** the server, **slice 5,** its command, `bin\broker.cmd`, which a Warden's install takes along, **slice 6,** Warden's messages, `python/warden/brokerage.py`, **and of slice 7** Drover's `desktop`, `python/drover/desktops.py`; nothing that runs has changed. **Not yet read by the owner:** `spec/broker.md`, and `topics/broker.md`'s text. The four choices of its
   section 3 that were put to the owner stand ("I confirm your 4 choices"); the order of the slices and the names of the messages were shown and not remarked on.
