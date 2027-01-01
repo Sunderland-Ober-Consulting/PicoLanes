@@ -7,7 +7,7 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## Where things stand
 
-- **The spec is at version 0.41; the newest release is `spec-0.41.0`.** (Not tagged yet: "In hand". The newest tag is `spec-0.40.0`.) `spec/CHANGES.md` says
+- **The spec is at version 0.41; the newest release is `spec-0.41.0`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.40.0..` lists what is committed since.
 - **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: every tag up to `spec-0.40.0`, and `main` at `2236410`.
   `git log origin/main..` lists what is not pushed.
@@ -55,9 +55,9 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## In hand
 
-- **Built, and not released: a process asks for `n` ports in Droverish while it runs** (the owner, 2027-01-01, "Build it first"; `spec/droverish.md` section 4d,
-  `topics/ports.md` section 1a), Drover's, Warden's and both modules'. The tree names release 0.41.0 already, since a process goes by the version to know whether it is answered; **there is no tag
-  `spec-0.41.0` yet.** Its check has whole runs, so it waits for the owner's word, and the machine's Warden gives such ports once it is of that release. The session's choices in it are in `topics/ports.md` section 2.
+- **In release 0.41.0** (the owner, 2027-01-01, "Build it first" and "Make the release"), Drover's, Warden's and both modules': **a process asks for `n` ports in
+  Droverish while it runs,** 32 at most at a time (`spec/droverish.md` section 4d, `topics/ports.md` section 1a; the session's choices in it are in section 2 there). It needs both: the machine's
+  Warden gives such ports once it is of that release. Not tried with a real IDE or compiler.
 - **tbbroker becomes a Python program of this repository** (the owner, 2027-01-01; `topics/broker.md`): a process of its own, with its own
   protocol, and Warden offers the same brokerage in its messages. Nothing is built. **Not yet read by the owner:** that file's text. The four choices of its
   section 3 that were put to the owner stand ("I confirm your 4 choices"); the order of the slices and the names of the messages were shown and not remarked on.
