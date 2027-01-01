@@ -45,5 +45,34 @@ So no rule of Warden's makes the whole of the work end sooner by more than some 
 - **93% of the runs are of less than 1,000 lane-seconds, and have 38% of the lanes' time.** The other 7% have the rest.
 - Warden shares evenly between jobs, past a job's first 30 lane-seconds, which come first (`design-server.md` section 4.3; the 30 is the owner's figure). So a run of two minutes' work shares
   with one of an hour's to its end.
-- **If the run with the least left to do went first,** by the times Warden already keeps, the many would end sooner and the few later, by less in proportion. By how much is not known, and
-  cannot be read from the history alone: it takes the simulator (`sim/`), given the week's runs. To be looked at with it: that a long run is never starved.
+- **If the run with the least left to do went first,** by the times Warden already keeps, most would end sooner: section 4.
+
+## 4. Tried on the week's runs (2027-01-01, the owner: "Simulate it")
+
+**How.** All 7,570 runs of the week, 446,666 units, were given to `warden/dispatch.py` itself on a clock of events, with only its last choice, which job is served (steps 3 and 4 of `design-server.md` section 4.3),
+put in by the order tried. A unit takes as long as it took, and is ready so long after the unit before it ended or started as it was then. A run starts when it came, or after the run of its folder that it came
+after. The brake is there, by the units' CPU time and what else the machine did at that hour. What a run has left is reckoned from the middle of its units' last ten passing runs before it, as Warden would know it.
+
+**Today's rule so replayed** gives the means of what happened less 11 to 17% from 30 lane-seconds up (25% below that), the medians closer, and the brake on for 14 hours where it was 24. It queues less than the machine did, so a gain is
+more likely understated than overstated.
+
+Mean seconds of a run, by its size in lane-seconds:
+
+| | up to 30 | 100 | 300 | 1,000 | 3,000 | more | all | the longest |
+|---|---|---|---|---|---|---|---|---|
+| Today | 12 | 45 | 101 | 288 | 544 | 1,606 | 127 | 5,395 |
+| Least left first | 12 | 42 | 91 | 262 | 475 | 1,520 | 117 | 4,500 |
+| The same, but a job with no lane has one first | 12 | 42 | 94 | 268 | 497 | 1,535 | 119 | 4,542 |
+| The same, but what is left counts for less the longer the job is there (half at 5 minutes) | 12 | 42 | 93 | 271 | 491 | 1,470 | 118 | 4,137 |
+| Least left first, every time known exactly | 12 | 41 | 89 | 255 | 476 | 1,531 | 115 | 4,922 |
+| Today, the first 300 lane-seconds served first, not 30 | 13 | 43 | 96 | 284 | 543 | 1,600 | 126 | 5,145 |
+
+- **A run ends 8% sooner on the average, on each of the five days by 4 to 11%.** With one or two runs at once there is no gain for those under 1,000 lane-seconds; with seven or eight it is 12%, with nine or more 16%.
+- **The long ones do not pay for it,** as a class: they end 5% sooner too, since they also stand in each other's way.
+- **Single runs do.** 469 end more than a minute sooner and 120 more than a minute later, 73 and 16 by more than five minutes. With the third order it is 66 sooner and 10 later by five minutes, and the longest run is the shortest
+  of all the orders.
+- **Most runs do not notice:** the median change is none.
+- **The estimates are good enough:** to know every time exactly gives 9% in place of 8.
+- **Serving more of each job first, a change of one number, gives 1%.**
+
+**Not in it:** resources (a wait for one is taken as it was), a process that follows the lanes (its mean width), and that a session starts its next run sooner when the one before ends sooner.

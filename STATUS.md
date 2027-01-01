@@ -218,7 +218,8 @@ owner's decisions in `topics/owner-decisions.md`.
   unit's end (median), also with 12 to 16 processors busy, 0.2 lane-hours in the week; the gap to a process's next unit is 1 ms (median). At 5 ms for each, short units are 0.3% at most of a
   kind of job's time. **The session's recommendation is to build nothing; put to the owner.** The same jobs had 1.3 to 3.5 lanes in use on the average (one had 5.1); why is next.
 - **What holds long jobs back** (the owner, 2027-01-01, "Look at that"; `topics/long-jobs.md`): some 60% of their time is the queue for a machine that is full, a third their own shape. No more than 4% could be won by
-  using the machine better; **put to the owner:** to try in the simulator, on the week's runs, that the run with the least left to do goes first.
+  using the machine better. Tried on the week's runs ("Simulate it"): the run with the least left to do first ends a run 8% sooner on the average, 16% with nine or more at once. **Put to the owner: whether to build it,**
+  with what is left counting for less the longer a job is there. The replay's scripts are in `bootstrap/replay`, which git ignores, until that is answered.
 - **Sleep and hibernation** (the owner, 2026-12-13: "A, then B if needed"; `topics/design-server.md`
   section 8.1): A is built. Open is B, Windows' own record of standby, if a Modern Standby that lets work
   trickle on proves to be counted.
