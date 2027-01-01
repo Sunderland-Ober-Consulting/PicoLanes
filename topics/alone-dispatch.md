@@ -21,7 +21,8 @@ then "The whole one". What is written below section 0 is the design as it was pu
   (`test_drover_clock.AloneByWardensRules`), which hold the width and the counts at every pass too.
 - **Left, step 5:** the older way (`Alone.dispatch`, `bear`, and the branches of `Builds` for no Warden) goes in the first release after a project
   has run real jobs alone on 0.35.0 or later without harm, a real build of compilers on Linux among them (the owner, 2026-12-31, "After real use").
-  Until then `DROVER_ALONE_RULES=own` has it.
+  Until then `DROVER_ALONE_RULES=own` has it. PELoader's whole Linux job, its compilers among it, passed so on 2027-01-01, in a clone and started by this
+  repository's session (`linux.md` section 5); whether that is the use meant is the owner's to say.
 
 ## 1. What there is
 

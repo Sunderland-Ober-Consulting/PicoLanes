@@ -55,8 +55,9 @@ owner's decisions in `topics/owner-decisions.md`.
 ## In hand
 
 - **In release 0.35.0:** what was left of the reviews of 0.29.0 and 0.17.2, each mended, dropped or decided (their heads), and with it **a run alone by
-  Warden's rules** (`topics/alone-dispatch.md`), which every run on Linux is. **To watch:** it was not tried on a project's job, nor on a real build of compilers;
-  the sessions were asked to report a job that it harms. Step 5 of that design, the
+  Warden's rules** (`topics/alone-dispatch.md`), which every run on Linux is. **Tried** on 2027-01-01 on PELoader's whole Linux job in a clone in WSL, its
+  builds by gcc and clang among it: all 1,392 units passed (`topics/linux.md` section 5). **Asked of the owner:** whether that is the real use meant below.
+  The sessions were asked to report a job that it harms. Step 5 of that design, the
   older way removed (`DROVER_ALONE_RULES=own`), goes in the first release after a project has run real jobs
   alone on 0.35.0 or later without harm, a real build of compilers on Linux among them (the owner, 2026-12-31, "After real use").
 - **The session's choices in 0.35.0 and 0.34.3 are answered, one by one** (the owner, 2026-12-31; `topics/owner-decisions.md`): what they changed is next.
@@ -67,7 +68,10 @@ owner's decisions in `topics/owner-decisions.md`.
 - **In release 0.34.3:** a ninja build on Linux (`topics/linux.md` section 5),
   and the rows "later" of the review of 0.33.0: WK-6, WK-7 and DV-8 in the package, LK-4's test and LK-6 in Lookout.
   A real ninja, 1.13.2, is in the clone's venv since that day, and the tests that want one pass with it
-  and are found by themselves; a real build, of compilers, was not tried there.
+  and are found by themselves; real builds by gcc and clang passed there on 2027-01-01.
+- **A unit that cannot fit beside its job's builds starves them** (found 2027-01-01, `topics/linux.md` section 5): while it waits, the builds are offered no lane, and
+  lanes stand idle until a build ends. Not mended; put to the owner.
+- **The clone of that trial,** `/srv/lanes-build` in WSL, with its outputs, and `%TEMP%\lanes-build`, its job files: to be deleted at the owner's word.
 - **In release 0.34.2:** a Drover's standard input ends in that Drover, in the spec (job-file.md section 10)
   and in Drover (`process.take_stdin`). How a pipe can be waited for on Windows, and why Drover
   goes on as it does, is in `topics/owner-decisions.md` ("A Drover's standard input ends in that Drover").

@@ -192,7 +192,23 @@ a toy build beside units, and one that first brings its manifest up to date. The
 ninja beside the Python that runs them, so the release check's Linux step has them too. They showed the fault of `poll`,
 which the stand-in, slower between its edges, did not. Before that they failed at first for the fixtures' clock and not for the
 build: `/proc` rounds a process's start down to 10 ms, so an edge was noted as begun some ms before the one it followed had
-ended. **Not tried on Linux:** a real build, of compilers.
+ended.
+
+**Tried on a real project** (2027-01-01; the owner, "Run all three steps"): PELoader's commit `a9f886a` in a fresh clone in WSL, with Drover of 0.36.0,
+alone at a width of 4, the whole of it a unit of four lanes under the machine's Warden.
+
+- **Its own builds,** gcc and clang by ninja 1.11.1 with a fixed `-j`, from a clean tree: 47 s by Warden's rules and 46 s the older
+  way (`DROVER_ALONE_RULES=own`), one run each, and the same outputs to the byte.
+- **The same code as two builds with `tool: "ninja"`,** ninja 1.13.2, both at once beside 16 short units and a wide one: three rounds, some 380 edges a build, all
+  passed; never above four lanes, looked at each 20 ms; no token file and no process left. Beside a wide unit of two lanes it took 45 s, all four lanes
+  in use nearly throughout, and that unit began some 8 s after it was ready.
+- **Its whole Linux job,** `batch/linux.job.json` with `/mnt/c` hidden: 54 processes, 1,392 units, all passed at the first try, in 770 s.
+- **Found: a unit that cannot fit beside the job's builds starves them.** With the wide unit at three lanes the round took 66 s: two builds keep a lane each, so three of four were never
+  free, and for some 50 s two lanes stood idle. While a unit of the job waits for lanes alone, its builds are offered no token
+  (`Builds.own_units_first` under Warden's rules, `Builds.share` the older way), whether or not it could fit. By the code it is so under Warden and on Windows too, where the
+  lanes may go to other jobs; seen here alone. Not mended (`STATUS.md`, "In hand").
+
+These builds are short, a minute at most. A long one was not tried.
 
 ## 6. Not yet put
 
