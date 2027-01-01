@@ -10,6 +10,9 @@ its cgroup inside WSL, by a shell that answers later (`wslcpu.GroupMeter`). The 
 copy's, which also ends its tree and sets its priority by it. A process that runs several units
 at once reports each one's time itself (`Unit.said`).
 
+A job object has the peaks of its tree's memory too, which go into a plain process's record here,
+as its try ends (`_peaks`).
+
 All of it is the runner's loop's: no other thread calls it."""
 
 import sys
@@ -81,8 +84,19 @@ class CpuTime:
             limit = u.spec.cpu
             if limit is not None and used > limit and u.limit is None and self.kept(u):
                 over = "it used %.3f s of CPU time, over its CPU limit of %g s" % (used, limit)
+        self._peaks(u)
         u.meter = None
         return over
+
+    @staticmethod
+    def _peaks(u):
+        """The most memory the try that has ended had committed, if that is more than an earlier
+        try's. Of a plain process alone: a copy's peaks are of all the units it ran (the owner,
+        2027-01-01, "Build it"). Only a job object has them: on Linux and inside WSL none."""
+        read = getattr(u.meter, "peaks", None) if u.by.plain else None
+        peaks = read() if read is not None else None
+        if peaks is not None:
+            u.peaks = tuple(max(pair) for pair in zip(peaks, u.peaks or peaks, strict=True))
 
     def _compare(self, u, used):
         """The try that has ended used `used` CPU seconds: note it if that is far beyond the lanes

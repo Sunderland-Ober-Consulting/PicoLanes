@@ -1583,6 +1583,25 @@ class CpuTime(CpuCase):
         said = [m.get("cpu") for _, m in out.warden.sent("done")]
         self.assertEqual(said, [1.5, 1.5], out.warden.got)
 
+    def test_the_peaks_of_a_plain_process_s_memory_are_the_largest_of_its_tries(self):
+        # The owner, 2027-01-01, "Build it": of a listed unit they are not known, since its
+        # process's are of every unit it ran.
+        out = self.go(
+            [
+                self.proc("a", defaults={"retry": 2}),
+                self.proc("b"),
+                self.proc("p", plain=False),
+            ],
+            {
+                "a": Plan(1.0, code=[1, 1, 0], cpu=1.0, peaks=[(50, 60), None, (40, 90)]),
+                "b": Plan(1.0, cpu=1.0),
+                "p": Script(["u"], cpu=1.0),
+            },
+        )
+        self.assertEqual((out.code, out.units["a"]["tries"]), (0, 3), out.said)
+        got = {k: (u["peak_process"], u["peak_tree"]) for k, u in out.units.items()}
+        self.assertEqual(got, {"a": (50, 90), "b": (None, None), "p/u": (None, None)})
+
     def test_warden_is_told_what_the_units_that_run_have_used(self):
         # The owner, 2026-12-30: `status` gave no CPU time for a job of one long unit.
         units = [{"name": "b"}, {"name": "c"}]

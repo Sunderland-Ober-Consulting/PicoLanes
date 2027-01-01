@@ -2311,6 +2311,27 @@ class Run(unittest.TestCase):
         # the job's by 0.001 with nothing lost, and 1.359 + 0.001 is less than 1.36 in floats.
         self.assertGreaterEqual(rec["cpu"] + 0.002, sum(cpu.values()))
 
+    def test_the_most_memory_a_plain_process_had_committed_is_in_its_record(self):
+        # The parent holds 200 MB while its child takes 100: the largest process is the parent,
+        # and both count for the tree, though both have ended when it is read.
+        body = (
+            "import subprocess, sys\n"
+            "held = bytearray(200 << 20)\n"
+            "subprocess.run([sys.executable, '-c', 'bytearray(100 << 20)'], check=True)\n"
+        )
+        code, rec = self.run_job(
+            [
+                {"name": "a", "run": self.py(body), "plain": True},
+            ]
+        )
+        a = rec["units"][0]
+        if os.name != "nt":
+            return self.assertEqual((a["peak_process"], a["peak_tree"]), (None, None))
+        self.assertEqual(code, 0, self.said)
+        self.assertGreater(a["peak_process"], 200 << 20)
+        self.assertLess(a["peak_process"], 290 << 20)
+        self.assertGreater(a["peak_tree"], 300 << 20)
+
     @unittest.skipUnless(os.name == "nt", "CPU time is measured on Windows only")
     def test_a_batch_file_s_python_is_counted_where_the_alias_comes_first(self):
         # cmd.exe finds a batch file's `python` on the PATH; the install manager's alias let

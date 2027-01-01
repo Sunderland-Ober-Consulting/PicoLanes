@@ -920,6 +920,10 @@ accident, add one line "replaces the choice of DATE to ...".
   whether jobs start heavy threads and processes that claim no lane; what was found: `brake.md` section 12). Chosen over telling the projects
   only. The session's choices stand ("They stand", the same day): from 5 s of CPU time and 1.5 times the lanes held; one warning for each process, which
   names the worst of its units; a backstop's lanes count as held; no member of its own in result.json.
+- **A plain process's unit has its peak memory in result.json** (2027-01-01, "Build it", at the wish of a project that
+  builds something large): `peak_process` and `peak_tree`, the most its largest process and all its processes together had
+  committed, in bytes, the largest of its tries; `null` for a listed unit, on Linux and inside WSL. They are recorded and nothing
+  goes by them: "No floor for memory or disk" stands. Warden's history does not have them.
 - **The even share stays, frozen** (2026-12-15, the review of 0.17.2, AR-7: "Keep, frozen"): no new
   work on it until a job runs two builds at once, which none had by then. Chosen over removing
   Drover's part.

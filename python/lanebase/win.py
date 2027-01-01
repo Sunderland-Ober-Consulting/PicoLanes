@@ -238,6 +238,19 @@ class JobObject:
             return None
         return (a.TotalUserTime + a.TotalKernelTime) / 1e7
 
+    def peaks(self):
+        """The most memory committed so far, in bytes, as (by the largest single process that is
+        or was in the job, by all in it together); None if unknown. Windows keeps both with no
+        limit set."""
+        import ctypes
+
+        x = _structures()[1]()
+        if not self._h or not kernel().QueryInformationJobObject(
+            self._h, 9, ctypes.byref(x), ctypes.sizeof(x), None
+        ):
+            return None
+        return x.PeakProcessMemoryUsed, x.PeakJobMemoryUsed
+
     def priority(self, cls, hold=True):
         """Give every process in the job the priority class `cls`, at once, and while `hold`
         also what they start, which Windows would begin at normal priority under a parent that

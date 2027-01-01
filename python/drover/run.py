@@ -168,6 +168,7 @@ class Unit:
         # there is no meter, and `said` is what the process last reported.
         self.meter, self.base, self.said = None, 0.0, None
         self.total_cpu = None  # over every try, as `total_wall` is
+        self.peaks = None  # bytes committed at most in a try: (by one process, by its tree)
         self.k = None  # under Warden: the number of its offer, while it is on offer
         self.chain = 0.0  # its chain's seconds, for the order (`Runner._chains`)
         self.grant = None  # under Warden: the number of its grant, while it runs

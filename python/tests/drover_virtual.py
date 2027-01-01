@@ -150,11 +150,23 @@ class Plan:
     leave once its standard input is closed (None: it does not leave by itself). `code` may be
     a list, one for each start of the process, its last for the starts past it; `{start}` in a
     line of `out` is the start's number, from 1. `cpu` is the CPU seconds it uses in each second
-    it runs; None: it has no meter. `no_group` is why a copy inside WSL has no cgroup."""
+    it runs; None: it has no meter. `no_group` is why a copy inside WSL has no cgroup. `peaks` is
+    what its meter says of its memory (`JobObject.peaks`), a list with one for each start."""
 
-    def __init__(self, secs=0.1, code=0, out=(), every=0.0, leaves=None, cpu=None, no_group=None):
+    def __init__(
+        self,
+        secs=0.1,
+        code=0,
+        out=(),
+        every=0.0,
+        leaves=None,
+        cpu=None,
+        no_group=None,
+        peaks=(),
+    ):
         self.secs, self.code, self.out, self.every = secs, code, list(out), every
         self.leaves, self.cpu, self.no_group = leaves, cpu, no_group
+        self.peaks = list(peaks)
         self.starts = 0
 
     def begun(self):
@@ -223,6 +235,12 @@ class Meter:
 
     def seconds(self):
         return self.copy.burnt()
+
+    def peaks(self):
+        plan = self.copy.plan
+        if isinstance(plan, Script):
+            return 7, 9  # as a job object does, whose peaks are the whole process's
+        return plan.peaks[plan.starts - 1] if plan.starts <= len(plan.peaks) else None
 
     def end(self):
         return True

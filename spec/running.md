@@ -199,6 +199,7 @@ member that has no value is `null`.
 | `flaky` | `true` for a unit that passed on a later try; under `--repeat`, for one whose tries both passed and failed or ended in `error` |
 | `repeat` | Under `--repeat N`, for a unit the selection picked: `{"of": N, "pass": .., "fail": .., "error": .., "skip": ..}`, its tries by result. Else `null`. Since version 0.26 |
 | `cpu` | Its CPU time over all its tries, or `null` where not measured (job-file.md section 7) |
+| `peak_process`, `peak_tree` | For a plain process, the most memory it had committed, in bytes: its largest single process, and all its processes together (below). Else `null`. Since release 0.40.0 |
 | `msg`, `at` | For a failure, what its process said in `done`: the message and where (droverish.md section 2). For a declared skip, `msg` is the reason |
 | `cases` | The test cases its process reported in `done`, as it reported them; `[]` for none |
 | `left` | The names of what it left in its temporary directory, which Drover removed, with a warning; `[]` for nothing |
@@ -218,6 +219,14 @@ unit slows every job beside it. Claim what it uses, by `width` for a plain proce
 (job-file.md section 2) or `w` for a listed unit (droverish.md section 3), or bound its threads and
 what it starts. A process whose CPU time is not measured is not warned of, nor is what one does
 before it has listed its units and between two of them.
+
+**The peaks of a unit's memory are of what its processes committed,** since release 0.40.0: what
+Windows had promised them, in memory or in the page file, which can be well above the memory in
+use that the Task Manager shows. Windows keeps both for the process's whole tree, of processes that
+have ended too, and Drover reads them as a try ends, so nothing is missed between two looks. Of
+several tries each is the largest, and the two need not be of one moment or one try. They are
+`null` for a unit that a process lists, since such a process's peaks belong to all the units it
+ran; for one that was not run; and on Linux and inside WSL. No limit and no warning goes by them.
 
 A plain process is one unit, named by the process alone. A selected unit whose `result` is
 `null`, and a process in `not_started`, each make the exit code 1, as a `fail` does.

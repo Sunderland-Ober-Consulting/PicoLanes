@@ -97,6 +97,8 @@ def _unit(u):
         "flaky": u.flaky and (bool(u.repeat) or u.result == "pass"),
         "repeat": u.counts,
         "cpu": u.cpu,
+        "peak_process": u.peaks[0] if u.peaks else None,
+        "peak_tree": u.peaks[1] if u.peaks else None,
         "msg": u.msg,
         "at": u.at,
         "cases": u.cases,
