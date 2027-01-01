@@ -962,6 +962,10 @@ class Builds:
     def remove(self, js):
         self.live.remove(js)
 
+    def own_lanes(self):
+        """The lanes that the builds keep to their end: their units' own, without the tokens."""
+        return sum(js.base for js in self.live if not js.closed)
+
     # ---------------------------------------------------------------- the port, for the builds
 
     def offer(self, js, n):

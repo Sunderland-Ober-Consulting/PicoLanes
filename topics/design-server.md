@@ -452,7 +452,11 @@ in the sense of this section: each lane above its least is a token.
   the last line. It is what frees the lanes of a build in a link.
 - **Units first inside one job.** The rules share among jobs and say nothing of a build and
   units in one job. While its own units wait for lanes and nothing else, Drover offers its
-  builds no token and asks them for theirs.
+  builds no token and asks them for theirs. **Not for a unit that cannot start before a build has ended**
+  (the owner, 2027-01-01, "Mend it"; `Runner.no_room`): a running build keeps its unit's own lanes to its end, and a unit too wide for
+  the rest is not put on offer until it fits (`Offers.held_back`). On offer it would have lanes kept for it (4.4) that nobody could use. The
+  lanes of the overdraft count as room, by the machine's default, since Drover is not told Warden's. What it costs: the unit's wait for
+  kept lanes, and its turn at a resource, count from when it is offered.
 
 ### 4.6 How small a unit should be
 

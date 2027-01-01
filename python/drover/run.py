@@ -1453,6 +1453,28 @@ class Runner(BuildPolicy):
             else:
                 p.state = "running"
 
+    @staticmethod
+    def least_lanes(u):
+        """The fewest lanes `u` starts with."""
+        spec = u.owner.spec
+        if u.owner.plain and spec.tool == "ninja":
+            return 1  # the slot ninja always has; the rest are tokens
+        if u.owner.plain and spec.width:
+            return spec.width[0] + u.backstop
+        return u.w
+
+    def no_room(self, u):
+        """Whether `u` cannot start before a build of this job has ended: a build that runs keeps
+        its unit's own lanes to its end, and `u` does not fit beside them. To wait for lanes
+        then is to keep them from the builds for nothing (the owner, 2027-01-01, "Mend it";
+        topics/linux.md section 5)."""
+        kept = self.builds.own_lanes()
+        if not kept:
+            return False
+        uses = u.owner.spec.uses
+        beside = sum(s.lanes for s in self.job.services if s.busy == "wait" and s.name in uses)
+        return self.least_lanes(u) + beside + kept > self.width + self.way.lent(u)
+
     def has_lanes(self, n):
         """True if `n` lanes are free. Tokens that no build has taken are taken back for them."""
         free = self.width - self.used

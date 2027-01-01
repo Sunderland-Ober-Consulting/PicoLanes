@@ -178,6 +178,9 @@ class Rules:
 class Inside(Offers, Alone):
     """The state and the steps of a run alone by Warden's rules."""
 
+    lent = Alone.lent  # no lane above the width
+    refuses = False  # one wider than it runs by itself
+
     def __init__(self, run):
         Offers.__init__(self, run)
         Alone.__init__(self, run)

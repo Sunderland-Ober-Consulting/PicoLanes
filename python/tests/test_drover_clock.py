@@ -22,7 +22,7 @@ from drover import SPEC, alone, inside, report, tries  # noqa: E402
 from drover import run as running  # noqa: E402
 from drover import start as drover_start  # noqa: E402
 from drover.start import Copy as RealCopy  # noqa: E402
-from drover_virtual import Plan, Script, Virtual, Warden  # noqa: E402
+from drover_virtual import Copy, Plan, Script, Virtual, Warden  # noqa: E402
 
 PING_EVERY, SILENT_SAY, SILENT_END = running.PING_EVERY, running.SILENT_SAY, running.SILENT_END
 WAIT_LIMIT, WAIT_SAY = running.WAIT_LIMIT, running.WAIT_SAY
@@ -779,6 +779,124 @@ class AloneByWardensRules(Case):
                 procs[-1]["after"] = ["p%d" % rnd.randrange(i)]
         header = {"processes": procs, "resources": resources, "version": SPEC}
         return width, header, plans
+
+
+class BesideBuilds(Case):
+    """A unit that cannot start before a build of its job has ended, which keeps its unit's own
+    lanes to its end, and the lanes that the builds could use meanwhile (the owner, 2027-01-01,
+    "Mend it"; topics/linux.md section 5)."""
+
+    PASS = [sys.executable, "-c", "pass"]
+
+    def setUp(self):
+        super().setUp()
+        self.widths = []  # (t, process, the width it is told), of the builds
+
+        def write(copy, msg):
+            if "width" in msg and not copy.stdin_closed:
+                self.widths.append((copy.clock.now(), copy.proc.name, msg["width"]))
+                copy._post("out", self.held(msg["width"]))
+            return not copy.stdin_closed
+
+        self.enterContext(mock.patch.object(Copy, "write", write))
+
+    @staticmethod
+    def held(n):
+        return b'@drover {"held":%d,"width":%d}\n' % (n, n)
+
+    def jobs(self, *wides):
+        """Two builds, which follow the lanes and hold every one they are told of, `b0` for 20 s
+        and `b1` for 40 s, and plain units `wide` of so many lanes, 2 s each."""
+        procs = [
+            {"name": n, "plain": True, "run": self.PASS, "width": [1, 12], "follows": True}
+            for n in ("b0", "b1")
+        ]
+        first = self.held(1).decode().strip()
+        plans = {"b0": Plan(20.0, out=[first]), "b1": Plan(40.0, out=[first])}
+        for i, w in enumerate(wides):
+            name = "wide%d" % i
+            procs.append({"name": name, "plain": True, "run": self.PASS, "defaults": {"w": w}})
+            plans[name] = Plan(2.0)
+        return self.v.job(procs, version=SPEC), plans
+
+    def lanes_at(self, t):
+        """The lanes the two builds have at `t`."""
+        told = {"b0": 1, "b1": 1}
+        told.update({name: n for at, name, n in self.widths if at <= t})
+        return sum(told.values())
+
+    def test_a_unit_that_cannot_fit_beside_the_builds_leaves_them_the_lanes_alone(self):
+        # Two of the four lanes stood idle until a build ended.
+        for rules in ("own", "warden"):
+            with self.subTest(rules=rules), mock.patch.object(inside, "RULES", rules):
+                self.widths.clear()
+                job, plans = self.jobs(3)
+                out = self.v.run(job, plans, warden=False, width=4)
+                self.assertEqual(out.code, 0, out.said)
+                self.assertEqual([self.lanes_at(t) for t in (3, 8, 12, 19)], [4] * 4, self.widths)
+                # It has its turn as the first of them ends, and not at the end of the other.
+                at = dict((name, t) for t, name in out.launcher.started)["wide0"]
+                self.assertTrue(20.0 <= at < 22.0, at)
+
+    def test_one_that_fits_beside_them_still_comes_first(self):
+        for rules in ("own", "warden"):
+            with self.subTest(rules=rules), mock.patch.object(inside, "RULES", rules):
+                self.widths.clear()
+                job, plans = self.jobs(3, 2)
+                out = self.v.run(job, plans, warden=False, width=4)
+                self.assertEqual(out.code, 0, out.said)
+                at = dict((name, t) for t, name in out.launcher.started)
+                self.assertLess(at["wide1"], 2.0, at)
+                self.assertTrue(20.0 <= at["wide0"] < 22.0, at)
+
+    def offers(self, *wides, **kw):
+        """{unit: [(t, "offer" or "withdraw")]} of what Drover tells a Warden of 12 lanes, which
+        grants the two builds and nothing else, and the result. The job is stopped at 30 s."""
+        job, plans = self.jobs(*wides)
+
+        def script(clock, warden):
+            clock.at(1.0, lambda: [warden.go(k) for k in list(names) if names[k] in plans])
+            clock.at(30.0, lambda: warden.say(t="stop", now=True))
+
+        names, heard, real = {}, {}, Warden.send
+
+        def send(warden, m):
+            t = warden.clock.now()
+            for u in m["units"] if m["t"] == "offer" else ():
+                if "unit" in u:
+                    if u["unit"].startswith("b"):
+                        names[u["k"]] = u["unit"]
+                    heard.setdefault(u["unit"], []).append((t, "offer"))
+                    ks[u["k"]] = u["unit"]
+            for k in m["k"] if m["t"] == "withdraw" else ():
+                if k in ks:
+                    heard[ks[k]].append((t, "withdraw"))
+            real(warden, m)
+
+        ks = {}
+        with mock.patch.object(Warden, "send", send):
+            self.v.run(job, plans, warden={"budget": 12, "grant": False}, script=script, **kw)
+        return heard
+
+    def test_under_warden_it_is_not_on_offer_while_it_cannot_fit(self):
+        # Beside two builds 12 lanes have room for 10, and for 12 with the two that Warden lends.
+        with mock.patch.object(lanebase, "overdraft", lambda: 2):
+            heard = self.offers(12, 11, 9)
+        self.assertEqual([what for _, what in heard["wide0"]], ["offer"], heard)
+        self.assertEqual([what for _, what in heard["wide2"]], ["offer"], heard)
+        with mock.patch.object(lanebase, "overdraft", lambda: 0):
+            heard = self.offers(12, 11, 9)
+        whats = {name: [what for _, what in said] for name, said in heard.items()}
+        self.assertEqual(whats["wide2"], ["offer"], heard)
+        self.assertEqual(whats["wide0"], ["offer", "withdraw"], heard)
+        # Once one build has ended, the one of 11 fits beside the other.
+        self.assertEqual(whats["wide1"], ["offer", "withdraw", "offer"], heard)
+        self.assertGreaterEqual(heard["wide1"][-1][0], 21.0)
+
+    def test_one_above_the_whole_budget_is_offered_for_warden_to_refuse(self):
+        with mock.patch.object(lanebase, "overdraft", lambda: 2):
+            heard = self.offers(15)
+        self.assertEqual([what for _, what in heard["wide0"]], ["offer"], heard)
 
 
 class Lines(Case):

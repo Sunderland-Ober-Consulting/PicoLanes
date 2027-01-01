@@ -7,6 +7,8 @@ back those that no longer could; starts each on its `go`; and says `done` for ea
 pass's offers. It says all of it through `link.send`, and decides nothing about lanes.
 """
 
+import lanebase
+
 from . import jobfile
 from .builds import BUILDS
 
@@ -32,6 +34,8 @@ class Offers:
     returning = False
     warden = True  # each lane past a build's own is granted
     bears_late = False  # a build's tokens came with its `go`: its process starts now
+    fixed = None  # the width asked for (`--width N`), above which nothing is lent
+    refuses = True  # a unit wider than the whole width is refused at its offer
 
     def __init__(self, run):
         self.run = run
@@ -205,6 +209,8 @@ class Offers:
                 continue
             todo -= 1
             seen[kind] = seen.get(kind, 0) + 1
+            if self.held_back(u):
+                continue
             fits = r.fits(u, places)
             if not fits:
                 r.more_copies(u, full)
@@ -220,6 +226,7 @@ class Offers:
                 spent.add(kind)
                 todo -= kinds[kind] - seen[kind]
         want += plain[order:]
+        want = [u for u in want if not self.held_back(u)]
         wanted = {id(u) for u in want}
         gone = [
             k for k, u in self.offers.items() if not isinstance(u, BUILDS) and id(u) not in wanted
@@ -303,6 +310,18 @@ class Offers:
             self.link.send({"t": "offer", "units": new})
         self.own_units_first()
 
+    def held_back(self, u):
+        """Whether `u` is kept off the offers, since it cannot start before a build of this job
+        has ended: on offer it would have lanes kept for it meanwhile, which the builds could
+        use. One above the whole width goes on offer all the same: Warden refuses it."""
+        r = self.run
+        return r.no_room(u) and (not self.refuses or r.least_lanes(u) <= r.width)
+
+    def lent(self, u):
+        """The lanes above the budget that Warden may start `u` on (design-server 4.4). Its
+        settings may name another number, which Drover is not told."""
+        return 0 if u.backstop or self.fixed else lanebase.overdraft()
+
     def own_units_first(self):
         """The lanes this job's own units wait for alone, under Warden, for its builds
         (`Builds.own_units_first`)."""
@@ -316,6 +335,7 @@ class Offers:
             if not isinstance(u, BUILDS)
             and not u.timing
             and all(n in self.job_held for n, _ in u.reqs)
+            and not r.no_room(u)
         )
         # One of priority `timing` may wait for what no build can give: the limit on such lanes,
         # or system load. Warden says when it waits for lanes alone (since release 0.17.3).

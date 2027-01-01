@@ -274,6 +274,10 @@ class Alone:
 
     # ------------------------------------------------------------------ dispatch
 
+    def lent(self, u):
+        """The lanes above the width that `u` may start on: a run alone has none."""
+        return 0
+
     def would_start(self, u, fits, planned):
         """Lanes aside, could `u` start beside the units already counted in `planned`?"""
         room = None
@@ -310,7 +314,7 @@ class Alone:
         planned = {}  # the places those units would take, in copies and resources
         for u in waiting:
             p = u.owner
-            if self.timing_bars(u):
+            if self.timing_bars(u) or r.no_room(u):
                 continue
             if p.plain:
                 width = p.spec.width
