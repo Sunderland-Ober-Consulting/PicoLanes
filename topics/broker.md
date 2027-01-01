@@ -76,26 +76,36 @@ its desktop, a port, `hold`, `release`, the queue and the status. No temporary f
 - It asks before it offers the copy's units, so that no lane waits for a desktop. To be looked at before it is built:
   where in Drover a copy's start can wait so. A Warden of before has no `lease`; `welcome` says which has.
 - **A slot here is not the `slots` of Droverish,** which are the units a process can run at once; the spec has to say so.
-- **Where `"port": true` has its port from is not decided.** It is built, from Warden's range 7700 to 7999, for the job's
-  run, and works on Linux and in a run alone too ([ports.md](ports.md)). The broker's are 48000 to 48199, one for each
-  lease, on Windows. The session's proposal: it stays as it is, and the broker's ports are for who sends `lease`.
+- **Ports in Drover are Warden's own,** 7700 to 7999, and not the broker's (section 3a; [ports.md](ports.md)).
 
 ## 3a. Several ports
 
 **Needed** (the owner, 2027-01-01): a twinBASIC IDE and its compiler talk over WebSockets on TCP, and each compiler has several.
+**Decided** (the same day): a process that speaks Droverish asks for `n` ports while it runs and is answered; what it does with them,
+and how a compiler is told them, is the owner's. The form below is the session's proposal.
 
-- **In the broker's own protocol,** `lease` gains `ports`, a count, and its answer `ports`, a list; `port: true` stays as it is and is
-  one port. All of them or none: `no-port` if fewer are free. They are not promised to be consecutive.
-- **In Drover,** `"port"` is `true` or a count. `DROVER_PORT` and `{port}` are the first; `DROVER_PORTS` and `{ports}` are all, with
-  commas between. Each copy has its own, for the job's run as now.
-- **How many:** a compiler binds 6 and the IDE's page server 1, by tbLauncher's `REPORT.md` (read, not measured here; an early BETA,
-  0.15.995). An IDE can have more than one compiler at once.
-- **The broker's range is small for that:** 200 ports, and 32 slots with one IDE and one compiler each would want 224. On this machine it
-  also lies inside what Windows lends to outgoing connections, which begins at 10081. A wider range below that is to be chosen.
-- **A compiler is not told its ports today.** By the same report it binds port 0, takes what Windows gives, and says the first on
-  its standard output and the others in an answer. So leased ports are of use to it only once it can be told them, by an option of the
-  compiler's or by who starts it (tblaunch patches its import table already). How is the owner's to say. What would be
-  gained: on a machine whose lent range starts low, Windows gives a compiler ports that a browser refuses (the docs repository's `WIP.BugHunt.md`).
+```
+@drover {"ports":6,"id":"c1","unit":"build a"}
+@drover {"ports":[7712,7713,7714,7715,7716,7717],"id":"c1"}
+@drover {"ports":null,"id":"c1","why":"6 ports were asked for, and fewer are free in 7700-7999"}
+```
+
+- **The first line is the process's, on standard output; the answer comes on its standard input,** between `run` lines, and is told by
+  its `id`. Several may be asked for at once.
+- **All or none, and no waiting:** the process decides whether to ask again. They are not promised to be consecutive, and are free when
+  given, not kept from a program outside PicoLanes, as a `port` is today.
+- **Held until the unit named is done,** or with no `unit` until the copy has ended.
+- **From Warden's range, and not the broker's.** Drover asks Warden in a message of its own, and a run alone picks them itself. So it works on
+  Linux and with no broker, and needs none of the slices of section 2. `"port": true` stays as it is, from the same range.
+- **A Drover of before answers nothing** and warns of a line it does not know, so a process looks at `DROVER_SPEC` first. Under an
+  older Warden the answer is `null` with the reason, and so it is for a WSL process, which has no `port` today either.
+- **Our modules** get a call for it: `unit.ports(n)` in Python and in Node.js.
+- **How many a compiler wants:** it binds 6 and the IDE's page server 1, by tbLauncher's `REPORT.md` (read, not measured here; an early
+  BETA, 0.15.995), each at port 0, which takes what Windows gives.
+
+**In the broker's own protocol and in Warden's `lease`,** `ports` is a count and its answer a list; the broker's `port: true` stays as it is
+and is one port. All or none there too (`no-port`). The broker's 200 ports are few for that, and on this machine they lie inside what
+Windows lends to outgoing connections, from 10081 up: a wider range below that is to be chosen.
 
 ## 4. What the move has to mind
 

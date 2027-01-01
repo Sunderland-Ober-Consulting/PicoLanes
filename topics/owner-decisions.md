@@ -896,7 +896,9 @@ accident, add one line "replaces the choice of DATE to ...".
   first asked and none answers, and never stops it. **Its scope stays as it is, with no temporary folders, and all it
   offers goes through Warden's messages,** not desktops alone (the same day): "They are genuinely useful, and Drover could
   expose the slot number and tcp port(s)." **Several ports for one lease, and for one copy of a process, are needed** (the
-  same day): "tB needs several ports for each compiler, since the ide<->compiler communications are websockets over tcp."
+  same day): "tB needs several ports for each compiler, since the ide<->compiler communications are websockets over tcp." **A process asks for them in Droverish, while it
+  runs** (the same day): "As long as a process talking droverish can ask for `n` ports and get a result back, I'll handle
+  it from there."
 
 ## Builds, ninja and a width that follows
 
