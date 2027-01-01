@@ -7,8 +7,8 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## Where things stand
 
-- **The spec is at version 0.38; the newest release is `spec-0.38.0`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.38.0..` lists what is committed since.
+- **The spec is at version 0.39; the newest release is `spec-0.39.0`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.39.0..` lists what is committed since.
 - **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: every tag up to `spec-0.38.0`, and `main` at `5d5ca5c`.
   `git log origin/main..` lists what is not pushed.
 - **The machine's Warden runs 0.38.0** (process 31632, since 2027-01-01 13:32, by `--replace` under two jobs; the owner, "Reload the warden"), and with it the order "least".
@@ -57,8 +57,8 @@ owner's decisions in `topics/owner-decisions.md`.
   **In release 0.38.0, Warden's alone** (the owner, "Make the release"): **the job with the least left to do is served first,** by times that are not in doubt (section 5 there; the owner, "Go ahead with your work."), 8% sooner by the
   week's runs replayed. `order` in `warden.json` goes back. The session's three choices in it stand (the owner, 2027-01-01, "They stand"; `topics/owner-decisions.md`). The machine has it since 2027-01-01 13:32. **To be compared about 2027-01-08** ("What to do first"). If a long job seems stuck behind small ones before that, the owner says its name.
 - **The same name is the same work** (`spec/job-file.md` section 1a): nine sessions were told on 2027-01-01, tbdocs-11 among them, whose jobs `one` were the worst and are gone since 2026-12-29.
-- **Built, in no release yet: Drover warns of a unit that uses far more processors than its lanes** (the owner, 2027-01-01, "Build the warning"; `spec/running.md` section 4, which says
-  "since release 0.39.0"). What was found before it, and in which jobs, is in `topics/brake.md` section 12. Run: `test_drover`, its clock's tests and the simulator, and on Linux the part that it touches; no whole run.
+- **In release 0.39.0** (the owner, 2027-01-01, "Build the warning" and "Make the release"), Drover's alone: **Drover warns of a unit that uses far more processors than its lanes**
+  (`spec/running.md` section 4). What was found before it, and in which jobs, is in `topics/brake.md` section 12.
   The session's choices in it are in `topics/owner-decisions.md`, not answered. The projects it names were not told.
 - **Two notes to projects, at the owner's word on 2027-01-01, the first answered:** to tbIDEAutomation-10, that some four of the six minutes of each conformance run are, by its code and its logs, a 10 s timer
   that each of its 24 test files leaves running (`stopIde`), and not to split the run before that is mended. It says the same day that it is mended (its commit `e713b0f`): each of the two units takes 102 s where it took about 360, by its account. To PELoader-10, that `win-live/inherit_pipe` had hung for over an hour in J-14614: the job
@@ -90,7 +90,7 @@ owner's decisions in `topics/owner-decisions.md`.
   fix"; `topics/design-protocol.md`, "Questions and liveness"), each 5 s with Drover's ping. It needs a Drover and a Warden of that release.
 - **Jobs are run sparingly for now** (the owner, 2026-12-30: "run job parts selectively, only to test/try what we directly work on. For
   now."): no whole run of the tests without the owner's word while this stands. A release's check has whole runs, so it is asked for too
-  (0.34.3's was: "Run the check"; those of 0.35.0 to 0.38.0: "Make the release").
+  (0.34.3's was: "Run the check"; those of 0.35.0 to 0.39.0: "Make the release").
 - **The shared services keep no checkout, once each project's job files say so** (stride's request; the owner, 2026-12-30, "Do it now"):
   the declarations in `spec/shared-services.md` have `"cwd": "/"` and the path through `{root}`, at the same `version`. Until every
   project has copied them anew, the checkout of one that has not is kept when its job starts the service. Told on 2026-12-30:

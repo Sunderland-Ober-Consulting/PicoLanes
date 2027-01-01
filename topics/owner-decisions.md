@@ -916,7 +916,7 @@ accident, add one line "replaces the choice of DATE to ...".
   warning and over leaving it (`design-server.md` section 4.5; how it was found: `linux.md` section 5). Two choices of the session's stand ("Both stand", the same day): such a
   unit is not put on offer until it fits, since Warden would otherwise keep lanes for it, so that its waits count from then; and the lanes of the overdraft count as
   room for it, by the machine's default, since Drover is not told Warden's.
-- **Drover warns of a unit that uses far more processors than its lanes** (2027-01-01, "Build the warning"; the owner had asked
+- **Drover warns of a unit that uses far more processors than its lanes** (2027-01-01, "Build the warning"; in release 0.39.0; the owner had asked
   whether jobs start heavy threads and processes that claim no lane; what was found: `brake.md` section 12). Chosen over telling the projects
   only. The session's choices, not answered: from 5 s of CPU time and 1.5 times the lanes held; one warning for each process, which
   names the worst of its units; a backstop's lanes count as held; no member of its own in result.json.

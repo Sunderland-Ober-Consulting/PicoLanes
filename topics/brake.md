@@ -250,5 +250,5 @@ seven days before, and the 8,357 snapshots since 2026-12-29 20:10, 24.8 h with t
 - **Little sign of processes that get away from Drover:** `node.exe` of no owner had 0.08.
 - **Not known:** 40 lane-hours of units whose CPU time was not measured, over half of them the docs site's `gates` and `package-tests`.
 
-**Built:** Drover's warning (`spec/running.md` section 4; `drover/cputime.py`, `beyond`). It does not lessen the work; a unit that claims what it uses has no
+**Built, in release 0.39.0:** Drover's warning (`spec/running.md` section 4; `drover/cputime.py`, `beyond`). It does not lessen the work; a unit that claims what it uses has no
 other started on the same processors.
