@@ -33,15 +33,15 @@ This is no part of dispatch: a lease holds no lane.
 its desktop, a port, `hold`, `release`, the queue and the status. No temporary folders, which it never had.
 
 ```json
-{"t":"lease","k":7,"port":true,"tag":"app:ui/copy 2","wait":true}
-{"t":"leased","k":7,"lease":181,"slot":3,"desktop":"tbpool-3","port":48000}
+{"t":"lease","k":7,"ports":6,"tag":"app:ui/copy 2","wait":true}
+{"t":"leased","k":7,"lease":181,"slot":3,"desktop":"tbpool-3","ports":[48000,48001,48002,48003,48004,48005]}
 {"t":"no","k":7,"code":"full","why":"all 32 slots are leased or not yet empty"}
 {"t":"hold","lease":181,"pid":4242}
 {"t":"release","lease":181}
 {"t":"leases"}
 ```
 
-- **A lease is always a slot with its desktop,** and a port if `port` is true (`0` in the answer if not), as the broker's own.
+- **A lease is always a slot with its desktop,** and as many ports as `ports` says, none by default (section 3a).
 - **`hold`** has one more process keep the lease, such as an IDE that outlives the tool that started it. **`leases`** is
   answered with the broker's `status`. The broker's `stop` is not passed on: it voids everybody's leases.
 - **The codes of a `no`** are the broker's (`full`, `no-port`, `desktop`, `no-lease`, `not-yours`, `no-process`).
@@ -78,8 +78,24 @@ its desktop, a port, `hold`, `release`, the queue and the status. No temporary f
 - **A slot here is not the `slots` of Droverish,** which are the units a process can run at once; the spec has to say so.
 - **Where `"port": true` has its port from is not decided.** It is built, from Warden's range 7700 to 7999, for the job's
   run, and works on Linux and in a run alone too ([ports.md](ports.md)). The broker's are 48000 to 48199, one for each
-  lease, on Windows. The session's proposal: it stays as it is, and the broker's ports are for who sends `lease`. More than one port for
-  a copy is asked for by nobody yet.
+  lease, on Windows. The session's proposal: it stays as it is, and the broker's ports are for who sends `lease`.
+
+## 3a. Several ports
+
+**Needed** (the owner, 2027-01-01): a twinBASIC IDE and its compiler talk over WebSockets on TCP, and each compiler has several.
+
+- **In the broker's own protocol,** `lease` gains `ports`, a count, and its answer `ports`, a list; `port: true` stays as it is and is
+  one port. All of them or none: `no-port` if fewer are free. They are not promised to be consecutive.
+- **In Drover,** `"port"` is `true` or a count. `DROVER_PORT` and `{port}` are the first; `DROVER_PORTS` and `{ports}` are all, with
+  commas between. Each copy has its own, for the job's run as now.
+- **How many:** a compiler binds 6 and the IDE's page server 1, by tbLauncher's `REPORT.md` (read, not measured here; an early BETA,
+  0.15.995). An IDE can have more than one compiler at once.
+- **The broker's range is small for that:** 200 ports, and 32 slots with one IDE and one compiler each would want 224. On this machine it
+  also lies inside what Windows lends to outgoing connections, which begins at 10081. A wider range below that is to be chosen.
+- **A compiler is not told its ports today.** By the same report it binds port 0, takes what Windows gives, and says the first on
+  its standard output and the others in an answer. So leased ports are of use to it only once it can be told them, by an option of the
+  compiler's or by who starts it (tblaunch patches its import table already). How is the owner's to say. What would be
+  gained: on a machine whose lent range starts low, Windows gives a compiler ports that a browser refuses (the docs repository's `WIP.BugHunt.md`).
 
 ## 4. What the move has to mind
 

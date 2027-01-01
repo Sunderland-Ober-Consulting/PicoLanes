@@ -60,7 +60,8 @@ owner's decisions in `topics/owner-decisions.md`.
   section 3 that were put to the owner stand ("I confirm your 4 choices"); the order of the slices and the names of the messages were shown and not remarked on.
   All that the broker offers goes through Warden, slots and ports too.
   The session's own, new and not read: `for` in the broker's `lease`, without which `release` would not end a lease taken through Warden, and that Warden gives none under today's `tbbroker.exe`.
-  **Not decided:** whether `"port": true` keeps Warden's range; where the twinBASIC sources go, which tblaunch compiles in. stride's `tools/run_launch.py` has to take a broker that is not named `tbbroker.exe` before the service changes.
+  Several ports for a lease and for a copy are needed (the owner); their form in section 3a is the session's.
+  **Not decided:** how a compiler is told its ports, since it binds port 0 today; whether `"port": true` keeps Warden's range; the broker's range; where the twinBASIC sources go, which tblaunch compiles in. stride's `tools/run_launch.py` has to take a broker that is not named `tbbroker.exe` before the service changes.
 - **In release 0.40.0** (the owner, 2027-01-01, "Build it" and "Make the release"), Drover's alone: **a plain process's unit has its peak memory in `result.json`** (`spec/running.md` section 4),
   `peak_process` and `peak_tree`, in bytes. A project no file here names asked for it. Of the session's own choice: the names, bytes,
   the largest of a unit's tries, each put to the owner before "Build it". Not yet read by the owner: the text of section 4 on committed memory, and the lines in `spec/limits.md` and `spec/README.md`.

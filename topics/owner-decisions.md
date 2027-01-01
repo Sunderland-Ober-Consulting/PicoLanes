@@ -895,7 +895,8 @@ accident, add one line "replaces the choice of DATE to ...".
   asked, not by its connection; the broker's protocol gains the optional `keeper`; Warden starts the broker when it is
   first asked and none answers, and never stops it. **Its scope stays as it is, with no temporary folders, and all it
   offers goes through Warden's messages,** not desktops alone (the same day): "They are genuinely useful, and Drover could
-  expose the slot number and tcp port(s)."
+  expose the slot number and tcp port(s)." **Several ports for one lease, and for one copy of a process, are needed** (the
+  same day): "tB needs several ports for each compiler, since the ide<->compiler communications are websockets over tcp."
 
 ## Builds, ninja and a width that follows
 
