@@ -40,9 +40,7 @@ owner's decisions in `topics/owner-decisions.md`.
    whether Warden is up, which release it is, with what budget and which jobs. A
    `python/tests/runs.csv` changed and not committed holds the lines of runs since the last
    commit: commit it (below, "In hand").
-2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. One thing is due:
-   - **the antivirus compared,** once the machine has worked some hours since 2027-01-01 00:30 with the protection on ("The load that is not the units'", below;
-     how, in `topics/short-processes.md` section 4). It only reads Warden's history, and the owner has been told to ask for it.
+2. **Then ask the owner what comes next: no work is under way,** and nothing is half done, and nothing is due.
 
    What else could come is under "In hand" and "Open"; none is chosen. The rate of short units is not minded at the moment (the owner,
    2026-12-31; "later we may tackle it"). Held by the owner: a Linux Drover inside
@@ -107,9 +105,10 @@ owner's decisions in `topics/owner-decisions.md`.
 - **The load that is not the units'** was over half of the machine's in the week to 2026-12-29 (`topics/brake.md` section 8), and 42% in
   the 28 hours after (section 11). What is known of it since, in `topics/short-processes.md`:
   - **the processes too short to be seen** are mostly the jobs' own by short samples of 2026-12-31, and a part of what was unseen is interrupts. The snapshots
-    of 0.36.0 show more of both. To look at after some days: how much is `unseen` still, which was 2.2 processors before. Only if it is much are readings each 250 ms worth it;
+    of 0.36.0 show more of both. To look at after some days: how much is `unseen` still, which was 2.2 processors before (in the first two hours, 2027-01-01: 1.5, and interrupts 0.26; the evening before, 2.4). Only if it is much are readings each 250 ms worth it;
   - **the antivirus** used 1.6 processors while the brake was on, then 1.2 once the owner had excluded `D:\wc` and `C:\lt` (2026-12-31 16:31); most of the cost was not in scans.
-    Git's own program is excluded too since 23:15 that day, Git for Windows' and SmartGit's. **To compare with the 1.2.** The exclusions are the owner's alone to set
+    Git's own program is excluded too since 23:15 that day, Git for Windows' and SmartGit's: compared on 2027-01-01, no gain is shown, 0.97 after 1.13, within what it varies by itself
+    (`topics/short-processes.md` section 4). The exclusions are the owner's alone to set
     or take away; the owner had been turning the whole protection off every few hours, so a stretch without `MsMpEng.exe` in any snapshot is one with it off.
 - **Gathering experience of `--changed`, about a month from 2026-12-27** (the owner: "Let's
   turn it off for daily use. ~50% savings are good, but not good enough to warrant trusting it

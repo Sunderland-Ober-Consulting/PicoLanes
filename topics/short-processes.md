@@ -107,8 +107,23 @@ The report names folders and files of every project, so it stays out of this rep
 the owner's to decide and to set. Whether it helped is read from Warden's snapshots before and after, no recording needed.
 
 **Git's own program is excluded too** since 2026-12-31 23:15 (the owner; that of Git for Windows and that of SmartGit, `mingw64\bin\git.exe` and `cmd\git.exe` of each), and the
-machine started anew at 2027-01-01 00:13. What it brought is not looked at yet. **To compare,** once there are some hundred snapshots since, from `python/`; an answer has the last 200 of its
-stretch, so it is asked for in parts:
+machine started anew at 2027-01-01 00:13. **Compared on 2027-01-01** (the owner, "Compare it"), all snapshots of both stretches, each taken with the brake on and 14.2 processors busy on the average:
+
+| | Before, 2026-12-31 16:31 to 19:18 | After, 2027-01-01 00:30 to 02:36 |
+|---|---|---|
+| Snapshots | 620 | 481, and none later that morning: the brake was not on |
+| The antivirus, processors: mean, median | 1.13, 1.07 | 0.97, 0.88 |
+| nine in ten below, and the highest | 1.93, 4.3 | 1.92, 5.6 |
+| Means of its half hours | 0.87 to 1.23 | 0.29 to 1.24 |
+| Beside stride's runs | 0.85 to 1.31 (four runs) | 0.28 to 1.78 (six runs) |
+
+- **No gain is shown.** The mean is a seventh lower, and the figure moves more than that by itself from one half hour to the next, with other jobs in each stretch. (The 1.2 above was of 212
+  of the first stretch's snapshots.)
+- **It does not show that there is none:** stride's own test, the same work with and without, had the antivirus at a third for a job that starts git by the thousand. In the
+  snapshots git itself has 0.02 to 0.03 of a processor, so there is little git at most times.
+- **The protection was on throughout:** it is missing from 21 snapshots, one or a few at a time, as a process is that used too little to be listed.
+
+To compare again, from `python/`; an answer has the last 200 of its stretch, so it is asked for in parts:
 
 ```python
 import time
@@ -122,7 +137,3 @@ while at < end:
 used = [sum(p["busy"] for p in s["processes"] if p["name"] == "MsMpEng.exe") for s in got.values()]
 print(len(used), sum(map(bool, used)), sum(used) / max(1, len(used)), max(used, default=0))
 ```
-
-It prints the snapshots, those with the antivirus in them, its mean and its highest. At 00:29 it gave 49 snapshots, all with it, 1.6 and 5.6: the first quarter of an hour of
-the machine, too early to judge by; begin later than that, at 00:30. The figure to set it against is 1.2 of 212 snapshots, 2026-12-31 16:31 to 19:18, and by stride's own
-runs 0.85 to 1.31 (`defender: cpu:` in its `logs/log-tests-*.txt`, whose `defender: probe:` lines say `kept` where a folder is excluded or the protection is off).
