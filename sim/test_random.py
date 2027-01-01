@@ -297,6 +297,9 @@ def episode(seed, feats):
                         and level <= uses
                         and level < len(out)
                         and w.used < w.budget
+                        # A job that wants more is held to an even share, which another's `go` in
+                        # the same pass makes smaller: what it was granted before then goes back.
+                        and not w._wants(w.jobs[job], w._stops(now))
                         and any((job, k) in went for k in out)
                     ):
                         raise Bad("%s of %s has a lane granted and cut in one pass" % (b, job))

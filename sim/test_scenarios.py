@@ -54,6 +54,20 @@ class Scenarios(unittest.TestCase):
         self.assertGreater(min(lanes()), 0.9)  # a lane at every time
         self.assertEqual(lanes(order="least")[:2], [0, 0])
 
+    def test_nor_do_jobs_of_one_unit_with_no_boost(self):
+        """More of them than lanes, 2.6 a second where 2.4 end. With the boost of 30 that Warden had
+        up to release 0.41.0 each was served first for all of its run; and with none, until jobs
+        went by how long they have waited, for never having had a lane."""
+
+        def lanes(**kw):
+            short = [Job("s%d" % i, at=1 + i / 2.6, units=units("u", 1, 5.0)) for i in range(500)]
+            long = Job("long", units=units("l", 400, 10.0), room=24)
+            w = self.run_world([long] + short, until=180, settings=Settings(budget=12, **kw))
+            return [w.mean_lanes("long", t, t + 40) for t in (60, 100, 140)]
+
+        self.assertGreater(min(lanes()), 0.2)
+        self.assertEqual(max(lanes(boost=30.0)), 0)
+
     # ------------------------------------------------------------ priority `timing`
 
     def test_work_of_priority_timing_has_so_many_lanes_over_every_job(self):

@@ -485,13 +485,14 @@ def succeed(pipe):
         s["brake"] = options.get("brake")  # none from a Warden before the brake
         s["wall"] = options.get("wall")  # nor this from one before the default limit
         s["order"] = options.get("order", "even")  # as one from before the other order had it
+        s["boost"] = options.get("boost", DEFAULTS["boost"])
         days, notes = options["days"], []
         if path:
             s, notes = read_settings(path)
             days = s["history"]
         server = Server(
             pipe,
-            Settings(budget=s["budget"], order=s["order"]),
+            Settings(budget=s["budget"], order=s["order"], boost=s["boost"]),
             grace=s["grace"],
             root=options["root"],  # where the jobs' folders are, whatever the file says now
             silence=s["silence"],
@@ -699,6 +700,7 @@ class Server:
             "sample": self.sampler is not None,
             "wall": self.wall,
             "order": self.d.s.order,
+            "boost": self.d.s.boost,
         }
 
     def start(self, listening=False):
@@ -899,6 +901,12 @@ class Server:
         if s["order"] != self.d.s.order:
             changes.append("%s, where %s" % (ORDERS[s["order"]], ORDERS[self.d.s.order]))
             self.d.s.order = s["order"]
+        if s["boost"] != self.d.s.boost:
+            changes.append(
+                "a job is served first for its first %g lane-seconds, was %g"
+                % (s["boost"], self.d.s.boost)
+            )
+            self.d.s.boost = s["boost"]
         if (s["history"] is None) != (self.store is None):
             notes.append(
                 "`history` is changed in the file; that takes effect when Warden is next started"
@@ -2549,6 +2557,7 @@ DEFAULTS = {
     "wall": 7200.0,
     # Not "least": short jobs that keep coming then shut a long one out (the owner, 2027-01-01).
     "order": "even",
+    "boost": 0.0,
 }
 ORDERS = {
     "least": "the job with the least left to do is served first",
@@ -2616,6 +2625,12 @@ def read_settings(path):
             )
         elif k == "order" and not (isinstance(v, str) and v in ORDERS):
             raise ValueError('`order` in %s is to be "least" or "even"' % path)
+        elif k == "boost" and not (
+            isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < float("inf")
+        ):
+            raise ValueError(
+                "`boost` in %s is to be a number of lane-seconds, or 0 for none" % path
+            )
         elif k == "ports" and portage.span_of(v) is None:
             raise ValueError(
                 "`ports` in %s is to be [first, last], ports from 1024 to 65535" % path
@@ -2975,6 +2990,7 @@ def main(argv=None):
         "wall": DEFAULTS["wall"],
         # Nor has it the order of the settings file, whose times need a history to go by.
         "order": "even",
+        "boost": DEFAULTS["boost"],
     }
     if filed:
         path = os.path.abspath(a.settings or os.path.join(lanes_dir(), "warden.json"))
@@ -2991,7 +3007,7 @@ def main(argv=None):
             return 2
     server = Server(
         pipe,
-        Settings(budget=max(1, s["budget"]), order=s["order"]),
+        Settings(budget=max(1, s["budget"]), order=s["order"], boost=s["boost"]),
         grace=max(0.0, s["grace"]),
         root=s["temp"],
         silence=s["silence"],

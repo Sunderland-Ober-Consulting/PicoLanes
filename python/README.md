@@ -250,7 +250,7 @@ bin\warden.cmd --installed        list the installed releases, and which one run
 
   ```json
   { "budget": 12, "grace": 30, "silence": 300, "temp": null,
-    "history": 30, "wall": 7200, "order": "even" }
+    "history": 30, "wall": 7200, "order": "even", "boost": 0 }
   ```
 
   `budget` is the lanes to share, three quarters of the logical processors Warden may use if the
@@ -278,6 +278,9 @@ bin\warden.cmd --installed        list the installed releases, and which one run
   `order` (since release 0.38.0) says whose units come first when a lane is free: `"even"`, the job with the fewest lanes, if the file
   does not say, or `"least"`, the job with the least left to do by the times Warden knows, which was the default of releases 0.38.0 to 0.41.0.
   **Under `"least"` a long job gets nothing for as long as short ones keep coming** (`topics/long-jobs.md` section 6). It changes at once on a reload. A Warden started with options goes evenly.
+  `boost` (since release 0.42.0) is the lane-seconds for which a job that comes is served before the others, up to an even
+  share of the lanes: 0, for none, if the file does not say. It was 30 and no setting before. Above 0 a long job can get nothing for as
+  long as jobs smaller than that keep coming (`topics/long-jobs.md` section 6). It changes at once on a reload.
   `temp` changes at the next start, and so does whether there is a history. A file that cannot be used starts no Warden, and on a
   reload changes nothing; either way the reason is said.
 - **The log** is `warden.log` in the same folder: every line Warden says, with the date, and the

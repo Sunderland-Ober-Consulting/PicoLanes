@@ -281,10 +281,12 @@ starts again from the top after every `go`, until no step grants.
 **With the setting `order` at `"least"`, the default of releases 0.38.0 to 0.41.0 only, steps 3 and 4 are one:** the job with the least left to do is served next,
 so that short jobs that keep coming shut a long one out ([long-jobs.md](long-jobs.md) sections 5 and 6). What follows is `"even"`.
 
-3. **Small first.** A job that is within its allowance and has fewer lanes in use than an even share
+3. **Small first, if there is a boost.** The setting `boost` is how many lane-seconds of a job are served first, and is 0 by default, so that there is no
+   such step (the owner, 2027-01-01; 30 up to release 0.41.0). With one, a job that is within it and has fewer lanes in use than an even share
    is served next. Among several, the one with the fewest lanes in use, then the one that came first.
 4. **Fair share.** The job with the fewest lanes in use that has a startable unit; among equals, the
-   one whose last `go` is oldest.
+   one that has waited longest: since its last `go`, or since it came if it had none. (Up to release 0.41.0 one that never had
+   a `go` went before all others, by which jobs of one unit that kept coming shut a long one out; `long-jobs.md` section 6.)
 5. **Within the job**, the first startable unit in the order Drover offered. A unit that is not
    startable is passed over and does not hold up the ones behind it.
 
@@ -296,12 +298,13 @@ like any other.
 tests and a lint pass as three jobs has three shares and three allowances. The weakness is known;
 the window is to show each job's checkout, so it can be seen when it happens.
 
-**The allowance** (the owner: "small first"):
-- Each job has 30 lane-seconds, once.
+**The allowance** (the owner: "small first"). Since release 0.42.0 it is the lane-seconds up to which a job counts as new for a lane of the overdraft
+(4.4), and is charged as follows; `boost` is charged alike:
+- Each job has 30 lane-seconds, once, and `boost` as the settings say.
 - A `go` charges it with the unit's expected time times its weight when that is known, and the charge is
   corrected at `done`. A unit with no expected time is charged as it runs. So a job whose first units are
   long leaves the class with its first `go`, and a targeted test of a few seconds stays in it.
-- Being within it gives first service only up to an even share. A newcomer cannot take the machine.
+- Being within `boost` gives first service only up to an even share. A newcomer cannot take the machine.
 - A ninja build's tokens are not charged to it.
 
 **A job with a width of its own.** `python -m drover run JOBFILE --width N` is at most N lanes at
@@ -524,6 +527,7 @@ stands still for a paused holder.
 | Setting | Value | Where | As built |
 |---|---|---|---|
 | The budget | three quarters of the logical processors, 12 of 16 (the owner's) | 4.2 | `budget` in the settings file; `lanebase.budget` |
+| The boost | 0 lane-seconds for each job (the owner's) | 4.3 | `boost` in the settings file |
 | The allowance | 30 lane-seconds for each job (the owner's) | 4.3 | In `dispatch.py` |
 | A wide unit waits before lanes are kept for it | 5 s | 4.4 | In `dispatch.py` |
 | Lanes are kept for | 30 s at most | 4.4 | In `dispatch.py` |

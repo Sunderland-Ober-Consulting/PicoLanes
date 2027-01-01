@@ -342,3 +342,5 @@ when,platform,commit,dirty,kind,words,tests,ran,passed,failed,skipped,wall,verdi
 2027-01-01 16:30:32,windows,7ad0d9a4de03,yes,part,--only tests/test_warden.SettingsFile.* --only tests/test_warden.Reload.* --only tests/test_warden.Defaults.* --only tests/test_warden.Swap* --only tests/test_warden_clock.* --only tests/test_docs.* --only tests/test_release.*,1016,167,167,0,0,71,PASS,,,,,,
 2027-01-01 16:31:19,windows,7ad0d9a4de03,yes,part,--only tests/test_docs.* --only tests/test_style.* --only tests/test_warden_clock.WhoComesFirst.*,1016,27,27,0,0,11,PASS,,,,,,
 2027-01-01 16:32:11,windows,7ad0d9a4de03,yes,part,--only tests/test_docs.* --only tests/test_release.*,1016,34,34,0,0,7,PASS,,,,,,
+2027-01-01 16:41:59,windows,a240de0db843,yes,part,--only tests/test_warden.* --only tests/test_warden_clock.* --only tests/test_drover_clock.AloneByWardensRules.* --only tests/test_drover_clock.BesideBuilds.* --only tests/test_docs.* --only tests/test_release.* --only tests/test_style.*,1016,518,518,0,0,142,PASS,,,,,,
+2027-01-01 16:44:34,windows,a240de0db843,yes,part,--only tests/test_docs.* --only tests/test_release.* --only tests/test_style.*,1016,36,36,0,0,3,PASS,,,,,,

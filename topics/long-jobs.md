@@ -139,6 +139,25 @@ barrage, and its table of means shows nothing of one: the session's claim that n
 On the machine a unit of PELoader's `all` stood on offer for 2,899 s that afternoon, for lanes alone.
 
 - **The default is `"even"` again,** and the machine's settings file says it since 16:28 that day, because the release that runs there takes `"least"` for a file that says nothing. `"least"` can still be asked for.
-- **The even order has a smaller hole, as old as Warden:** a job is served first for its first 30 lane-seconds (step 3 of `design-server.md` section 4.3), so jobs smaller than that shut a long one out too, once more of
-  them are there at once than there are lanes: the row of 20 sessions. Nothing is built against it. A way: a job with no lane that has waited so long is served before any that is small.
-- `sim/test_scenarios.py` holds that a stream of short jobs leaves a long one its share.
+- **The even order had a smaller hole, as old as Warden,** the row of 20 sessions: a job was served first for its first 30 lane-seconds, so that jobs smaller than that shut a long one out too, once more of them were
+  there at once than lanes. **Closed in two steps, in release 0.42.0:**
+  1. **The setting `boost`,** those lane-seconds, 0 by default, which is none (the owner, 2027-01-01: "Let's add a setting to adjust the initial 30-lane-second boost, 0 means disabled. Make 0 the default.").
+  2. **Among jobs with as few lanes, the one that has waited longest goes first,** since its last `go` or since it came (the session's own, not asked for). Before, one that never had a lane went before all others: with no boost alone,
+     jobs of one unit still shut a long one out.
+- **The lanes over the budget** still go to a job that had fewer than 30 lane-seconds and has waited 5 s, whatever `boost` is: they are none of the budget's.
+
+**Measured again,** the units taking 0.6 to 1.4 of their time and a session coming back after 0.5 to 1.5 s, so that nothing falls in step:
+
+| Short jobs | Lanes of the long job, boost 30 | 0 | The longest it was given nothing, 30 | 0 | A short job's median, 30 | 0 |
+|---|---|---|---|---|---|---|
+| 12 sessions, 1 unit of 5 s | 3.6 | 3.6 | 14 s | 14 s | 6 s | 6 s |
+| 20 sessions, 1 unit | 0.1 | 1.1 | 760 s | 14 s | 7 s | 8 s |
+| 40 sessions, 1 unit | 0.1 | 0.9 | all 20 minutes | 14 s | 16 s | 17 s |
+| 30 sessions, 2 units | 0.1 | 1.0 | all | 14 s | 24 s | 26 s |
+| 20 sessions, 4 units | 0.1 | 1.1 | all | 14 s | 32 s | 35 s |
+| 40 sessions, 4 units | 0.1 | 0.7 | all | 19 s | 65 s | 69 s |
+| 12 sessions, 20 units | 1.0 | 1.1 | 35 s | 14 s | 108 s | 109 s |
+
+(The column of 30 has the second step too, which changes nothing there.) The price is a short job's start on a full machine: it waits its turn. How much that is on real work was not looked at.
+
+- `sim/test_scenarios.py` holds that a stream of short jobs leaves a long one its share, with jobs of one unit too.

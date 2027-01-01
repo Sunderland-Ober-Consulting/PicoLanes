@@ -74,8 +74,12 @@ owner's decisions in `topics/owner-decisions.md`.
   The test made less strict for it stands (`topics/owner-decisions.md`). Tried on small processes only, no build of several GB.
 - **The jobs are served evenly again** (the owner, 2027-01-01, "we have to undo that change"; `topics/long-jobs.md` section 6): the order of 0.38.0, the least left first, gave a long job nothing while short ones kept
   coming. The machine has the even order since 2027-01-01 16:28, by `order` in `warden.json` and a reload. **In the code the default is even again, not in a release yet:** releases 0.38.0 to 0.41.0 take the other
-  for a settings file that does not say, which concerns only another machine. Not decided: whether `"least"` is taken out of the code, and whether the even order's own smaller hole is closed, by which jobs under 30
-  lane-seconds shut a long one out if more of them are there at once than lanes. What holds long jobs back otherwise is in that file's sections 1 to 3.
+  for a settings file that does not say, which concerns only another machine. Not decided: whether `"least"` is taken out of the code. What holds long jobs back otherwise is in that file's sections 1 to 3.
+- **Built, and not released: the setting `boost`, 0 by default** (the owner, 2027-01-01; `topics/long-jobs.md` section 6), in place of the 30 lane-seconds for which a new job was served first. The machine's Warden, 0.41.0, does not know it and has the 30 until the
+  next release. **Not yet read by the owner:** that of jobs with as few lanes the longest wait goes first, which 0 alone did not do without, and that the lanes over the budget still go by the 30. The texts say "since release 0.42.0".
+  A check of `sim/test_random.py` was narrowed with it: a build's lane "granted and cut in one pass" is a fault only of a job that wants no more; of one held to an even share it is the share that another's `go` made smaller, which the code before did too (5 of 5,000 schedules).
+  With the fault of 2026-12-17 put back the narrowed check finds it 87 times in 1,500.
+- **Found with it, and not looked into:** in the random schedules with sated builds, 1 in 2,000 says that a unit "is passed twice" for a resource by one job (seeds 1396, 3823 and 5026 of the mix `("sated",)`), on the code before `boost` too. The suite runs 60 of each mix, and meets none.
 - **The same name is the same work** (`spec/job-file.md` section 1a): nine sessions were told on 2027-01-01, tbdocs-11 among them, whose jobs `one` were the worst and are gone since 2026-12-29.
 - **In release 0.39.0** (the owner, 2027-01-01, "Build the warning" and "Make the release"), Drover's alone: **Drover warns of a unit that uses far more processors than its lanes**
   (`spec/running.md` section 4). What was found before it, and in which jobs, is in `topics/brake.md` section 12.

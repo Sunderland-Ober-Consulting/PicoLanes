@@ -29,7 +29,11 @@ NEVER = float("-inf")
 class Settings:
     # Three quarters of the logical processors (owner, 2026-12-26), unless the settings name one.
     budget = lanebase.budget()
-    allowance = 30.0  # lane-seconds a job is served first for
+    # Lane-seconds a job is served first for, up to an even share; 0: none is (the owner,
+    # 2027-01-01). Above 0, jobs smaller than that which keep coming shut a long one out
+    # (topics/long-jobs.md section 6).
+    boost = 0.0
+    allowance = 30.0  # lane-seconds up to which a job counts as new, for a lane over the budget
     keep_after = 5.0  # a wide unit waits this long before lanes are kept for it
     keep_for = 30.0  # lanes are kept this long at most
     lend_expect = 2.0  # a unit let through on a kept lane is expected to take this at most
@@ -715,6 +719,11 @@ class Warden:
         2026-12-19: "Yes, wait"; the review of 0.21.2, WC-3)."""
         return 0 if o.backstop else self._overdraft_left()
 
+    def boosted(self, j, now):
+        """Whether a job is still served first, for its first `boost` lane-seconds."""
+        s = self.s
+        return s.boost > 0 and self.allowance_left(j, now) > s.allowance - s.boost
+
     def allowance_left(self, j, now):
         running = sum(
             (now - o.t_go) * o.got
@@ -1245,12 +1254,16 @@ class Warden:
         # 3 and 4, by the other order: the job with the least left to do.
         if s.order == "least":
             return grant(able[min(able, key=lambda j: (self.rank(j, now), j.t_hello))])
-        # 3. Small first: within its allowance, and only up to an even share.
-        small = [j for j in able if self.allowance_left(j, now) > 0 and lanes(j) < share]
+        # 3. Small first, if there is a boost: within it, and only up to an even share.
+        small = [j for j in able if self.boosted(j, now) and lanes(j) < share]
         if small:
             return grant(able[min(small, key=lambda j: (lanes(j), j.t_hello))])
-        # 4. Fair share: the fewest lanes in use, then the oldest last go. 5. Its own order.
-        return grant(able[min(able, key=lambda j: (lanes(j), j.last_go, j.t_hello))])
+        # 4. Fair share: the fewest lanes in use, then the longest wait, since its last go or, for
+        # one that had none, since it came: one that never had a lane went before all others, and
+        # jobs of one unit that kept coming shut a long one out. 5. Its own order.
+        return grant(
+            able[min(able, key=lambda j: (lanes(j), max(j.last_go, j.t_hello), j.t_hello))]
+        )
 
     def _overdraw(self, now, stops):
         """No lane is free. A new small job that has waited is given one over the budget."""

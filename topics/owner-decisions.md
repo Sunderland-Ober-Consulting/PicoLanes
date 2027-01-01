@@ -594,6 +594,8 @@ accident, add one line "replaces the choice of DATE to ...".
   may take every lane nobody else uses, as before.
 - **The jobs are served evenly again, and not the one with the least left first** (2027-01-01): "it preempts longer jobs with shorter ones. In principle, a
   barrage of short jobs will be a denial of service. So we have to undo that change". Replaces the decision below of the same day; `long-jobs.md` section 6.
+- **The first 30 lane-seconds of a job are served first no more: the setting `boost`, 0 by default** (2027-01-01): "Let's add a setting to adjust the
+  initial 30-lane-second boost, 0 means disabled. Make 0 the default." Replaces "small first" as the default; the allowance stays for the overdraft.
 - *(Undone, above.)* **The job with the least left to do is served first** (2027-01-01: "Simulate it", then "Go ahead with your work."), in place of the even share past a job's
   first 30 lane-seconds; the setting `order` has the even share back. **On the owner's conditions:** a unit whose CPU time was never measured is one whose time
   is not known; what projects read says that the same name is the same work; and their sessions are told what not to do. The session added that times far

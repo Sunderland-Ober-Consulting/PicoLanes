@@ -2741,6 +2741,7 @@ class SettingsFile(unittest.TestCase):
                 "brake": braking.default(),
                 "wall": 7200.0,
                 "order": "even",
+                "boost": 0.0,
             },
         )
         # At the budget and the overdraft, let go one below, over 2 s (owner, 2026-12-26).
@@ -2782,6 +2783,11 @@ class SettingsFile(unittest.TestCase):
             {"wall": True},
             {"order": "fair"},
             {"order": None},
+            {"boost": -1},
+            {"boost": None},
+            {"boost": True},
+            {"boost": "30"},
+            {"boost": float("inf")},
         ):
             self.put(**bad)
             with self.assertRaises(ValueError, msg=bad):
@@ -2805,6 +2811,9 @@ class SettingsFile(unittest.TestCase):
         self.assertEqual(read_settings(self.file)[0]["order"], "even")
         self.put(order="least")
         self.assertEqual(read_settings(self.file)[0]["order"], "least")
+        self.assertEqual(read_settings(self.file)[0]["boost"], 0.0)
+        self.put(boost=30)
+        self.assertEqual(read_settings(self.file)[0]["boost"], 30)
         self.put(brake=None)  # null: no brake
         self.assertEqual(read_settings(self.file)[0]["brake"], None)
         self.put(brake={"at": 3, "below": 2.5, "after": 1})
@@ -2833,7 +2842,7 @@ class SettingsFile(unittest.TestCase):
         brake = state["brake"]
         self.assertEqual({k: brake[k] for k in ("at", "below", "after")}, braking.default())
         # Changing the file changes nothing until Warden is asked.
-        self.put(budget=3, grace=7, temp=root, brake=None, order="even")
+        self.put(budget=3, grace=7, temp=root, brake=None, order="even", boost=12.5)
         from warden.server import ask_state
 
         self.assertEqual(ask_state(self.pipe)["budget"], 5)
@@ -2844,6 +2853,7 @@ class SettingsFile(unittest.TestCase):
         self.assertIn("no brake, was the brake at", done.stdout)
         least = "the job with the least left to do is served first"
         self.assertIn("the jobs are served evenly, where " + least, done.stdout)
+        self.assertIn("is served first for its first 12.5 lane-seconds, was 0", done.stdout)
         self.assertIsNone(ask_state(self.pipe)["brake"])
         # A file that cannot be used changes nothing, and says why.
         self.put(budget=0)
