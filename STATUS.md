@@ -7,7 +7,7 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## Where things stand
 
-- **The spec is at version 0.39; the newest release is `spec-0.39.0`.** `spec/CHANGES.md` says
+- **The spec is at version 0.40; the newest release is `spec-0.40.0`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.39.0..` lists what is committed since.
 - **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: every tag up to `spec-0.39.0`, and `main` at `c543308`.
   `git log origin/main..` lists what is not pushed.
@@ -53,9 +53,8 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## In hand
 
-- **Built and committed, in no release yet: a plain process's unit has its peak memory in `result.json`** (the owner, 2027-01-01, "Build it"; `spec/running.md` section 4), Drover's alone:
-  `peak_process` and `peak_tree`, in bytes. The text says "since release 0.40.0": its row in `spec/CHANGES.md` is to be written with the release. Only parts of the tests were run.
-  A project no file here names asked for it and is to be told of the release that has it, with the names of the two members. Of the session's own choice: the names, bytes,
+- **In release 0.40.0** (the owner, 2027-01-01, "Build it" and "Make the release"), Drover's alone: **a plain process's unit has its peak memory in `result.json`** (`spec/running.md` section 4),
+  `peak_process` and `peak_tree`, in bytes. A project no file here names asked for it. Of the session's own choice: the names, bytes,
   the largest of a unit's tries, each put to the owner before "Build it".
 - **What holds long jobs back** (the owner, 2027-01-01, "Look at that"; `topics/long-jobs.md`): some 60% of their time is the queue for a machine that is full, and no more than 4% could be won by using it better.
   **In release 0.38.0, Warden's alone** (the owner, "Make the release"): **the job with the least left to do is served first,** by times that are not in doubt (section 5 there; the owner, "Go ahead with your work."), 8% sooner by the
@@ -94,7 +93,7 @@ owner's decisions in `topics/owner-decisions.md`.
   fix"; `topics/design-protocol.md`, "Questions and liveness"), each 5 s with Drover's ping. It needs a Drover and a Warden of that release.
 - **Jobs are run sparingly for now** (the owner, 2026-12-30: "run job parts selectively, only to test/try what we directly work on. For
   now."): no whole run of the tests without the owner's word while this stands. A release's check has whole runs, so it is asked for too
-  (0.34.3's was: "Run the check"; those of 0.35.0 to 0.39.0: "Make the release").
+  (0.34.3's was: "Run the check"; those of 0.35.0 to 0.40.0: "Make the release").
 - **The shared services keep no checkout, once each project's job files say so** (stride's request; the owner, 2026-12-30, "Do it now"):
   the declarations in `spec/shared-services.md` have `"cwd": "/"` and the path through `{root}`, at the same `version`. Until every
   project has copied them anew, the checkout of one that has not is kept when its job starts the service. Told on 2026-12-30:

@@ -4,7 +4,7 @@ The one home of the version history. The other files of this folder say how thin
 note "since release" stands there only for what came after release 0.18.1, which a project may
 not have yet. What a project gets by moving its pin is read here.
 
-**The newest release is 0.39.0, of version 0.39 of the text.** The version rules are in
+**The newest release is 0.40.0, of version 0.40 of the text.** The version rules are in
 [README.md](README.md), "Versions".
 
 ## Versions of the text
@@ -55,6 +55,7 @@ for the new thing to work, and what happens if it is not.
 | 0.37 | No field of the job file. **A unit too wide to start beside its job's own builds no longer starves them** (job-file.md section 6c): a build keeps its unit's own lanes to its end, one for ninja and the least width of a process that `follows`. While a unit that cannot fit beside those waited, the builds were given no further lane, and lanes stood idle; now it is not on offer until enough of the builds have ended, and the builds have the lanes meanwhile. So under Warden and in a run alone. **The older way of a run alone is removed,** and with it the variable `DROVER_ALONE_RULES`, which says nothing now: every run alone goes by Warden's rules, as since release 0.35.0 | Drover |
 | 0.38 | No field of the job file. **The same name is the same work** (job-file.md section 1a): how jobs, units and parameters are to be named, so that the times Warden knows are those of the work. **Warden serves the job with the least left to do first,** where it shared the lanes evenly between jobs past the first 30 lane-seconds of each: by the times of a unit's earlier passing runs, and by none that is in doubt (a unit that never passed, one whose CPU time was never measured, one whose times are far apart, and one whose lanes come and go). A job with such units is served by what it has used so far, and what a job has left counts for less the longer it is there, so that none waits for ever. The setting `order` in `warden.json`, `"least"` if the file does not say, has the even share back with `"even"` (../python/README.md). The history has whether a unit's CPU time was ever measured; an older release goes on with the file | Warden |
 | 0.39 | No field of the job file. **Drover warns of a unit that uses far more processors than its lanes** (running.md section 4): one of whose tries used 5 s of CPU time or more, and at least 1.5 times as much as the lanes it held for as long as it ran, what it starts counted with it. There is one warning for each process, at the run's end and in the `warnings` of `result.json`, which names the unit that went furthest beyond; no result and no exit code changes. Such a unit is to claim what it uses, by `width` or `w`, or to use less: Warden makes room for the lanes that are claimed and no more | Drover |
+| 0.40 | No field of the job file. **The peak memory of a plain process's unit in `result.json`** (running.md section 4): `peak_process` and `peak_tree`, the most that its largest single process and all its processes together had committed, in bytes, the largest of its tries. `null` for a unit that a process lists, for one that was not run, and on Linux and inside WSL. They are recorded: no limit, no warning and no start goes by them | Drover. An older one writes neither member |
 
 Version 0.x came with release 0.x.0.
 
