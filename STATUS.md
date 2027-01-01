@@ -71,7 +71,6 @@ owner's decisions in `topics/owner-decisions.md`.
   "Mend it"). It is not put on offer until it fits (`topics/design-server.md` section 4.5). The tests of builds, the clock's and the simulator pass, on Linux those of builds, and the round that
   showed it takes 42 s where it took 66. **The session's choices, not read by the owner:** the unit is held off the offers, where a change of what the builds are asked alone was put to the owner, since
   Warden would have kept lanes for it all the same; the two lanes of the overdraft count as room by the machine's default.
-- **The clone of that trial,** `/srv/lanes-build` in WSL, with its outputs, and `%TEMP%\lanes-build`, its job files: to be deleted at the owner's word.
 - **In release 0.34.2:** a Drover's standard input ends in that Drover, in the spec (job-file.md section 10)
   and in Drover (`process.take_stdin`). How a pipe can be waited for on Windows, and why Drover
   goes on as it does, is in `topics/owner-decisions.md` ("A Drover's standard input ends in that Drover").
