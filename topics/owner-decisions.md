@@ -924,6 +924,8 @@ accident, add one line "replaces the choice of DATE to ...".
   builds something large): `peak_process` and `peak_tree`, the most its largest process and all its processes together had
   committed, in bytes, the largest of its tries; `null` for a listed unit, on Linux and inside WSL. They are recorded and nothing
   goes by them: "No floor for memory or disk" stands. Warden's history does not have them.
+- **The test of a monitor that keeps the state by the batches wants more than one batch** (2027-01-01, "It stands"), where it wanted more
+  than four: a quiet machine gives five, and two changes may share one on a busy machine, which stopped the first check of 0.40.0.
 - **The even share stays, frozen** (2026-12-15, the review of 0.17.2, AR-7: "Keep, frozen"): no new
   work on it until a job runs two builds at once, which none had by then. Chosen over removing
   Drover's part.
