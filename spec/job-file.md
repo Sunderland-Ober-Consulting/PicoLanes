@@ -1,6 +1,6 @@
 # The job file
 
-**Version 0.36.** See [README.md](README.md) for status, for what works, and for open points.
+**Version 0.37.** See [README.md](README.md) for status, for what works, and for open points.
 
 A job file is short, static JSON: a header and a list of processes. It also replaces a chained
 command line: a session that needs three commands run one after another writes three plain
@@ -662,7 +662,7 @@ counted in whole lanes, the unit's own and those above them:
 - A lane moves only when its holder lets it go: a process that follows at its own word, ninja
   at an edge's end. Under Warden a lane that came back is Warden's to grant, and may go to
   another job.
-- The job's own units still come first, and a job with one build is not concerned. In the release after 0.36.0 a unit too
+- The job's own units still come first, and a job with one build is not concerned. Since release 0.37.0 a unit too
   wide to start beside the lanes that the job's builds keep to their end, one for ninja and the least width of a process that follows,
   takes none from them: it waits until enough of them have ended, and is not on offer meanwhile.
 - **Between jobs,** what a job's builds may have out is counted once for the job, and what is above it is asked of the largest. Since release

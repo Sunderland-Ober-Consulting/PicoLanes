@@ -206,7 +206,7 @@ alone at a width of 4, the whole of it a unit of four lanes under the machine's 
 - **Found: a unit that cannot fit beside the job's builds starves them.** With the wide unit at three lanes the round took 66 s: two builds keep a lane each, so three of four were never
   free, and for some 50 s two lanes stood idle. While a unit of the job waits for lanes alone, its builds are offered no token
   (`Builds.own_units_first`; the older way, since removed, did the same), whether or not it could fit. By the code it is so under Warden and on Windows too, where the
-  lanes may go to other jobs; seen here alone. **Mended** the same day in Drover ("Mend it"; `design-server.md` section 4.5), after release 0.36.0. Shown on the set clock
+  lanes may go to other jobs; seen here alone. **Mended** the same day in Drover ("Mend it"; `design-server.md` section 4.5), in release 0.37.0. Shown on the set clock
   (`test_drover_clock.BesideBuilds`), and by that round again on the mended code ("Repeat it", the same day): 42 s, all four lanes in use from the builds' start
   nearly to the end, and the wide unit began as the first build ended.
 

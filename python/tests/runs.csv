@@ -273,3 +273,4 @@ when,platform,commit,dirty,kind,words,tests,ran,passed,failed,skipped,wall,verdi
 2027-01-01 01:27:56,windows,171acb7dc323,yes,part,--only tests/test_style.* --only tests/test_drover_clock.*,984,93,93,0,0,28,PASS,,,,,,
 2027-01-01 01:54:59,windows,171acb7dc323,yes,part,--only tests/test_drover.* --only tests/test_warden.Builds.* --only tests/test_warden.Following.* --only tests/test_warden.Lanes.* --only tests/test_warden.Session*,984,266,259,0,7,1601,PASS,,,,,,
 2027-01-01 01:55:10,windows,171acb7dc323,yes,part,--only tests/test_style.* --only tests/test_docs.* --only tests/test_release.*,984,35,35,0,0,3,PASS,,,,,,
+2027-01-01 01:57:23,windows,eaa5cdf115ad,yes,part,--only tests/test_style.* --only tests/test_docs.* --only tests/test_release.* --only tests/test_drover.Drive.* --only tests/test_drover.JobFile.* --only tests/test_drover_clock.*,984,158,158,0,0,73,PASS,,,,,,

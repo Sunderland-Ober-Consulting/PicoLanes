@@ -7,8 +7,8 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## Where things stand
 
-- **The spec is at version 0.36; the newest release is `spec-0.36.0`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.36.0..` lists what is committed since.
+- **The spec is at version 0.37; the newest release is `spec-0.37.0`.** `spec/CHANGES.md` says
+  which release of Warden each feature needs. `git log spec-0.37.0..` lists what is committed since.
 - **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: every tag up to `spec-0.36.0`, and `main` at the commit of 0.36.0, `719715d`.
   `git log origin/main..` lists what is not pushed.
 - **The machine's Warden runs 0.36.0** (process 17092, since the restart of the machine, 2027-01-01 00:13). The tag was made and the release installed at 00:10, not by the session: by the owner, as it takes it.
@@ -57,8 +57,7 @@ owner's decisions in `topics/owner-decisions.md`.
 - **In release 0.35.0:** what was left of the reviews of 0.29.0 and 0.17.2, each mended, dropped or decided (their heads), and with it **a run alone by
   Warden's rules** (`topics/alone-dispatch.md`), which every run on Linux is. **Tried** on 2027-01-01 on PELoader's whole Linux job in a clone in WSL, its
   builds by gcc and clang among it: all 1,392 units passed (`topics/linux.md` section 5), which is the real use the owner wanted ("It counts").
-  The sessions were asked to report a job that it harms. **The older way is removed since 0.36.0, in no release yet,** and with it the variable `DROVER_ALONE_RULES`:
-  `spec/CHANGES.md` is to say so at the release.
+  The sessions were asked to report a job that it harms. **The older way is removed in release 0.37.0,** and with it the variable `DROVER_ALONE_RULES`.
 - **The session's choices in 0.35.0 and 0.34.3 are answered, one by one** (the owner, 2026-12-31; `topics/owner-decisions.md`): what they changed is next.
 - **In release 0.36.0** (the owner, 2026-12-31, "Build them", "Build the two cheap improvements" and "Make the release"; `spec/CHANGES.md`): the error for a key given twice, Warden's log line
   for a job whose process Windows did not name, the second Ctrl+C on Linux, the warning of a unit too wide for a run alone, and the snapshots that have what
@@ -68,11 +67,10 @@ owner's decisions in `topics/owner-decisions.md`.
   and the rows "later" of the review of 0.33.0: WK-6, WK-7 and DV-8 in the package, LK-4's test and LK-6 in Lookout.
   A real ninja, 1.13.2, is in the clone's venv since that day, and the tests that want one pass with it
   and are found by themselves; real builds by gcc and clang passed there on 2027-01-01.
-- **Mended since 0.36.0, in no release yet, and Drover's alone:** a unit that cannot fit beside its job's builds starved them (found 2027-01-01, `topics/linux.md` section 5; the owner,
+- **In release 0.37.0** (the owner, 2027-01-01, "Make the release"), Drover's alone: a unit that cannot fit beside its job's builds starved them (found 2027-01-01, `topics/linux.md` section 5; the owner,
   "Mend it"). It is not put on offer until it fits (`topics/design-server.md` section 4.5). The tests of builds, the clock's and the simulator pass, on Linux those of builds, and the round that
-  showed it takes 42 s where it took 66; no whole run was made. **The session's choices, not read by the owner:** the unit is held off the offers, where a change of what the builds are asked alone was put to the owner, since
-  Warden would have kept lanes for it all the same; the two lanes of the overdraft count as room by the machine's default. `spec/CHANGES.md` has no
-  row of it until the release, and `spec/job-file.md` section 6c says "in the release after 0.36.0", to be given its number then.
+  showed it takes 42 s where it took 66. **The session's choices, not read by the owner:** the unit is held off the offers, where a change of what the builds are asked alone was put to the owner, since
+  Warden would have kept lanes for it all the same; the two lanes of the overdraft count as room by the machine's default.
 - **The clone of that trial,** `/srv/lanes-build` in WSL, with its outputs, and `%TEMP%\lanes-build`, its job files: to be deleted at the owner's word.
 - **In release 0.34.2:** a Drover's standard input ends in that Drover, in the spec (job-file.md section 10)
   and in Drover (`process.take_stdin`). How a pipe can be waited for on Windows, and why Drover
