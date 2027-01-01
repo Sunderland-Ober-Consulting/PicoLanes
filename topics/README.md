@@ -41,9 +41,9 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
   it as a service.
 - [tbbroker.md](tbbroker.md): the lease broker for slots, desktops and ports.
 - [broker.md](broker.md): that broker as a Python program of this repository, and brokerage in
-  Warden's messages: decided, not built.
+  Warden's messages: decided, not built; its section 5 says where to begin.
 - [ports.md](ports.md): a TCP port for each copy of a process that asks, from Warden's range,
-  held for the job's run.
+  held for the job's run; and as many as a process asks for while it runs.
 - [chain-order.md](chain-order.md): the order within a job by chain length, and the window
   of offers: the owner's five choices of 2026-12-13, in release 0.18.1.
 - [following-width.md](following-width.md): a plain process whose width follows the lanes
@@ -56,7 +56,8 @@ on a resume. Where a file here and `../spec/` differ, `../spec/` is right.
   no longer a block, and older and newer releases together.
 - [system-load.md](system-load.md): the load Warden makes for a job that asks for
   `system-load`, and what is not tried.
-- [long-jobs.md](long-jobs.md): what holds long jobs back, by a week's history: a full machine, and who comes first on it
+- [long-jobs.md](long-jobs.md): what holds long jobs back, by a week's history: a full machine, and who comes first on it; why the
+  least left first was undone, the setting `boost`, and `barrage.py`, on which a change of the order is tried.
 - [short-processes.md](short-processes.md): whose the processes are that end between two of Warden's readings, and the ways
   to catch them, two of them built; and how to tell what the antivirus works on.
 - [brake.md](brake.md): new grants held back while the whole machine is busy, and the dotted

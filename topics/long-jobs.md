@@ -158,6 +158,8 @@ On the machine a unit of PELoader's `all` stood on offer for 2,899 s that aftern
 | 40 sessions, 4 units | 0.1 | 0.7 | all | 19 s | 65 s | 69 s |
 | 12 sessions, 20 units | 1.0 | 1.1 | 35 s | 14 s | 108 s | 109 s |
 
+**A change of the order is tried on this first:** `python topics/barrage.py`, with settings such as `boost=30` or `order=least`. It is this table's simulation, kept; single figures differ a little.
+
 (The column of 30 has the second step too, which changes nothing there.) The price is a short job's start on a full machine: it waits its turn. How much that is on real work was not looked at.
 
 - `sim/test_scenarios.py` holds that a stream of short jobs leaves a long one its share, with jobs of one unit too.

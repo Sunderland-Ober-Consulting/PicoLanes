@@ -834,8 +834,7 @@ that needs a private desktop still takes one from tbbroker.
 - Both can be live on this machine at once while projects move over; Warden's slot numbers are outside
   tbbroker's range.
 - A port, where a unit asks for one, is brokered the same way.
-- To verify before it is built: that a Warden started outside the app, through WMI, can create
-  desktops that a session's processes can use.
+- That desktops made outside the app can be used by a session's processes is seen since (`broker.md` section 5).
 
 ## 6. Progress and the account
 

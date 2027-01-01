@@ -19,6 +19,9 @@ cd sim
 python -m unittest test_scenarios
 ```
 
+Beside them, `topics/barrage.py` shows what a long job gets while short ones keep coming
+([long-jobs.md](long-jobs.md) section 6): a change of the order among jobs is tried on it too.
+
 It runs in about ten seconds. Nothing in it starts a process, opens a pipe or touches a
 project. `dispatch.py` has no notion of simulated time or of the world that calls it; Warden
 is built round it. A new scenario is shown to fail on the old dispatcher before it is kept.

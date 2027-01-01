@@ -9,7 +9,7 @@ owner's decisions in `topics/owner-decisions.md`.
 
 - **The spec is at version 0.42; the newest release is `spec-0.42.0`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.42.0..` lists what is committed since.
-- **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: every tag up to `spec-0.40.0`, and `main` at `2236410`.
+- **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: every tag up to `spec-0.42.0`, and `main` at `37d92ff`.
   `git log origin/main..` lists what is not pushed.
 - **The machine's Warden runs 0.42.0** (process 47024, since 2027-01-01 17:04, by `--replace` under one job; the owner, "Switch it now"). It serves the jobs evenly and with no `boost`, and gives ports to a process that asks.
   0.40.0 and 0.41.0 are there too, the last three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`). The history as it was before 0.34.2 is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
@@ -17,18 +17,15 @@ owner's decisions in `topics/owner-decisions.md`.
   brake (14, 13 and 2 s) and `wall`, 2 hours. A swap under running jobs is `bin\warden.cmd --replace`, each use the
   owner's word (`topics/replace-under-jobs.md`): done nineteen times to 2027-01-01, with up to twelve
   jobs, in 1.2 to 3.1 s but for the one to 0.38.0, 4.1 s, whose first start gives the history a column, and the one to 0.34.1, 4.6 s; why was not looked into, and the next was quick again.
-- **Where the projects' pins stand,** read in their last commits on 2027-01-01 after 0.39.0 was pushed, none moved to it yet: `spec-0.37.0` in stride, tbIDEAutomation (`ext/PicoLanes`), twinBASIC-documentation and z80js; `spec-0.34.3` in
+- **Where the projects' pins stand,** read in their last commits on 2027-01-01 after 0.42.0 was pushed, none moved past 0.37.0 yet: `spec-0.37.0` in stride, tbIDEAutomation (`ext/PicoLanes`), twinBASIC-documentation and z80js; `spec-0.34.3` in
   PELoader, whose checkout has 0.35.0, and in tbLauncher; `spec-0.29.2` in VideoCreator and tbSkiaSVGInterop. Each has GitHub's URL for its submodule, so it gets a tag only once the owner has
   pushed it. Moving a pin is each project's, at the owner's word there.
 - **What the projects were told.** Each release that is not Warden's alone is told to stride-42 (and not stride-10), PELoader-10, tbLauncher-10, tbIDEAutomation-10, z80js-11,
-  z80js-10 and two projects no file here names. **Of 0.39.0** on 2027-01-01 those with a session open were told, all but stride-42 and one of the unnamed, with the word that its tag was not on GitHub yet.
-  It is there since, and **the owner tells the sessions of that, and the rest of them** ("I'll let other sessions know myself"): nothing is left to send. tbdocs-12 was not told ("Not this time"); tbdocs-11 had been
-  told that 0.37.0 is the newest. Whether the docs site is told of each release is not decided: ask each time. Of 0.38.0, Warden's alone, they were told only the rule for names ("In hand").
-  **Of 0.40.0** on 2027-01-01 PELoader-10, tbLauncher-10, tbIDEAutomation-10, z80js-11, z80js-10 and one of the unnamed, the one that asked for it, were told, with the word that its tag was not on GitHub yet (it is since, and the owner tells them: "I'll tell them"); stride-42 and the
-  other unnamed one had no session open, and tbdocs-12 was not told.
-  **Of 0.41.0** tbLauncher-10 and one of the unnamed were told on 2027-01-01, and no other (the owner: "The only sessions that need to know"), with the word that its tag was not on GitHub yet.
-  0.42.0 is Warden's alone, and nobody was told of it.
-  Whether they are told of a push too is asked each time: yes for 0.34.2, 0.34.3, 0.35.0 and 0.36.0, no for 0.34.1, 0.37.0 and 0.40.0. tbSkiaSVGInterop and VideoCreator had no session open since 0.29.5.
+  z80js-10 and two projects no file here names. Each such notice up to 0.41.0 is sent, and the tags it names are on
+  GitHub since: nothing is left to send, and **the owner tells the sessions of a push** ("I'll let other sessions know myself"). Who was told what on 2027-01-01: of 0.39.0 all with a session open but stride-42 and one of the unnamed; of 0.40.0 PELoader-10, tbLauncher-10,
+  tbIDEAutomation-10, z80js-11, z80js-10 and the unnamed one that asked for it; **of 0.41.0 tbLauncher-10 and one of the unnamed only** (the owner: "The only sessions that need to know"). 0.38.0 and 0.42.0 are Warden's alone: of the first they were told the rule for names ("In hand"), of the second nothing.
+  tbdocs-12 was told of none ("Not this time"), and tbdocs-11 that 0.37.0 is the newest. Whether the docs site is told of a release is not decided: ask each time.
+  Whether they are told of a push too is asked each time: yes for 0.34.2, 0.34.3, 0.35.0 and 0.36.0, no for 0.34.1, 0.37.0, 0.40.0 and since. tbSkiaSVGInterop and VideoCreator had no session open since 0.29.5.
   Whether a notice was read is not known, and a session's name passes to a new one as it is cleared, so a notice is written
   to stand on its own.
 - **The reviews of 0.17.2, 0.21.2 and 0.29.0 are worked through,** every finding mended, dropped or decided (`topics/review-0.17.2.md`,
@@ -42,7 +39,10 @@ owner's decisions in `topics/owner-decisions.md`.
    whether Warden is up, which release it is, with what budget and which jobs. A
    `python/tests/runs.csv` changed and not committed holds the lines of runs since the last
    commit: commit it (below, "In hand").
-2. **The broker in Python is decided and not begun** ("In hand"): its first slice waits for the owner's word. Else ask the owner what comes next; nothing is half done. Due, or waited for:
+2. **Ask the owner what comes next: nothing is half done.** The next large work is **the broker in Python,** decided on 2027-01-01 and not begun. Its first slice, the contract and its tests, waits for
+   the owner's word; read `topics/broker.md` whole before it, whose section 5 says where to begin. Small questions that wait for an answer: whether the order `"least"` is taken out of the code,
+   and whether the fault "is passed twice" is looked into (both "In hand"). Due, or waited for:
+   - **after some days of 0.42.0** (the machine's Warden since 2027-01-01 17:04), what a short job waits for its first lane now that it has no `boost`: `python -m warden.waits 72 --job PROJECT:JOB` in `python/`, against the days before. In the simulator short jobs ended 4 s later at most; on real work nothing was measured;
    - **once projects pin 0.39.0, which units its warning names,** and whether those that `topics/brake.md` section 12 lists claim more or use less. How to measure it again is there;
    - **a word from PELoader-10,** if it comes, on a unit that hung ("In hand"). It need not answer.
 
@@ -58,8 +58,8 @@ owner's decisions in `topics/owner-decisions.md`.
 
 - **In release 0.41.0** (the owner, 2027-01-01, "Build it first" and "Make the release"), Drover's, Warden's and both modules': **a process asks for `n` ports in
   Droverish while it runs,** 32 at most at a time (`spec/droverish.md` section 4d, `topics/ports.md` section 1a; the session's choices in it are in section 2 there). It needs both, and the machine's
-  Warden is of that release. Not tried with a real IDE or compiler. **Tagged by hand with no complete check** (the owner, "Do not re-run all tests", then "Tag it as it is"): a Linux step that failed for
-  a test's own fault stopped the first, and the owner the second. The simulator's and Lookout's steps were not run for it, Node's and skew's only before its last changes; the tag's message says so. The check of 0.42.0 ran them all, on the tree that has it, and passed.
+  Warden has it. Not tried with a real IDE or compiler. It was tagged by hand with no complete check
+  ("Tag it as it is"; the tag's message says what was run); the check of 0.42.0, whose tree has it, was complete and passed.
 - **tbbroker becomes a Python program of this repository** (the owner, 2027-01-01; `topics/broker.md`): a process of its own, with its own
   protocol, and Warden offers the same brokerage in its messages. Nothing is built. **Not yet read by the owner:** that file's text. The four choices of its
   section 3 that were put to the owner stand ("I confirm your 4 choices"); the order of the slices and the names of the messages were shown and not remarked on.
@@ -115,7 +115,8 @@ owner's decisions in `topics/owner-decisions.md`.
   fix"; `topics/design-protocol.md`, "Questions and liveness"), each 5 s with Drover's ping. It needs a Drover and a Warden of that release.
 - **Jobs are run sparingly for now** (the owner, 2026-12-30: "run job parts selectively, only to test/try what we directly work on. For
   now."): no whole run of the tests without the owner's word while this stands. A release's check has whole runs, so it is asked for too
-  (0.34.3's was: "Run the check"; those of 0.35.0 to 0.40.0: "Make the release").
+  (0.34.3's was: "Run the check"; those since 0.35.0: "Make the release").
+  **When a check fails for a small thing, ask before the whole is run again** (the owner, 2027-01-01: "Do not re-run all tests, only the failed ones please"). It runs its quick steps first since that day (`topics/releasing.md`).
 - **The shared services keep no checkout, once each project's job files say so** (stride's request; the owner, 2026-12-30, "Do it now"):
   the declarations in `spec/shared-services.md` have `"cwd": "/"` and the path through `{root}`, at the same `version`. Until every
   project has copied them anew, the checkout of one that has not is kept when its job starts the service. Told on 2026-12-30:
@@ -176,7 +177,7 @@ owner's decisions in `topics/owner-decisions.md`.
 - **The projects' Linux runs inside WSL go alone, outside Warden** (seen 2026-12-28: z80js's vitest and pe-ci's
   `batch/linux.job.json`), and the machine's Warden sees them only as load. A Linux Drover there as a client of the Windows
   Warden is held by the owner. Telling those sessions of their load was offered, and the owner chose tests that are robust to load instead.
-- **The WSL clone** (`/root/lanes-trial`) is at the commit the last release check checked, `caabd75` by the check's record. The check resets
+- **The WSL clone** (`/root/lanes-trial`) is at the commit the last release check checked, `b3a1b58`, as read on 2027-01-01. The check resets
   it; reset it by hand before a Linux run of one's own.
 - **The LLVM cache service at two threads and two lanes** (`lease-v6-t2-2`) was seen on 2026-12-31 held by two projects'
   jobs at once, its two lanes counted. How well it served them was not looked at.

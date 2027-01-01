@@ -104,3 +104,29 @@ Windows lends to outgoing connections, from 10081 up: a wider range below that i
 - **The service gets a new `version`,** so jobs at the old one and at the new one take turns until each project
   has moved.
 - **The licence:** the port derives from the docs repository's sources, whose notice stays.
+
+## 5. Where to begin
+
+**Slice 1 changes nothing that runs.** The protocol's text goes into `spec/`, and the 14 tests become Python tests that start a broker on a pipe and with desktop names of their own, as
+`test_shared_services.Broker` does today, so that the owner's broker is never touched. They are given the broker to start, and pass on `services/tbbroker/tbbroker.exe` before there is another.
+
+**What to read,** in the docs repository, with the reading tools only:
+
+| For | File |
+|---|---|
+| The protocol, the contract for clients, and the reasons | `WIP.Broker.md` |
+| The tests | `test/broker.test.mjs`, which takes the program from `TBBROKER_EXE` |
+| The pool: slots, leases, `Settle`, `Tick`, the queue | `scripts/broker/src/Sources/BrokerPool.twin` |
+| The pipe's server, and what each request answers | `BrokerServer.twin` beside it |
+| The command, its exit codes, the start | `BrokerMain.twin` beside it |
+| The Node client | `scripts/lib/tb-broker.mjs` |
+
+**What was found on 2027-01-01, to save looking again:**
+
+- About 430 of the 1,500 lines of code are JSON, UTF-8 and buffers, which Python's library has.
+- **A lease ends only once its connection has let go and every held process has ended** (`Settle`): `release` alone does not end one that a running process holds. Hence `for`, section 3.
+- The first instance of the pipe is made with `FILE_FLAG_FIRST_PIPE_INSTANCE`, so a second broker exits with code 3. A Python one has to do the same, and then the two kinds can stand beside each other while clients move.
+- The pipe is in byte mode. Python's own `asyncio` makes its pipes in message mode: whether clients that write a long line do as well with that was not tried.
+- **A broker started by Warden's service, outside the app, serves the sessions' processes:** seen on the owner's, with IDEs of two jobs on its desktops. So a desktop made there can be used from a session, which `design-server.md` section 5b had as open.
+- The port check of `lanebase/ports.py` is stricter than the broker's: it also looks at 0.0.0.0 and IPv6.
+- Nothing in the protocol says what a broker can do beyond `protocol` 1, which every client wants exactly. So a new member in the answer to `hello`, and no new number.
