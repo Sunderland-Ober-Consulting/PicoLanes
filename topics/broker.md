@@ -1,7 +1,7 @@
 # The broker in Python
 
 tbbroker, the broker of private desktops, slots and ports, becomes a Python program of this
-repository. What it is today is in [tbbroker.md](tbbroker.md). **Its first six slices are built, and of the seventh Drover's `desktop` (section 5): in the tree as release 0.43.0, which is not tagged yet. The machine's service is `tbbroker.exe` still.** Section 1
+repository. What it is today is in [tbbroker.md](tbbroker.md). **Its first six slices are built, and of the seventh Drover's `desktop` (section 5), in release 0.43.0. The machine's service is `tbbroker.exe` still.** Section 1
 is the owner's (2027-01-01, `owner-decisions.md`, "Services"), and so are four points of section 3, marked
 *confirmed*; `for` and the form of several ports stand too (the owner, the same day, "They stand"). The rest is the session's proposal.
 
@@ -147,7 +147,7 @@ codes of `tbbroker.exe`. Each of nine faults put in on a copy was caught.
   Where WMI starts nothing it is started as a child, with a warning. That a process is in a job says nothing: on this machine every process is in one
   (`environment-probes.md`). A test ends the job that `start` ran in, and the broker goes on.
 - **The broker is installed with Warden,** in the same folder of a release: `bin\warden.cmd --install` takes `python/broker` too, if the tag has it. On the usual
-  pipe `start` takes the newest installed release that has one, else the checkout it is run from. No release has it yet.
+  pipe `start` takes the newest installed release that has one, else the checkout it is run from. Release 0.43.0 is the first that has it.
 - **A release that a broker runs from is in use,** so an install that would remove it leaves it for a later one: a broker runs until the user logs off. A newer one
   installed does not replace it, since that would void every lease.
 - **`outside.py` is `lanebase`'s now,** moved from `warden/`, since both start programs so.
@@ -167,7 +167,7 @@ was caught. The session's choices in it, none read by the owner:
 - **Not there:** a real swap by `--replace` with a lease out, tried only as one Warden
   stopped and another started.
 
-**Of slice 7, Drover's part is built** (the owner, 2027-01-01, "Start with Drover"): `python/drover/desktops.py`, as version 0.43 of the text, which the tree names and no tag has. It is
+**Of slice 7, Drover's part is built** (the owner, 2027-01-01, "Start with Drover"): `python/drover/desktops.py`, as version 0.43 of the text. It is
 tested on the set clock (`test_drover_clock.Desktops`) and with a real Warden and broker; each of eight faults put in on a copy was caught. The session's choices, none read by the owner:
 
 - **A copy is started on its desktop,** and not only told its name. Python's `subprocess` cannot, also not from a thread that is on the desktop, so `lanebase/ondesktop.py` has a `Popen` of its
