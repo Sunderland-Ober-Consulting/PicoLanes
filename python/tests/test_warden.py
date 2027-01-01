@@ -10191,15 +10191,20 @@ class Following(WardenCase):
 
     def test_one_that_uses_one_lane_gives_the_rest_to_one_that_would_use_them(self):
         # Eight lanes. `a` is told seven and holds one; `b`, which speaks later and ends
-        # first, has them but for the one lane left to `a` above what it holds.
+        # first, has them but for the one lane left to `a` above what it holds. `a` takes what
+        # it is given until it has the seven: as one that held one lane from the first, it was
+        # never told them on a full machine, where its word that it used one of two came before
+        # the grants of the rest (bootstrap/kept/20270101-192403-31756).
         self.server.d.s.budget = 8  # before any job has said hello
         then = {"a": (7, 2), "b": (6,)}
         wide = {"width": (1, 8), "lag": 0.2}
         b = self.named("b", "greedy", 0.5, delay=0.3, after="a", told=7, **wide)
+        a = self.named("a", "greedy", 1.5, width=(1, 8))
+        a["env"]["FOLLOW_RESTS"] = "7"
         code, rec, said = self.job(
             "a",
             [
-                self.until(self.named("a", "idle", 1.5, width=(1, 8)), **then),
+                self.until(a, **then),
                 self.until(b, **then),
             ],
             version="0.9",
@@ -10207,8 +10212,6 @@ class Following(WardenCase):
         lanes = self.lanes()
         self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), (said, lanes))
         a, b = self.told("a"), self.told("b")
-        # Its trace kept, should it fail again: on a full machine `a` was never told seven,
-        # and `a.index(7)` raised before the lanes were shown (bootstrap/kept/20261227-144923-8484).
         self.assertIn(7, a, (a, b, said, lanes))
         self.assertEqual(a[a.index(7) :][1:2], [2], (a, lanes))  # told seven, and then two
         self.assertEqual(max(b), 6, (b, lanes))

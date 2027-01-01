@@ -188,7 +188,7 @@ a whole run after, with no `ResourceWarning`. The forcings:
   - `Watch`, a gap in the clock is not a step that stands still: the watchdog's looks are
     stepped by the test (`SteppedClock` in `test_drover.py`), on a clock of its own.
 
-`Following`, one that uses one lane gives the rest, is not mended: its cause is not settled
+`Following`, one that uses one lane gives the rest, was not mended then: its cause was not settled (it is since: below)
 (`a` was never told seven, after 81 s, `bootstrap/kept/20261227-144923-8484`), and it now
 asserts that first, so that a failure keeps its lanes trace.
 
@@ -217,6 +217,15 @@ It fails on a copy of the code before under its forcing, and passes after (one f
 | Test | Failed | Forcing | Mend |
 |---|---|---|---|
 | `test_warden.Silence.test_a_warden_slow_to_say_its_state_is_waited_for` | Warden's silence was said twice, not once: a second time while the unit ran, over a second on a full machine, with pings 5 s apart | the unit runs 4 s, not 0.1 | only what is said before the job begins is counted |
+
+## Mended: `Following`, whose cause was not settled (2027-01-01)
+
+It had failed in whole runs since 2026-12-27, and the lanes trace it keeps since then showed why as the release check of 0.43.0 met it.
+It fails on a copy of the code before under its forcing, as it did there, and passes three forced runs after.
+
+| Test | Failed | Forcing | Mend |
+|---|---|---|---|
+| `test_warden.Following.test_one_that_uses_one_lane_gives_the_rest_to_one_that_would_use_them` | `a` was never told seven lanes | Warden's fourth `go` and those after it 50 ms late | `a` takes what it is given until it has been told seven, and only then holds one lane (`follow.py`, FOLLOW_RESTS). As `idle` it could say that it used one of two before the other grants came, and Drover then rightly asks for no more |
 
 ## test_warden.py
 

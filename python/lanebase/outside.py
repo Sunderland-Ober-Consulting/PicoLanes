@@ -38,6 +38,7 @@ def python(words, folder, priority=NORMAL):
             capture_output=True,
             text=True,
             timeout=60,
+            creationflags=subprocess.CREATE_NO_WINDOW,  # Warden, which asks too, has no console
         )
     except (OSError, subprocess.TimeoutExpired) as e:
         return None, "could not ask WMI to start it (%s)" % e

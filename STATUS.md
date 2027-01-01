@@ -167,8 +167,6 @@ owner's decisions in `topics/owner-decisions.md`.
   machine fails is mended, test-only, and shown by a forcing to fail before and pass after (`topics/fixed-times.md`). On
   2026-12-29 four were: `ServiceLanes`' three jobs on one service, its tests beside a build, the kept snapshots, and
   two units of a WSL copy that wrote one file. **Not mended, and to watch:**
-  - **`Following`** (`one_that_uses_one_lane_gives_the_rest`): its cause is not settled. It asserts first
-    that `a` was told seven, so that the next failure keeps its lanes trace.
   - **The WSL tests** (`test_drover.Groups`, `Run.test_processes_inside_wsl`) stalled twice while other runs held WSL's
     load near 80. Each leaves `notes/<test>.trace.txt` now (`topics/testing.md`): see what the next stall's shows.
   - **A start of the `python` alias that Windows refused** (`WinError 5`), once, on 2026-12-29:

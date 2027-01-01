@@ -67,7 +67,7 @@ from . import rows as numbering
 from . import store as storing
 from . import times as timing
 from .answers import Answers, Found
-from .brokerage import Brokerage, Told
+from .brokerage import Brokerage, Told, kept_with
 from .causes import Causes, Snapshot
 from .clock import Clock
 from .connections import Connections
@@ -296,6 +296,8 @@ def serve_logged(server, log, die=os._exit):
     old = threading.excepthook
     threading.excepthook = in_thread
     goodbye.Listener(windows)
+    if kept_with(server.pipe):
+        server.brokerage.begin()
     try:
         server.serve()
         # Which it was (the owner, 2026-12-30, "Say which").

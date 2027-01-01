@@ -191,6 +191,7 @@ the pool: a lease taken through Warden and one taken from the broker never colli
 - **A lease is kept by the process that asked, not by its connection.** It ends at `release`, or with that process, once no held process runs.
   Only that process, on any connection, may `hold` or `release` it. So a lease outlives a Warden that is replaced or lost.
 - **A `lease` that still waits** is lost with its connection, and with that Warden: ask again.
-- **Warden starts the broker** when a lease is asked for and none runs, outside its own job, and never stops it.
+- **Warden starts the broker** when a lease is asked for and none runs, outside its own job, and never stops it. The machine's Warden, on its usual pipe, also
+  has it started as it starts itself (since release 0.43.0), so that the broker is there before any job. One that runs already stays, whichever it is.
 - **`{"t": "unleased", "lease": 181}`** is sent, unasked, on the connection that took the lease, if it is still open and to the same Warden, when the broker is lost
   and the lease with it.

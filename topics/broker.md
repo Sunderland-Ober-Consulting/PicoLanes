@@ -62,7 +62,9 @@ its desktop, a port, `hold`, `release`, the queue and the status. No temporary f
   `hold` does not serve for this, since a lease does not end at `release` while a held process runs.
 - **Under a broker without them,** today's `tbbroker.exe` or tblaunch's, Warden answers a `lease` with `no` and says why; its `hello`
   would say what a broker has. Clients of the broker's own protocol go on with either.
-- **Warden starts the broker when it is first asked** and none answers, outside Warden's own job, and never stops it (*confirmed*).
+- **Warden starts the broker when it is first asked** and none answers, outside Warden's own job, and never stops it (*confirmed*). **The machine's Warden has it started as it starts itself** (the owner,
+  2027-01-01, "Yes, in 0.43.1", and then "Yes, one release"; release 0.43.0), since a job that declares the service `tbbroker` starts `tbbroker.exe` where none answers, and came first. A broker that is
+  stopped meanwhile is not started again until a lease is asked for.
 - **Waiting is the broker's queue,** the same for everybody. A wait never holds up Warden's loop: the
   link to the broker has a thread of its own.
 - **A `lease` that still waits as Wardens are swapped is lost** with the connection or the old Warden's link, and is asked

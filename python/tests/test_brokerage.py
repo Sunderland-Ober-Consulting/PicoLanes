@@ -20,10 +20,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PYTHON = os.path.dirname(HERE)
 sys.path.insert(0, PYTHON)
 
+import lanebase  # noqa: E402
 from broker import client as broker_client  # noqa: E402
 from lanebase import connect  # noqa: E402
 from tests import test_warden  # noqa: E402
 from warden import messages  # noqa: E402
+from warden import server as serving  # noqa: E402
 from warden.dispatch import Settings  # noqa: E402
 from warden.server import Server  # noqa: E402
 
@@ -131,6 +133,31 @@ class Brokerage(test_warden.WardenCase):
         self.server.stop()
         self.thread.join(5)
         self.assertEqual(self.leases(), [])  # it answers, with Warden gone
+
+    def test_the_broker_is_there_from_the_start_of_the_machine_s_warden(self):
+        self.server.brokerage.begin()
+        self.until("the broker serves", lambda: broker_client.serves(self.broker_pipe))
+        self.until("Warden says so", lambda: any("the broker is 1.0 Pico" in x for x in self.log))
+        self.assertEqual(self.leases(), [])
+        pid = json.loads(broker_client.ask(self.broker_pipe, "hello"))["pid"]
+        self.server.brokerage.begin()  # as another Warden does that takes over: it stays
+        self.until("it is found", lambda: sum("the broker is" in x for x in self.log) == 2)
+        self.assertEqual(json.loads(broker_client.ask(self.broker_pipe, "hello"))["pid"], pid)
+
+    def test_only_the_machine_s_warden_has_it_so(self):
+        usual = r"\\.\pipe\warden.%s" % lanebase.user()
+        # Of a user that a test makes up it is the usual pipe too (test_installed.Replaced).
+        made_up = r"\\.\pipe\warden.nobody-here"
+        cases = ((self.pipe, "", 0), (usual, "", 1), (made_up, "nobody-here", 0))
+        for pipe, user, want in cases:
+            server = unittest.mock.Mock(pipe=pipe, jobs={})
+            with (
+                self.subTest(pipe=pipe, user=user),
+                unittest.mock.patch.dict(os.environ, LANES_TEST_USER=user),
+                unittest.mock.patch.object(serving.goodbye, "Listener"),
+            ):
+                self.assertEqual(serving.serve_logged(server, unittest.mock.Mock()), 0)
+                self.assertEqual(server.brokerage.begin.call_count, want)
 
     def test_a_lease_is_its_process_s_through_the_end_of_its_connection_and_of_warden(self):
         self.serve()

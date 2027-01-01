@@ -15,6 +15,10 @@ import queue
 import threading
 import traceback
 
+from lanebase import installed
+
+BEGIN = "begin"  # not a message: Warden has begun, and the broker is to be there
+
 KEEPER = "warden"  # by this name any Warden has a word on the leases of another
 NEEDS = {"keeper", "ports"}  # what a broker has to say in `hello` that it can
 
@@ -35,6 +39,13 @@ class Told:
         self.answer, self.pid, self.lost = answer, pid, lost
 
 
+def kept_with(pipe):
+    """Whether the Warden on `pipe` has the broker started as it starts itself (the owner,
+    2027-01-01): the machine's, and no test's or trial's. A test that stands in for the usual pipe
+    has the name of a user that is none (`lanebase.user`)."""
+    return installed.usual(pipe) and not os.environ.get("LANES_TEST_USER")
+
+
 class Brokerage:
     """`post((conn, Told))` hands the loop what was found, and `conns()` gives Warden's connections.
     `pipe` and `options` are the broker's; a test gives its own."""
@@ -50,6 +61,11 @@ class Brokerage:
         self.closing = False
 
     # ------------------------------------------------------------ in Warden's loop
+
+    def begin(self):
+        """Have the broker there before anybody asks: a job's own way to start one could start
+        another program. Warden waits for nothing, and a broker that is there already stays."""
+        self.ask(None, {"t": BEGIN}, os.getpid())
 
     def ask(self, conn, msg, pid):
         """`lease`, `hold`, `release` or `leases`, said by process `pid`."""
@@ -99,6 +115,8 @@ class Brokerage:
             try:
                 self._pass_on(conn, msg, pid)
             except Unable as e:
+                if msg["t"] == BEGIN:
+                    self.say("warden: there is no broker: %s" % e)
                 self._no(conn, msg, e.code, str(e))
             except Exception:
                 self.say("warden: FAULT in asking the broker: %s" % traceback.format_exc().rstrip())
@@ -108,7 +126,11 @@ class Brokerage:
         kind = msg["t"]
         if pid is None:
             raise Unable("no-process", "Windows does not say which process asks")
-        link = self._linked(start=kind == "lease")
+        link = self._linked(start=kind in ("lease", BEGIN))
+        if kind == BEGIN:
+            gives = "" if NEEDS <= link.can else ", which gives no leases through Warden"
+            self.say("warden: the broker is %s, process %s%s" % (link.version, link.pid, gives))
+            return
         if kind == "leases":
             if link is None:
                 self._post(conn, msg, {"t": "leases", "broker": None})
@@ -167,7 +189,7 @@ class Brokerage:
                     self.say("warden: the broker: " + text)
                 if not ok:
                     raise Unable("broker", "; ".join(warned)) from None
-                self.say("warden: started the broker, which was asked for, on %s" % pipe)
+                self.say("warden: started the broker, on %s" % pipe)
                 link = client.Link(pipe)
             link.send({"op": "hello", "client": "Warden", "keeper": KEEPER})
             hello = link.reply(10000)

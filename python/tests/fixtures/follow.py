@@ -21,6 +21,10 @@ one has been told that very width, which Warden may grant in more than one pass.
 for SECONDS and exits with 0. With FOLLOW_LOG set, every width it reads is added to that file as
 a line.
 
+With FOLLOW_RESTS set to a width, `greedy` is that until it has been told that width or more, and
+from then on holds one lane, as `idle`. An `idle` one may say that it uses one of two before the
+rest of what it would be given has come, and is then never told more.
+
 With FOLLOW_SEEN set, its SECONDS begin once the widths named there have been told, in that order,
 with others between them or not: LOG=7,4|LOG=1,2, each LOG a FOLLOW_LOG, its own or another's. So
 a test need not guess how long is long enough. It waits 60 s for them at most, and the test then
@@ -41,6 +45,7 @@ lock = threading.Lock()
 width = int(os.environ["DROVER_WIDTH"])
 held = 0
 greedy = mode in ("greedy", "pool")
+rests = int(os.environ.get("FOLLOW_RESTS", "0"))
 
 
 def note(text):
@@ -64,7 +69,7 @@ def lower():
 
 
 def read():
-    global width, held
+    global width, held, greedy
     for line in sys.stdin:
         if not line.startswith("@drover "):
             continue
@@ -74,6 +79,8 @@ def read():
         note("width %d" % n)
         with lock:
             width = n
+            if rests and n >= rests:
+                greedy, held = False, 1
             if greedy and n >= held:
                 held = n
             say(held, width)
