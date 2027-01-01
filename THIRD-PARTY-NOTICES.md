@@ -31,5 +31,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+`spec/broker.md` and `python/tests/test_broker.py` are made from the same repository's
+`WIP.Broker.md` and `test/broker.test.mjs`, under the same licence.
+
 The notice is kept here, outside `services/tbbroker/`, because every file of a service's folder
 counts in the hash that holds it to its `version` (`services/hashes.json`).

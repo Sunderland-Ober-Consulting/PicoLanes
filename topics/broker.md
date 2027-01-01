@@ -1,7 +1,7 @@
 # The broker in Python
 
 tbbroker, the broker of private desktops, slots and ports, becomes a Python program of this
-repository. What it is today is in [tbbroker.md](tbbroker.md). **Nothing here is built.** Section 1
+repository. What it is today is in [tbbroker.md](tbbroker.md). **Its first slice is built, the contract and its tests (section 5); nothing that runs is.** Section 1
 is the owner's (2027-01-01, `owner-decisions.md`, "Services"), and so are four points of section 3, marked
 *confirmed*; the rest is the session's proposal.
 
@@ -17,7 +17,7 @@ is the owner's (2027-01-01, `owner-decisions.md`, "Services"), and so are four p
 
 | Slice | What | Where |
 |---|---|---|
-| 1. Contract | The protocol as the docs repository's `WIP.Broker.md` has it, and its 14 tests, run first against `tbbroker.exe` and then against the new broker | `spec/`, `python/tests/` |
+| 1. Contract, *built* | The protocol as the docs repository's `WIP.Broker.md` has it, and its 14 tests, run first against `tbbroker.exe` and then against the new broker | `spec/`, `python/tests/` |
 | 2. Pool | Slots, leases, held processes, the queue, dirty desktops. It calls nothing of Windows, so it is tested on a virtual clock | `python/broker/` |
 | 3. Windows' calls | Make and open a desktop, count its windows. Process handles and the check of a port are there | `python/lanebase/` |
 | 4. Pipe server | One JSON object a line, in byte mode. Warden's connections are framed as messages and do not serve for it | `python/broker/` |
@@ -107,8 +107,18 @@ Windows lends to outgoing connections, from 10081 up: a wider range below that i
 
 ## 5. Where to begin
 
-**Slice 1 changes nothing that runs.** The protocol's text goes into `spec/`, and the 14 tests become Python tests that start a broker on a pipe and with desktop names of their own, as
-`test_shared_services.Broker` does today, so that the owner's broker is never touched. They are given the broker to start, and pass on `services/tbbroker/tbbroker.exe` before there is another.
+**Slice 1 is built** (the owner, 2027-01-01, "Start slice 1"): `spec/broker.md` has the protocol, and `python/tests/test_broker.py` holds
+`services/tbbroker/tbbroker.exe` to it, each test with a broker on a pipe and with desktop names of its own, so that the owner's is never touched.
+**Slice 2, the pool, is next.** The new broker is held to the same tests by a class of `Contract` with its own `command`.
+
+- **The tests are the docs repository's 14, less one of its Node client, and three more,** 16 in all: whom `hello` and `status` name, the `id` as it was written,
+  and a line too long. The one of a full broker also has the order of those that wait and which code comes first.
+- **Each desktop made is two handles in `dwm.exe` for good,** so a test takes as few as it can: some 12 desktops for all of them. Over four runs on
+  2027-01-01 its handles went from 2,319 to 2,371, other programs' among them.
+- **Where the broker's source says what its own document does not,** `spec/broker.md` goes by the source: a `bad-request` has the `id` if that was read before the
+  mistake; a lease that waits has its port looked for only once it has a slot; one without `wait` takes a free slot also while others wait; `full` comes before
+  `no-port`; an empty line has no reply; the limit of 64 KB is on what has come with no line feed yet. Not tested: a lease without `wait` beside those that wait,
+  the 5 s for a reply not taken, `desktop`, and what becomes of the log at 1 MB.
 
 **What to read,** in the docs repository, with the reading tools only:
 

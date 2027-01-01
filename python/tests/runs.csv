@@ -350,3 +350,8 @@ when,platform,commit,dirty,kind,words,tests,ran,passed,failed,skipped,wall,verdi
 2027-01-01 17:03:51,windows,b3a1b5867611,yes,part,--only tests/test_docs.* --only tests/test_release.*,1016,34,34,0,0,8,PASS,,,,,,
 2027-01-01 17:05:11,windows,0881a87789c4,yes,part,--only tests/test_docs.* --only tests/test_release.*,1016,34,34,0,0,18,PASS,,,,,,
 2027-01-01 17:09:42,windows,37d92ff21403,yes,part,--only tests/test_docs.* --only tests/test_release.* --only tests/test_style.*,1016,36,36,0,0,38,PASS,,,,,,
+2027-01-01 17:17:19,windows,9d4572fc0dea,yes,part,--only tests/test_broker.* --only tests/test_style.* --only tests/test_docs.* --only tests/test_impact.*,1032,47,47,0,0,31,PASS,,,,,,
+2027-01-01 17:17:59,windows,9d4572fc0dea,yes,part,--only tests/test_broker.* --only tests/test_style.*,1032,18,18,0,0,23,PASS,,,,,,
+2027-01-01 17:18:14,windows,9d4572fc0dea,yes,part,--only tests/test_broker.* --only tests/test_style.*,1032,18,18,0,0,13,PASS,,,,,,
+2027-01-01 17:18:32,windows,9d4572fc0dea,yes,part,--only tests/test_broker.* --only tests/test_style.*,1032,18,18,0,0,16,PASS,,,,,,
+2027-01-01 17:19:50,windows,9d4572fc0dea,yes,part,--only tests/test_docs.* --only tests/test_style.* --only tests/test_release.* --only tests/test_impact.*,1032,50,50,0,0,50,PASS,,,,,,

@@ -908,7 +908,7 @@ accident, add one line "replaces the choice of DATE to ...".
   check runs its quick steps first** since (the same day, "Quick steps first"): Linux, the simulator, Node and Lookout, then the whole runs and skew. **The broker goes on giving its three services,
   desktops, slots and ports, by its own protocol** (the same day): "the broker still has to work with legacy applications
   that speak its protocol ... In the long run, the broker protocol will be retired as everything uses drover. But that will take
-  some time still."
+  some time still." **Its first slice, the contract and its tests, was begun at the owner's word** (the same day, "Start slice 1").
 
 ## Builds, ninja and a width that follows
 
