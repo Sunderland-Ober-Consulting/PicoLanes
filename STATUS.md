@@ -40,7 +40,7 @@ owner's decisions in `topics/owner-decisions.md`.
    whether Warden is up, which release it is, with what budget and which jobs. A
    `python/tests/runs.csv` changed and not committed holds the lines of runs since the last
    commit: commit it (below, "In hand").
-2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. Due, or waited for:
+2. **The broker in Python is decided and not begun** ("In hand"): its first slice waits for the owner's word. Else ask the owner what comes next; nothing is half done. Due, or waited for:
    - **about 2027-01-08, whether runs end sooner** since the job with the least left is served first ("In hand"; `topics/long-jobs.md`, its end, has the two commands and the figures before). It only reads the history. tbIDEAutomation's conformance runs are much shorter since that day for a reason of their own ("In hand"), so leave them out;
    - **once projects pin 0.39.0, which units its warning names,** and whether those that `topics/brake.md` section 12 lists claim more or use less. How to measure it again is there;
    - **a word from PELoader-10,** if it comes, on a unit that hung ("In hand"). It need not answer.
@@ -55,6 +55,10 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## In hand
 
+- **tbbroker becomes a Python program of this repository** (the owner, 2027-01-01; `topics/broker.md`): a process of its own, with its own
+  protocol, and Warden offers the same brokerage in its messages. Nothing is built. **Not yet read by the owner:** that file's sections 2 to 4, among them
+  that any process may ask Warden and not jobs alone, that a lease is kept by the process that asked, and the addition `keeper` to the broker's protocol.
+  **Not decided:** where the twinBASIC sources go, which tblaunch compiles in. stride's `tools/run_launch.py` has to take a broker that is not named `tbbroker.exe` before the service changes.
 - **In release 0.40.0** (the owner, 2027-01-01, "Build it" and "Make the release"), Drover's alone: **a plain process's unit has its peak memory in `result.json`** (`spec/running.md` section 4),
   `peak_process` and `peak_tree`, in bytes. A project no file here names asked for it. Of the session's own choice: the names, bytes,
   the largest of a unit's tries, each put to the owner before "Build it". Not yet read by the owner: the text of section 4 on committed memory, and the lines in `spec/limits.md` and `spec/README.md`.

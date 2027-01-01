@@ -816,7 +816,9 @@ behalf and sets the unit up; a unit never talks to a broker.
 - This covers what runs under Drover. What other tools left behind needs a one-off sweep, written
   separately.
 
-**Desktops.** Not built: `desktop` in a job file is accepted with a warning, and a process
+**Desktops.** *Changed by the owner on 2027-01-01: the broker, in Python and a process of its own, has the
+desktops, and Warden passes them on in its messages ([broker.md](broker.md)). Where the points below differ, that
+file is right.* Not built: `desktop` in a job file is accepted with a warning, and a process
 that needs a private desktop still takes one from tbbroker.
 - A process asks for a private desktop in the job file. Warden creates one, keeps it alive, and gives
   Drover its name and slot number with the `go` for the process's start (tbbroker's "slot": a number unique among live leases, which a

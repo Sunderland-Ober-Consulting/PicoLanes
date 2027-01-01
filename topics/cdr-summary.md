@@ -30,7 +30,7 @@ Each is labelled so in its review. They are listed here so that none is acted on
 | S3: let running units finish when Warden is lost | "A job needs Warden"; a lost Warden ends the units |
 | S7: grow the smallest version in place, and sample real load first | A throwaway prototype after approval |
 | D1: a folder that outlives a job and is shared across jobs | "No temp dir will outlive its job" |
-| D4: Warden takes desktops from tbbroker's pool, and does not end tbbroker | Warden brokers desktops |
+| D4: Warden takes desktops from tbbroker's pool, and does not end tbbroker (so decided since, 2027-01-01: `broker.md`) | Warden brokers desktops |
 | Z5: a bounded "quiet" grant for `perf ab` | No job pauses the whole machine |
 | Z6: most recorded vitest runs of a project were started by hand | vitest counts only under Drover |
 | P1: start a service with Warden as its parent | Warden starts nothing |

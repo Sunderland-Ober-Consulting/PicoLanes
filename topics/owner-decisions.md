@@ -626,7 +626,8 @@ accident, add one line "replaces the choice of DATE to ...".
   as Warden is alive, no temp dir will outlive its job." Desktops: Warden brokers them and
   Drover asks on a process's behalf; "Stand-alone tbbroker is still useful for other people
   who work on [the docs site], if they don't wish to install Drover. However, Drover should
-  handle desktop leasing."
+  handle desktop leasing." *Since 2027-01-01 the broker, a process of its own, has the desktops, and
+  Warden passes them on ("Services").*
 - **Warden's temporary root is `C:\lt`** on this machine (2026-12-03): "Yes, C:\lt", for
   tests whose goldens need `TEMP` on `C:`. *Replaces `D:\lt` of the same day.* The
   code's default stays under `%TEMP%\lanes`.
@@ -884,6 +885,12 @@ accident, add one line "replaces the choice of DATE to ...".
   threads too ("Threads and lanes"), at a new version; the holder's own default is two as well.
 - **Warden starts a service suspended and puts it in its job object before it runs**
   (2026-12-09): "Mend Warden to start a service suspended."
+- **tbbroker is maintained in this repository, as Python** (2027-01-01): "`tbbroker` would thus become a part of the
+  Python codebase, not a stand-alone tB program." **It runs as a process of its own** (the same day, "Its own
+  process"), chosen over inside Warden, where each swap would void the leases. **Its own protocol stays, and Warden
+  offers brokerage too** (the same day): "the separate broker protocol can of course stay, but I want Warden to expose
+  brokerage via its usual message system." Replaces the choice of 2026-12-07 that the broker is the docs repository's
+  executable, once the Python one is there (`broker.md`).
 
 ## Builds, ninja and a width that follows
 
