@@ -67,8 +67,7 @@ owner's decisions in `topics/owner-decisions.md`.
   and are found by themselves; real builds by gcc and clang passed there on 2027-01-01.
 - **In release 0.37.0** (the owner, 2027-01-01, "Make the release"), Drover's alone: a unit that cannot fit beside its job's builds starved them (found 2027-01-01, `topics/linux.md` section 5; the owner,
   "Mend it"). It is not put on offer until it fits (`topics/design-server.md` section 4.5). The tests of builds, the clock's and the simulator pass, on Linux those of builds, and the round that
-  showed it takes 42 s where it took 66. **The session's choices, not read by the owner:** the unit is held off the offers, where a change of what the builds are asked alone was put to the owner, since
-  Warden would have kept lanes for it all the same; the two lanes of the overdraft count as room by the machine's default.
+  showed it takes 42 s where it took 66. The session's two choices in it stand (the owner, 2027-01-01, "Both stand"; `topics/owner-decisions.md`).
 - **In release 0.34.2:** a Drover's standard input ends in that Drover, in the spec (job-file.md section 10)
   and in Drover (`process.take_stdin`). How a pipe can be waited for on Windows, and why Drover
   goes on as it does, is in `topics/owner-decisions.md` ("A Drover's standard input ends in that Drover").

@@ -908,7 +908,9 @@ accident, add one line "replaces the choice of DATE to ...".
   (2026-12-06/07): "Ninja's idle lanes"; "I approve the 8 choices."
 - **In Warden, a job's builds are counted together** (2026-12-08): "Even share in Warden".
 - **A unit that cannot start beside its job's builds takes no lanes from them** (2027-01-01, "Mend it"): chosen over keeping the rule with a
-  warning and over leaving it (`design-server.md` section 4.5; how it was found: `linux.md` section 5).
+  warning and over leaving it (`design-server.md` section 4.5; how it was found: `linux.md` section 5). Two choices of the session's stand ("Both stand", the same day): such a
+  unit is not put on offer until it fits, since Warden would otherwise keep lanes for it, so that its waits count from then; and the lanes of the overdraft count as
+  room for it, by the machine's default, since Drover is not told Warden's.
 - **The even share stays, frozen** (2026-12-15, the review of 0.17.2, AR-7: "Keep, frozen"): no new
   work on it until a job runs two builds at once, which none had by then. Chosen over removing
   Drover's part.
