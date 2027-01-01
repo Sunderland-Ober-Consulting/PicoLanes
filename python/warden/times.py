@@ -10,14 +10,16 @@ The times are shown to a monitor and to `drover status`. The owner first had his
 monitoring and diagnostics only (2026-12-09), and has let two uses in since: a job is sent its
 units' times in `welcome`, for the order of its own offers by chain length (2026-12-13;
 topics/chain-order.md), and a unit whose list expects nothing is let through on a lane kept for a
-wide one if it is short by them (2026-12-30; `dispatch.Offer.short`). No more of `dispatch.py`
-goes by them.
+wide one if it is short by them (2026-12-30; `dispatch.Offer.short`). The third is whose job comes
+first (2027-01-01; `Times.sure`, `plan.py`, `dispatch.Warden.rank`), by no time that is in doubt.
 """
 
 import collections
 import statistics
 
 RUNS = 10  # the passing runs of one name that are kept
+APART = 3.0  # the longest of its last times over the shortest: above it a time is in doubt
+LEAST = 0.5  # seconds: a shorter time counts as this one for that
 NAMES = 50000  # the names kept at most: above them, the one longest without a run goes
 SETTLE = 1.0  # an expected end is said again when it has moved by this many seconds
 
@@ -45,6 +47,7 @@ class Times:
         self.walls = {}  # name -> its last passing runs' wall times, the newest
         # last; the name that ran last is last
         self.figures = {}  # name -> (middle, longest), worked out when asked for
+        self.measured = set()  # the names whose CPU time was measured, at least once
 
     def passed(self, name, wall):
         """A unit of that name passed, in `wall` seconds."""
@@ -60,6 +63,19 @@ class Times:
             old = next(iter(self.walls))
             del self.walls[old]
             self.figures.pop(old, None)
+            self.measured.discard(old)
+
+    def sure(self, name):
+        """The seconds a unit of that name takes, for whose work comes first, or None where that is
+        in doubt (the owner, 2027-01-01): no passing run on record; a CPU time that was never
+        measured; or times so far apart that the name stands for unlike work, or for a
+        build that now has much to do and now nothing."""
+        runs = self.walls.get(name)
+        if not runs or name not in self.measured:
+            return None
+        if len(runs) >= 3 and max(runs) > APART * max(LEAST, min(runs)):
+            return None
+        return self.of(name)[0]
 
     def earlier(self, walls):
         """The times an earlier Warden left, [(name, [wall, ...]), ...], the name that ran last

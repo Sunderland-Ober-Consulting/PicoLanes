@@ -76,3 +76,28 @@ Mean seconds of a run, by its size in lane-seconds:
 - **Serving more of each job first, a change of one number, gives 1%.**
 
 **Not in it:** resources (a wait for one is taken as it was), a process that follows the lanes (its mean width), and that a session starts its next run sooner when the one before ends sooner.
+
+## 5. Built: the least left first, and only by times that are not in doubt
+
+The owner, 2027-01-01: a unit whose CPU time was never measured is one whose time is not known; the files that projects read are to say that unlike work has unlike names
+(`spec/job-file.md` section 1a); and the projects' sessions are told. "Only then I see a chance of success." Then: "Go ahead with your work."
+
+- **The order** (`dispatch.Warden.rank`, `Settings.order`): of the jobs with a unit that could start, the one with the lowest figure is served. The figure is the lane-seconds it has left, less what its running
+  units have done. It counts for less the longer the job is there: for half at 5 minutes, a third at 10. So none waits for ever.
+- **A time is not known** (`times.Times.sure`) for a unit that has never passed, one whose CPU time was never measured, and one whose last ten times are more than three times apart, from three on, times under
+  half a second counting as that. A build that compiles now much and now nothing is such a one, under the best of names. Nor is it known what a unit takes whose lanes come and go (one with a
+  `width`, and a build once it has a token), nor what a process has that has yet to list.
+- **A job with anything not known is not guessed at:** its figure is what it has used so far, 30 lane-seconds, and what is known of the rest. A new one comes early, and one that goes on falls back.
+- **Everything else of the order stays:** lanes kept for a wide unit, turns at a resource, the brake, the share that builds and processes of a width are held to.
+- **The setting** `order` in `warden.json`: `"least"` if the file does not say, `"even"` to have the old order, at once on `--reload`. A Warden with no settings file goes evenly, and so does a run alone.
+- **Whether a unit's CPU time was ever measured** is in the history (`unit.measured`); a file from before is given it from the rows it has.
+
+**How good the times are,** in the week: of 447,000 units, 5% had no passing run before, with 23% of the lane time; where there was one, half of the times were within a seventh of the middle one, and nine in ten within
+1.6 times. CPU time never measured: 3% of the lane time with a time on record, which was as good as the rest. Times far apart: 18%. In all, 44% of the lane time is not known.
+
+**The week replayed on the code as built:** 118 s a run on the average, where the even order has 128, 8% less; 211 runs of 4,786 are slower by more than a quarter. That a process has yet to list, as tests that wait for a build, is not in the replay, which
+has all of a run's units from the start: there the gain will be less.
+
+**The jobs of one name that did unlike things** were `one`, `one-wide` and `one-timing` of the docs site, 796 runs in 30 days. Its session took them out on 2026-12-29 by itself: a job now has the name of its tool, and the unit that of its command line.
+
+**To look at after a week of use:** the mean time of a run by its size, against section 3's; and whether a run was passed over for long (`python -m warden.waits`).

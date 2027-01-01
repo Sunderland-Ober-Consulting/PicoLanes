@@ -217,9 +217,11 @@ owner's decisions in `topics/owner-decisions.md`.
   **What it costs the projects,** by the week's history to that day, 446,000 units: those under 0.25 s are a quarter of them and have 0.4% of the lane time. A lane is held 3 to 4 ms past such a
   unit's end (median), also with 12 to 16 processors busy, 0.2 lane-hours in the week; the gap to a process's next unit is 1 ms (median). At 5 ms for each, short units are 0.3% at most of a
   kind of job's time. **The session's recommendation is to build nothing; put to the owner.** The same jobs had 1.3 to 3.5 lanes in use on the average (one had 5.1); why is next.
-- **What holds long jobs back** (the owner, 2027-01-01, "Look at that"; `topics/long-jobs.md`): some 60% of their time is the queue for a machine that is full, a third their own shape. No more than 4% could be won by
-  using the machine better. Tried on the week's runs ("Simulate it"): the run with the least left to do first ends a run 8% sooner on the average, 16% with nine or more at once. **Put to the owner: whether to build it,**
-  with what is left counting for less the longer a job is there. The replay's scripts are in `bootstrap/replay`, which git ignores, until that is answered.
+- **What holds long jobs back** (the owner, 2027-01-01, "Look at that"; `topics/long-jobs.md`): some 60% of their time is the queue for a machine that is full, and no more than 4% could be won by using it better.
+  **Built, in no release yet, and Warden's alone: the job with the least left to do is served first,** by times that are not in doubt (section 5 there; the owner, "Go ahead with your work."), 8% sooner by the
+  week's runs replayed. `order` in `warden.json` goes back. **The session's choices, not read by the owner:** the default is the new order; a unit's times more than three times apart are not known, nor is a unit whose lanes come
+  and go; what is left counts half at 5 minutes. `spec/job-file.md` section 1a, `python/README.md` and `topics/design-server.md` section 4.3 say "the release after 0.37.0", to be given its number then. To look at after a week of use: section 5's end.
+- **The same name is the same work** (`spec/job-file.md` section 1a): nine sessions were told on 2027-01-01, tbdocs-11 among them, whose jobs `one` were the worst and are gone since 2026-12-29.
 - **Sleep and hibernation** (the owner, 2026-12-13: "A, then B if needed"; `topics/design-server.md`
   section 8.1): A is built. Open is B, Windows' own record of standby, if a Modern Standby that lets work
   trickle on proves to be counted.

@@ -47,7 +47,9 @@ def episode(seed, feats):
     """One schedule. Raises Bad with what went wrong; returns the log otherwise."""
     rnd = random.Random(seed)
     budget = rnd.choice([2, 4, 12])
-    w = Warden(Settings(budget=budget, timing=rnd.choice([1, 2, 4])))
+    # Every other schedule by the order "least", with no plan said: what a job has used decides.
+    order = "least" if seed % 2 else "even"
+    w = Warden(Settings(budget=budget, timing=rnd.choice([1, 2, 4]), order=order))
     w.declare(LOAD, 1)
     w.load = (LOAD, budget + rnd.choice([0, 2, 6]))
     names = ["r%d" % i for i in range(3)]

@@ -54,7 +54,7 @@ create table warden(n integer primary key, began real, last real, release text, 
 create table job(n integer primary key, warden integer, id text, name text, label text,
                  came real, went real, started real, welcomed real, offered real);
 create table unit(n integer primary key, project text, job text, params text, unit text,
-                  runs integer, walls text, result text, last real,
+                  runs integer, walls text, result text, last real, measured integer,
                   unique(project, job, params, unit));
 create table held(n integer primary key, warden integer, job integer, unit integer,
                   kind integer, what text, k integer, w integer, rows text, inside integer,
@@ -107,6 +107,13 @@ LATER = (
     ("level", "brake", "integer"),
     ("level", "kept", "integer"),
     ("level", "busy", "real"),
+    # 1 once a run of the unit had its CPU time measured (the owner, 2027-01-01: one whose never was
+    # has no time to go by for whose work comes first).
+    ("unit", "measured", "integer"),
+)
+# What the rows kept say of it, for a file from before that column.
+MEASURED = (
+    "update unit set measured=1 where n in (select unit from held where kind=0 and cpu is not null)"
 )
 
 # A level a stretch asks for is found by its time: a Warden that runs for weeks has a sample of
@@ -159,6 +166,7 @@ class Store:
         self.days = days
         self.why = None  # why nothing is written, in words, while that is so
         self.warden = None  # this Warden's number in the file
+        self.measured = set()  # the names of those whose CPU time was measured, with `walls`
         self.walls = []  # [(project, job, params, unit), [wall, ...]], the name
         # that ran last being last; as it was at the start
         self.numbered = 0  # the highest job number in the file at the start
@@ -275,6 +283,8 @@ class Store:
                 for table, column, kind in LATER:
                     if column not in {r[1] for r in db.execute("pragma table_info(%s)" % table)}:
                         db.execute("alter table %s add column %s %s" % (table, column, kind))
+                        if column == "measured":
+                            db.execute(MEASURED)
             db.execute(SLEPT)
             db.execute(CAUSE)
             db.execute(CAUSE_AT)
@@ -302,6 +312,12 @@ class Store:
                     "where walls != '[]' order by last"
                 )
             ]
+            measured = {
+                (p, j, _params(s), u)
+                for p, j, s, u in db.execute(
+                    "select project, job, params, unit from unit where measured = 1"
+                )
+            }
             # A Warden with a store carries on the job numbers (the owner, 2026-12-13).
             numbered = db.execute(
                 "select max(cast(substr(id, 3) as integer)) from job where id like 'J-%'"
@@ -311,7 +327,7 @@ class Store:
             if db is not None:
                 db.close()
             raise
-        self._db, self.walls = db, walls
+        self._db, self.walls, self.measured = db, walls, measured
         self.numbered = max(self.numbered, numbered or 0)
         self._jobs, self._open, self._builds, self._names = {}, {}, {}, {}
         self._pruned = 0.0
@@ -694,8 +710,15 @@ class Store:
             ):
                 walls = (walls + [round(wall, 3)])[-RUNS:]
             self._db.execute(
-                "update unit set runs=runs+1, walls=?, result=?, last=? where n=?",
-                (json.dumps(walls), _text(rec.get("result")), rec["to"], unit),
+                "update unit set runs=runs+1, walls=?, result=?, last=?, "
+                "measured=coalesce(measured, ?) where n=?",
+                (
+                    json.dumps(walls),
+                    _text(rec.get("result")),
+                    rec["to"],
+                    None if _real(rec.get("cpu")) is None else 1,
+                    unit,
+                ),
             )
 
 

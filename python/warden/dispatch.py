@@ -38,6 +38,10 @@ class Settings:
     # Lanes that units of priority `timing` may have at once, over every job: a quarter of the
     # logical processors (owner, 2026-12-11). Such units run above normal priority.
     timing = TIMING
+    # Whose units come first once a lane is free: "even", the job with the fewest lanes, or "least",
+    # the one with the least left to do (the owner, 2027-01-01; topics/long-jobs.md section 5).
+    order = "even"
+    patience = 300.0  # seconds after which what a job has left counts half, for "least"
     stop_after = 10.0  # a unit needing several resources waits this long before it stops them
     stop_soon = 60.0  # a stop is lifted while another resource it needs is held longer than this
 
@@ -176,6 +180,8 @@ class Job:
         self.cap = None  # with builds: the lanes its tokens may bring it to
         self.stuck = None  # when it said that it is stuck, if it is
         self.spoke = False  # it has had something on offer
+        self.plan = None  # what it has left to do (`plan.Plan`), if the server says it
+        self.spent = 0.0  # the lane-seconds of its grants that have ended, tokens and all
 
     @property
     def lanes(self):
@@ -509,6 +515,7 @@ class Warden:
     def done(self, job, k, now, wall=None):
         j = self.jobs[job]
         o = j.grants.pop(k)
+        j.spent += max(0.0, now - o.t_go) * o.got
         self._release(o)
         if o.kind != "token":
             self._with(j, k)
@@ -521,6 +528,7 @@ class Warden:
         """The grant was not used: put back what its `go` changed."""
         j = self.jobs[job]
         o = j.grants.pop(k)
+        j.spent += max(0.0, now - o.t_go) * o.got
         self._release(o)
         if o.kind != "token":
             self._with(j, k)
@@ -899,6 +907,23 @@ class Warden:
                 return True  # behind the stop's job in the turn; one ahead is not held
         return False
 
+    def rank(self, j, now):
+        """A job's place in the order "least": the lowest is served first. It is the lane-seconds it
+        has left, of which its running units have done some. Where a part of it is not known, it is
+        what the job has used and the allowance, besides what is known: a job that has used little
+        comes early, and one that goes on and on falls back. Either counts for less the longer
+        the job is there, so that none waits for ever behind smaller ones that keep coming."""
+        p, running = j.plan, [o for o in j.grants.values() if o.t_go is not None]
+        if p is not None and p.sure:
+            done = sum(
+                min(o.usual or 0.0, now - o.t_go) * o.got for o in running if o.kind != "token"
+            )
+            left = max(0.0, p.known - done)
+        else:
+            left = self.s.allowance + j.spent + sum((now - o.t_go) * o.got for o in running)
+            left += p.known if p is not None else 0.0
+        return left / (1.0 + max(0.0, now - j.t_hello) / self.s.patience)
+
     def over_width(self, o):
         """Whether the job's own width holds `o` back now. It waits for the job's other units
         then, so with none of them running it never is: one wider than the width is refused
@@ -1022,6 +1047,8 @@ class Warden:
         j.offers.remove(o)
         j.grants[o.k] = o
         o.granted, o.got, o.t_go = True, w, now
+        if o.kind == "token" and j.plan is not None:
+            j.plan.doubt(o.build)  # its lanes come and go
         j.last_go = max(j.last_go, now)
         if o.kind != "token" and o.expect is not None:
             o.charge = o.expect * w
@@ -1213,6 +1240,9 @@ class Warden:
         def lanes(j):
             return j.lanes + (kept if j is keeper else 0)  # lanes kept count as its job's
 
+        # 3 and 4, by the other order: the job with the least left to do.
+        if s.order == "least":
+            return grant(able[min(able, key=lambda j: (self.rank(j, now), j.t_hello))])
         # 3. Small first: within its allowance, and only up to an even share.
         small = [j for j in able if self.allowance_left(j, now) > 0 and lanes(j) < share]
         if small:

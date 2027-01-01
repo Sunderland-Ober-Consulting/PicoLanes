@@ -1146,6 +1146,140 @@ class TriedAgain(Case):
         self.assertEqual([j.sated for j in self.w.d.jobs.values()], [{"other": 1}])
 
 
+class WhoComesFirst(Case):
+    """The order "least": the job with the least left to do is served first, by the times Warden
+    knows, and one whose times are in doubt by what it has used (the owner, 2027-01-01;
+    topics/long-jobs.md section 5)."""
+
+    budget = 2
+
+    def setUp(self):
+        self.kw = {"settings": serving.Settings(budget=2, order="least")}
+        super().setUp()
+
+    def known(self, name, secs, n, measured=True):
+        """The units of job `name`, `n` of them, have passed before, in each of `secs` seconds."""
+        for i in range(n):
+            unit = ("p", name, (), "p/u%d" % i)
+            for wall in secs:
+                self.w.times.passed(unit, wall)
+            if measured:
+                self.w.times.measured.add(unit)
+
+    def comes(self, name, n, **more):
+        """A job of `n` units comes, and has them all on offer."""
+        c, _ = self.w.job(name, processes=[{"name": "p", "plain": False, "after": []}])
+        units = [dict({"unit": "p/u%d" % i}, **more) for i in range(n)]
+        self.w.say_to(c, t="units", process="p", units=units)
+        self.w.say_to(c, t="offer", units=[dict(u, k=k) for k, u in enumerate(units, 1)])
+        return c
+
+    def full(self):
+        """A job that has both lanes. Returns what ends one of its two units."""
+        c = self.comes("full", 2)
+        self.assertEqual(self.granted(c), [1, 2])
+        return lambda k: self.w.say_to(c, t="done", k=k, result="pass", wall=1.0)
+
+    def plan(self, name):
+        (job,) = (j for j in self.w.jobs.values() if j.name.endswith(":" + name))
+        return job.plan
+
+    def test_the_job_with_the_least_left_has_every_lane_that_comes_free(self):
+        for order, small in (("least", [1, 2]), ("even", [1])):
+            with self.subTest(order=order):
+                self.w.d.s.order = order
+                self.known("big-" + order, [50.0], 8)
+                self.known("small-" + order, [5.0], 4)
+                big = self.comes("big-" + order, 8)
+                self.assertEqual(self.granted(big), [1, 2])
+                self.w.run(40)  # past what each job is served first for
+                little = self.comes("small-" + order, 4)
+                for k in (1, 2):
+                    self.w.say_to(big, t="done", k=k, result="pass", wall=40.0)
+                self.assertEqual(self.granted(little), small)
+                for c in (big, little):
+                    self.w.say_to(c, t="bye")
+
+    def first(self, *secs, measured=True):
+        """Which of two jobs that wait has the first lane: `a`, whose four units took each of
+        `secs` seconds before, or `b`, which has 20 lane-seconds left."""
+        end = self.full()
+        self.known("a", secs, 4, measured)
+        self.known("b", [5.0], 4)
+        a, b = self.comes("a", 4), self.comes("b", 4)
+        end(1)
+        got = [n for n, c in (("a", a), ("b", b)) if self.granted(c)]
+        self.assertEqual(len(got), 1)
+        return got[0]
+
+    def test_a_time_that_is_known_is_gone_by(self):
+        self.assertEqual(self.first(1.0, 1.2, 2.0), "a")
+
+    def test_times_far_apart_are_not(self):
+        # A name that stands for unlike work: the middle one says 1 s, and it may be a minute.
+        self.assertEqual(self.first(1.0, 1.0, 60.0), "b")
+
+    def test_a_unit_whose_cpu_time_was_never_measured_has_no_time_to_go_by(self):
+        self.assertEqual(self.first(1.0, 1.2, 2.0, measured=False), "b")
+
+    def test_a_unit_that_never_passed_has_none(self):
+        self.assertEqual(self.first(), "b")
+
+    def test_a_run_s_cpu_time_makes_its_name_s_time_known(self):
+        c = self.comes("m", 2)
+        for k, more in ((1, {"cpu": 0.5}), (2, {})):
+            self.w.say_to(c, t="done", k=k, result="pass", wall=3.0, **more)
+        sure = [self.w.times.sure(("p", "m", (), "p/u%d" % i)) for i in range(2)]
+        self.assertEqual(sure, [3.0, None])
+
+    def test_a_long_job_does_not_wait_for_ever_behind_smaller_ones(self):
+        end = self.full()
+        self.known("long", [25.0], 4)
+        self.known("small", [10.0], 4)
+        long = self.comes("long", 4)  # 100 lane-seconds, which count for a third in 10 minutes
+        self.w.run(600)
+        small = self.comes("small", 4)
+        end(1)
+        self.assertEqual((self.granted(long), self.granted(small)), ([1], []))
+
+    def test_a_job_has_less_left_as_its_units_run_and_end(self):
+        self.known("j", [30.0], 3)
+        c = self.comes("j", 3)
+        self.assertEqual((self.plan("j").known, self.plan("j").sure), (90.0, True))
+        now = self.w.now()
+        self.w.d.s.patience = 1e9
+        self.w.run(10)
+        job = self.w.d.jobs[self.state()["jobs"][0]["id"]]
+        self.assertAlmostEqual(self.w.d.rank(job, now + 10), 70.0, places=3)
+        self.w.say_to(c, t="done", k=1, result="pass", wall=10.0)
+        self.assertAlmostEqual(self.plan("j").known, 60.0)
+
+    def test_units_that_will_not_run_and_processes_that_have_yet_to_list(self):
+        self.known("j", [30.0], 2)
+        procs = [{"name": n, "plain": False, "after": []} for n in ("p", "late")]
+        c, _ = self.w.job("j", processes=procs)
+        self.w.say_to(c, t="units", process="p", units=[{"unit": "p/u0"}, {"unit": "p/u1"}])
+        plan = self.plan("j")
+        self.assertEqual((plan.known, plan.sure), (60.0, False))  # what `late` has is not known
+        self.w.say_to(c, t="drop", processes=["late"], why="what it follows failed")
+        self.assertTrue(plan.sure)
+        self.w.say_to(c, t="drop", units=["p/u1"], why="not run")
+        self.assertEqual((plan.known, plan.sure), (30.0, True))
+
+    def test_lanes_that_come_and_go_put_a_unit_s_time_in_doubt(self):
+        self.known("w", [5.0], 1)
+        w = self.comes("w", 1, width=[1, 2])
+        self.assertFalse(self.plan("w").sure)
+        self.w.say_to(w, t="done", k=1, result="pass", wall=5.0)
+        self.known("t", [5.0], 1)
+        c = self.comes("t", 1)
+        self.assertTrue(self.plan("t").sure)
+        self.w.say_to(c, t="offer", units=[{"k": 9, "token": "p/u0"}])
+        self.w.run(0.5)
+        self.assertIn(9, self.granted(c))
+        self.assertFalse(self.plan("t").sure)
+
+
 class Expected(Case):
     """Each unit's expected time from its earlier passing runs, and a job's expected end
     (topics/history-store.md). From `test_warden.Expected`, whose jobs are real Drovers."""

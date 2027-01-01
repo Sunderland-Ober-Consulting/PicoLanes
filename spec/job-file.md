@@ -72,8 +72,8 @@ these may say `"0.1"`. The checker refuses a lower one.
 ## 1a. The same name is the same work
 
 Warden knows how long a unit takes by what it took before, and finds that by four things: the project, the
-job, the values of its `params`, and the unit's full name. A job's expected end, the order of its units and, in a Warden
-that says so, the turn it has among other jobs go by those times. So:
+job, the values of its `params`, and the unit's full name. A job's expected end, the order of its units and, in the release
+after 0.37.0, its turn among the other jobs go by those times. So:
 
 - **Different work has a different name.** A job named `one`, `run` or `tmp` that runs whatever command it is
   given is one unit to Warden, of 3 s today and of 90 s tomorrow: every time on record is then wrong for the next run.

@@ -78,6 +78,7 @@ from .load import NAME as LOAD_NAME
 from .load import Spinners
 from .load import lanes as load_lanes
 from .monitors import Monitors
+from .plan import Plan
 from .procs import Processes
 from .services import Services
 from .services import clean as clean_service
@@ -167,6 +168,7 @@ class Job:
         )
         self.listed = {}  # a unit's name -> what its process listed of it, in order
         self.over = {}  # a unit's name -> ("done", result) or ("dropped", why)
+        self.plan = Plan()  # what it has left to do, for the order among jobs
         self.cpu = None  # CPU seconds its units said in `done`, summed
         self.cpu_now = {}  # and those of what runs, by its `k`, as the last ping said them
         # A stop on request (spec/job-file.md section 10): whether its Drover takes one from
@@ -482,13 +484,14 @@ def succeed(pipe):
         s = {k: options[k] for k in ("budget", "grace", "silence", "ports")}
         s["brake"] = options.get("brake")  # none from a Warden before the brake
         s["wall"] = options.get("wall")  # nor this from one before the default limit
+        s["order"] = options.get("order", "even")  # as one from before the other order had it
         days, notes = options["days"], []
         if path:
             s, notes = read_settings(path)
             days = s["history"]
         server = Server(
             pipe,
-            Settings(budget=s["budget"]),
+            Settings(budget=s["budget"], order=s["order"]),
             grace=s["grace"],
             root=options["root"],  # where the jobs' folders are, whatever the file says now
             silence=s["silence"],
@@ -561,8 +564,9 @@ class Earlier:
     """What earlier Wardens left in the history: `walls` for `Times.earlier`, the highest job
     number, and what `Past.load` takes, or None if that could not be read."""
 
-    def __init__(self, walls, numbered, loaded):
+    def __init__(self, walls, numbered, loaded, measured=()):
         self.walls, self.numbered, self.loaded = walls, numbered, loaded
+        self.measured = measured  # the names whose CPU time was measured
 
 
 class Server:
@@ -694,6 +698,7 @@ class Server:
             "brake": self.brake.setting,
             "sample": self.sampler is not None,
             "wall": self.wall,
+            "order": self.d.s.order,
         }
 
     def start(self, listening=False):
@@ -738,7 +743,8 @@ class Server:
                 "%s: %s" % (store.path, self.past.keep / 60, type(e).__name__, e)
             )
         walls, store.walls = store.walls, []
-        return Earlier(walls, store.numbered, loaded)
+        measured, store.measured = store.measured, set()
+        return Earlier(walls, store.numbered, loaded, measured)
 
     def _carry_on(self, left):
         """Go on from what earlier Wardens left: the job numbers go on from the file's, their
@@ -747,6 +753,7 @@ class Server:
         their numbers."""
         self.n = max(self.n, left.numbered)
         self.times.earlier(left.walls)
+        self.times.measured.update(left.measured)
         # Once this Warden has let go of records of its own, theirs are too old as well.
         if left.loaded is not None and self.past.since <= self.past.began:
             self.past.load(*left.loaded)
@@ -889,6 +896,9 @@ class Server:
                 # At once, and not at the next pass: a state asked for before it would say by a
                 # setting that is gone what holds a job back (the review of 0.33.0, WK-4).
                 self.d.braked = False
+        if s["order"] != self.d.s.order:
+            changes.append("%s, where %s" % (ORDERS[s["order"]], ORDERS[self.d.s.order]))
+            self.d.s.order = s["order"]
         if (s["history"] is None) != (self.store is None):
             notes.append(
                 "`history` is changed in the file; that takes effect when Warden is next started"
@@ -1346,9 +1356,22 @@ class Server:
                 if u.get("over") is not None:  # it was over before its job came to this Warden
                     how = "dropped" if u["over"] == "dropped" else "done"
                     job.over[u["unit"]] = (how, u["over"])
+                    job.plan.over(u["unit"])
+                elif u["unit"] not in job.over:
+                    self._to_do(job, u["unit"], u.get("w", 1))
         p = job.procs.get(msg.get("process"))
         if p is not None and not msg.get("more"):
             p["listed"] = True
+            job.plan.whole = self._whole(job)
+
+    def _to_do(self, job, unit, w):
+        """Put a unit that is to run into the job's plan, with its lane-seconds if known."""
+        secs = self.times.sure(job.key + (unit,))
+        job.plan.add(unit, None if secs is None or not timing.number(w) else secs * w)
+
+    @staticmethod
+    def _whole(job):
+        return all(p["listed"] or p["dropped"] is not None for p in job.procs.values())
 
     def _dropped(self, job, msg):
         """Units that will never be offered, and processes that will never list."""
@@ -1358,10 +1381,12 @@ class Server:
         for name in msg.get("units") or []:
             if isinstance(name, str) and job.over.get(name, ("", ""))[0] != "done":
                 job.over[name] = ("dropped", why)
+                job.plan.over(name)
         for name in msg.get("processes") or []:
             p = job.procs.get(name) if isinstance(name, str) else None
             if p is not None and not p["listed"]:
                 p["dropped"] = why or ""
+        job.plan.whole = self._whole(job)
 
     def _hello(self, conn, msg):
         if conn in self.by_conn:
@@ -1655,6 +1680,7 @@ class Server:
         job.welcomed, job.waits_on = True, None
         job.most = self.d.s.budget
         self.d.hello(job.id, since, width=job.width)
+        self.d.jobs[job.id].plan = job.plan
         # A service the job shares may have been started from another declaration of the same
         # version: the job is told how its own differs, and the env the service started with.
         # What Drover does with that is Drover's (owner, 2026-12-04).
@@ -1740,7 +1766,10 @@ class Server:
             self.d.offer(job.id, self.now(), k, usual=usual and usual[0], **spec)
             job.units[k] = u.get("unit", "?")
             self.d.begins(job.id, str(job.units[k]))  # a build's key is its unit's
-            job.over.pop(job.units[k], None)  # offered again: it is not over
+            if job.over.pop(job.units[k], None):  # offered again: it is not over
+                self._to_do(job, job.units[k], u.get("w", 1))
+            if u.get("width"):
+                job.plan.doubt(job.units[k])  # how many lanes it gets is not known yet
             if not job.offered:
                 job.offered = True
                 if self.store is not None:
@@ -1867,6 +1896,9 @@ class Server:
             job.done += dj.grants[k].kind != "token"
             if dj.grants[k].kind != "token" and k in job.units:
                 job.over[job.units[k]] = ("done", msg.get("result"))
+                job.plan.over(job.units[k])
+                if timing.number(msg.get("cpu")):
+                    self.times.measured.add(job.key + (job.units[k],))
                 if msg.get("result") == "pass" and not slept:
                     # A passing run's wall time is kept by the unit's name, for its
                     # expected time, unless the machine slept while it ran. Shown, used for the
@@ -2484,6 +2516,11 @@ DEFAULTS = {
     "ports": list(portage.DEFAULT),
     "brake": braking.default(),
     "wall": 7200.0,
+    "order": "least",
+}
+ORDERS = {
+    "least": "the job with the least left to do is served first",
+    "even": "the jobs are served evenly",
 }
 SILENCE_LEAST = 30.0  # the least `silence` the settings file may name: Drover pings every 5 s
 
@@ -2545,6 +2582,8 @@ def read_settings(path):
             raise ValueError(
                 "`wall` in %s is to be a number of seconds above 0, or null for no limit" % path
             )
+        elif k == "order" and not (isinstance(v, str) and v in ORDERS):
+            raise ValueError('`order` in %s is to be "least" or "even"' % path)
         elif k == "ports" and portage.span_of(v) is None:
             raise ValueError(
                 "`ports` in %s is to be [first, last], ports from 1024 to 65535" % path
@@ -2902,6 +2941,8 @@ def main(argv=None):
         # The limit of units that name none it has as any other does (the owner, 2026-12-30,
         # "Give trials it too"); another, or none, needs a settings file.
         "wall": DEFAULTS["wall"],
+        # Nor has it the order of the settings file, whose times need a history to go by.
+        "order": "even",
     }
     if filed:
         path = os.path.abspath(a.settings or os.path.join(lanes_dir(), "warden.json"))
@@ -2918,7 +2959,7 @@ def main(argv=None):
             return 2
     server = Server(
         pipe,
-        Settings(budget=max(1, s["budget"])),
+        Settings(budget=max(1, s["budget"]), order=s["order"]),
         grace=max(0.0, s["grace"]),
         root=s["temp"],
         silence=s["silence"],

@@ -2372,7 +2372,8 @@ class Reload(WardenCase):
         with open(path, "w", encoding="utf-8") as f:
             # No brake: a test's Warden is not held back by the machine's load. The rest as it
             # was started, so that the budget is all that changes.
-            json.dump({"budget": budget, "grace": self.grace, "brake": None, "wall": None}, f)
+            said = {"budget": budget, "grace": self.grace, "brake": None, "wall": None}
+            json.dump(dict(said, order="even"), f)
         self.server.settings_path = path
         link = Link.connect(self.pipe)
         try:
@@ -2660,6 +2661,7 @@ class SettingsFile(unittest.TestCase):
                 "ports": [7700, 7999],
                 "brake": braking.default(),
                 "wall": 7200.0,
+                "order": "least",
             },
         )
         # At the budget and the overdraft, let go one below, over 2 s (owner, 2026-12-26).
@@ -2699,6 +2701,8 @@ class SettingsFile(unittest.TestCase):
             {"wall": 0},
             {"wall": "7200"},
             {"wall": True},
+            {"order": "fair"},
+            {"order": None},
         ):
             self.put(**bad)
             with self.assertRaises(ValueError, msg=bad):
@@ -2719,6 +2723,8 @@ class SettingsFile(unittest.TestCase):
         self.assertEqual(read_settings(self.file)[0]["wall"], 7200.0)
         self.put(wall=None)  # null: a unit that names no limit has none
         self.assertEqual(read_settings(self.file)[0]["wall"], None)
+        self.put(order="even")  # as it was before release 0.38.0
+        self.assertEqual(read_settings(self.file)[0]["order"], "even")
         self.put(brake=None)  # null: no brake
         self.assertEqual(read_settings(self.file)[0]["brake"], None)
         self.put(brake={"at": 3, "below": 2.5, "after": 1})
@@ -2747,7 +2753,7 @@ class SettingsFile(unittest.TestCase):
         brake = state["brake"]
         self.assertEqual({k: brake[k] for k in ("at", "below", "after")}, braking.default())
         # Changing the file changes nothing until Warden is asked.
-        self.put(budget=3, grace=7, temp=root, brake=None)
+        self.put(budget=3, grace=7, temp=root, brake=None, order="even")
         from warden.server import ask_state
 
         self.assertEqual(ask_state(self.pipe)["budget"], 5)
@@ -2756,6 +2762,8 @@ class SettingsFile(unittest.TestCase):
         self.assertIn("the budget is 3 lanes, was 5", done.stdout)
         self.assertEqual(ask_state(self.pipe)["budget"], 3)
         self.assertIn("no brake, was the brake at", done.stdout)
+        least = "the job with the least left to do is served first"
+        self.assertIn("the jobs are served evenly, where " + least, done.stdout)
         self.assertIsNone(ask_state(self.pipe)["brake"])
         # A file that cannot be used changes nothing, and says why.
         self.put(budget=0)
@@ -6457,6 +6465,28 @@ class Stored(WardenCase):
         self.assertEqual((got["s0"]["w"], got["s0"]["backstop"], len(got["s0"]["rows"])), (3, 2, 3))
         self.assertNotIn("backstop", got["s1"])
         self.assertEqual(self.rows("select what from held where what = 'old'"), [("old",)])
+        self.assertEqual(self.aside(), [])
+
+    def test_whether_a_unit_s_cpu_time_was_measured_is_kept_also_from_a_file_before_it(self):
+        # The owner, 2027-01-01: for whose work comes first, a unit whose never was has no time.
+        import sqlite3
+
+        self.again()
+        code, _, said = self.job("s", [self.stamp("s0", 0.1), self.stamp("s1", 0.1)])
+        self.assertEqual(code, 0, said)
+        names = {"s0", "s1"}
+        self.assertEqual({n[-1] for n in self.server.times.measured}, names)
+        self.again()
+        self.assertEqual({n[-1] for n in self.server.times.measured}, names)
+        self.server.stop()
+        self.thread.join(10)
+        db = sqlite3.connect(self.file)  # as a release before had it, and one not measured
+        db.execute("update held set cpu=null where unit=(select n from unit where unit='s1')")
+        db.execute("alter table unit drop column measured")
+        db.commit()
+        db.close()
+        self.again()
+        self.assertEqual({n[-1] for n in self.server.times.measured}, {"s0"})
         self.assertEqual(self.aside(), [])
 
     def test_waits_are_on_disk_also_in_a_file_from_before_them(self):
