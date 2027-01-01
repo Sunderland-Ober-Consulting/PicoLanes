@@ -3475,6 +3475,12 @@ class Run(unittest.TestCase):
         self.assertEqual(len(rec["errors"]), 1, rec["errors"])
         self.assertIn("exited with code 7 with no unit in flight", rec["errors"][0])
 
+    @staticmethod
+    def but_beyond(rec):
+        """The run's warnings without those of units far beyond their lanes: the processes of these
+        tests say that they used seconds of CPU time in no time."""
+        return [w for w in rec["warnings"] if "used far more processors than its lanes" not in w]
+
     def as_wsl(self, procs, make, reader="", **kw):
         """Run a job whose `wsl` processes are this machine's own, with no WSL: `make(temp)`
         stands for the `wsl.exe` that makes a unit's folder, and says whether it did. The CPU
@@ -3547,12 +3553,14 @@ class Run(unittest.TestCase):
             ],
             lambda temp: True,
         )
-        self.assertEqual((code, rec["errors"], rec["warnings"]), (0, [], []), self.said)
+        self.assertEqual((code, rec["errors"], self.but_beyond(rec)), (0, [], []), self.said)
         got = {u["name"]: u["cpu"] for u in rec["units"]}
         self.assertEqual(got["plain"], 4.5)
         # In either order: 1 s before the first, and the figure of a group never goes down.
         self.assertIn((got["p/a"], got["p/b"]), ((2.0, 7.0), (0.0, 9.0)))
         self.assertEqual(rec["cpu"], 14.5)
+        self.assertEqual(len(rec["warnings"]), 1, rec["warnings"])
+        self.assertIn("the most p/b: used far more processors", rec["warnings"][0])
 
     @unittest.skipUnless(sys.platform == "win32", "a process inside WSL is started from Windows")
     def test_a_unit_inside_wsl_is_ended_at_its_cpu_limit(self):
@@ -3573,7 +3581,7 @@ class Run(unittest.TestCase):
         began = time.monotonic()
         code, rec = self.as_wsl([plain, listed], lambda temp: True)
         self.assertLess(time.monotonic() - began, 40)
-        self.assertEqual((code, rec["errors"], rec["warnings"]), (1, [], []), self.said)
+        self.assertEqual((code, rec["errors"], self.but_beyond(rec)), (1, [], []), self.said)
         self.assertEqual(
             self.results(rec), {"plain": "error", "p/a": "error", "p/b": "pass"}, self.said
         )
@@ -3646,7 +3654,7 @@ class Run(unittest.TestCase):
         began = time.monotonic()
         code, rec = self.as_wsl([one], lambda temp: True)
         self.assertLess(time.monotonic() - began, 40)
-        self.assertEqual((code, rec["errors"], rec["warnings"]), (1, [], []), self.said)
+        self.assertEqual((code, rec["errors"], self.but_beyond(rec)), (1, [], []), self.said)
         self.assertEqual(self.results(rec), {"p/a": "error", "p/b": "pass"}, self.said)
         self.assertEqual({u["name"]: u["cpu"] for u in rec["units"]}, {"p/a": 30, "p/b": 1})
         self.assertGreaterEqual(rec["cpu"], 50.0)
@@ -3662,8 +3670,9 @@ class Run(unittest.TestCase):
         one = {"name": "p", "host": "wsl", "run": run, "defaults": {"cpu": 5}}
         code, rec = self.as_wsl([one], lambda temp: True)
         self.assertEqual((code, rec["errors"]), (0, []), self.said)
-        self.assertEqual(len(rec["warnings"]), 1, rec["warnings"])
-        self.assertIn("where it has no cgroup: its user is not root", rec["warnings"][0])
+        said = self.but_beyond(rec)
+        self.assertEqual(len(said), 1, rec["warnings"])
+        self.assertIn("where it has no cgroup: its user is not root", said[0])
 
     @unittest.skipUnless(sys.platform == "win32", "a process inside WSL is started from Windows")
     def test_the_loop_goes_on_while_a_folder_is_made_inside_wsl(self):

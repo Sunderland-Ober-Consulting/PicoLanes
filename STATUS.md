@@ -41,7 +41,8 @@ owner's decisions in `topics/owner-decisions.md`.
    commit: commit it (below, "In hand").
 2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. Due, or waited for:
    - **about 2027-01-08, whether runs end sooner** since the job with the least left is served first ("In hand"; `topics/long-jobs.md`, its end, has the two commands and the figures before). It only reads the history;
-   - **a word from tbIDEAutomation-10,** if it comes, on how long a conformance run takes once its left-over timers are mended, and from PELoader-10 on a unit that hung ("In hand"). Neither has to answer.
+   - **a word from PELoader-10,** if it comes, on a unit that hung ("In hand"). It need not answer;
+   - **a release with Drover's new warning** ("In hand"), which the projects get with their pins, and the owner's answer to the session's choices in it.
 
    What else could come is under "In hand" and "Open"; none is chosen. Held by the owner: a Linux Drover inside
    WSL as a client of the Windows Warden ("Not now", 2026-12-29). Each mend has a test that fails on
@@ -56,8 +57,11 @@ owner's decisions in `topics/owner-decisions.md`.
   **In release 0.38.0, Warden's alone** (the owner, "Make the release"): **the job with the least left to do is served first,** by times that are not in doubt (section 5 there; the owner, "Go ahead with your work."), 8% sooner by the
   week's runs replayed. `order` in `warden.json` goes back. The session's three choices in it stand (the owner, 2027-01-01, "They stand"; `topics/owner-decisions.md`). The machine has it since 2027-01-01 13:32. **To be compared about 2027-01-08** ("What to do first"). If a long job seems stuck behind small ones before that, the owner says its name.
 - **The same name is the same work** (`spec/job-file.md` section 1a): nine sessions were told on 2027-01-01, tbdocs-11 among them, whose jobs `one` were the worst and are gone since 2026-12-29.
-- **Two notes to projects, at the owner's word on 2027-01-01, neither answered yet:** to tbIDEAutomation-10, that some four of the six minutes of each conformance run are, by its code and its logs, a 10 s timer
-  that each of its 24 test files leaves running (`stopIde`), and not to split the run before that is mended; it is not tried on the suite. To PELoader-10, that `win-live/inherit_pipe` had hung for over an hour in J-14614: the job
+- **Built, in no release yet: Drover warns of a unit that uses far more processors than its lanes** (the owner, 2027-01-01, "Build the warning"; `spec/running.md` section 4, which says
+  "since release 0.39.0"). What was found before it, and in which jobs, is in `topics/brake.md` section 12. Run: `test_drover`, its clock's tests and the simulator, and on Linux the part that it touches; no whole run.
+  The session's choices in it are in `topics/owner-decisions.md`, not answered. The projects it names were not told.
+- **Two notes to projects, at the owner's word on 2027-01-01, the first answered:** to tbIDEAutomation-10, that some four of the six minutes of each conformance run are, by its code and its logs, a 10 s timer
+  that each of its 24 test files leaves running (`stopIde`), and not to split the run before that is mended. It says the same day that it is mended (its commit `e713b0f`): each of the two units takes 102 s where it took about 360, by its account. To PELoader-10, that `win-live/inherit_pipe` had hung for over an hour in J-14614: the job
   was stopped at 13:35, and why it hung is not known here. It hung under 0.37.0, an hour before the swap to 0.38.0.
 - **In release 0.35.0:** what was left of the reviews of 0.29.0 and 0.17.2, each mended, dropped or decided (their heads), and with it **a run alone by
   Warden's rules** (`topics/alone-dispatch.md`), which every run on Linux is. **Tried** on 2027-01-01 on PELoader's whole Linux job in a clone in WSL, its

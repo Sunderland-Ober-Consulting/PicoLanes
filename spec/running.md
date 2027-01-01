@@ -183,7 +183,7 @@ member that has no value is `null`.
 | `stopped` | Why the job ended before its end, as text (a limit, an interrupt, "stopped on request"); `null` if it did not |
 | `counts` | An object: how many units ended `pass`, `fail`, `error` and `skip` |
 | `errors` | What made the job at fault, as lines of text; any one makes the exit code 2 |
-| `warnings` | What Drover warned of, as lines of text: they change no exit code |
+| `warnings` | What Drover warned of, as lines of text: they change no exit code. Since release 0.39.0 also of a unit that used far more processors than its lanes (below) |
 | `not_started` | The processes that never started, each `{"process": name, "why": text}`: one whose `after` was not met, for one |
 | `units` | Every unit of the job, below, in the processes' order and each process's own |
 
@@ -207,6 +207,17 @@ member that has no value is `null`.
 | `build` | For a ninja build (job-file.md section 6a): `edges` run, `of` how many ninja counted, `widest` the most at once. Else `null` |
 | `out` | For a `fail` or an `error`, the last 4000 characters of its output; else `""`. The whole is in its log |
 | `first_out` | Under `--repeat`, the last 4000 characters of the output of its first try that failed or ended in `error`; else `""`. Since version 0.26 |
+
+**A unit that used far more processors than its lanes is warned of,** since release 0.39.0: one of
+whose tries used 5 s of CPU time or more, and at least 1.5 times as much as the lanes it held for
+as long as it ran. Its threads and all that it starts count, and so do the lanes a build was lent
+and those of a `backstop`. There is one warning for each process, which says how many of its units
+did so and names the one that went furthest beyond. Nothing else changes: the unit's result and the
+exit code are as they were. Warden makes room for the lanes that are claimed and no more, so such a
+unit slows every job beside it. Claim what it uses, by `width` for a plain process
+(job-file.md section 2) or `w` for a listed unit (droverish.md section 3), or bound its threads and
+what it starts. A process whose CPU time is not measured is not warned of, nor is what one does
+before it has listed its units and between two of them.
 
 A plain process is one unit, named by the process alone. A selected unit whose `result` is
 `null`, and a process in `not_started`, each make the exit code 1, as a `fail` does.

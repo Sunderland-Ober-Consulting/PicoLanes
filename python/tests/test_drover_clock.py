@@ -21,6 +21,7 @@ import lanebase  # noqa: E402
 from drover import SPEC, alone, inside, report, tries  # noqa: E402
 from drover import run as running  # noqa: E402
 from drover import start as drover_start  # noqa: E402
+from drover.builds import Follower  # noqa: E402
 from drover.start import Copy as RealCopy  # noqa: E402
 from drover_virtual import Copy, Plan, Script, Virtual, Warden  # noqa: E402
 
@@ -1520,6 +1521,46 @@ class CpuTime(CpuCase):
         a = out.units["a"]
         self.assertEqual((out.code, a["result"], a["cpu"]), (1, "error", 3.0), out.said)
         self.assertEqual(a["msg"], "it used 3.000 s of CPU time, over its CPU limit of 2 s")
+
+    FAR = (
+        "%s: used far more processors than its lanes: %.1f s of CPU time in %.1f s, on %s lane(s); "
+        "it is to claim what it uses (`%s`), or to use less"
+    )
+
+    def test_a_unit_far_beyond_its_lanes_is_warned_of(self):
+        # The owner, 2027-01-01: a tool of one lane had used nine processors, and nothing said so.
+        for warden in (True, False):
+            with self.subTest(warden=warden):
+                out = self.go([self.proc("a")], {"a": Plan(10.0, cpu=3.0)}, warden=warden)
+                self.assertEqual((out.code, out.units["a"]["cpu"]), (0, 30.0), out.said)
+                self.assertEqual(
+                    out.record["warnings"], [self.FAR % ("a", 30.0, 10.0, "1", "width")]
+                )
+
+    def test_one_a_little_beyond_or_short_or_as_wide_as_it_says_is_not(self):
+        out = self.go(
+            [self.proc("a"), self.proc("b"), self.proc("c", width=[2, 2])],
+            {"a": Plan(10.0, cpu=1.4), "b": Plan(1.0, cpu=4.0), "c": Plan(10.0, cpu=2.5)},
+            width=4,
+        )
+        self.assertEqual((out.code, out.record["warnings"]), (0, []), out.said)
+
+    def test_of_a_process_s_units_the_worst_is_named_once(self):
+        units = [{"name": "a"}, {"name": "b"}, {"name": "c"}]
+        script = Script(units, secs=10.0, cpu={"a": 2.0, "b": 4.0, "c": 1.0})
+        out = self.go([self.proc("p", plain=False)], {"p": script})
+        said = self.FAR % ("process p: 2 unit(s), the most p/b", 40.0, 10.0, "1", "w")
+        self.assertEqual((out.code, out.record["warnings"]), (0, [said]), out.said)
+
+    def test_the_lanes_a_build_is_lent_count_for_as_long_as_it_has_them(self):
+        now = [10.0]
+        build = Follower(1, 8)
+        build.timed(lambda: now[0], 10.0)
+        for at, out in ((12.0, 3), (16.0, 1), (20.0, 0)):
+            now[0] = at
+            build.out = out
+        now[0] = 30.0
+        self.assertEqual(build.count(), 3 * 4.0 + 1 * 4.0)
 
     def test_past_both_its_limits_at_one_look_it_is_the_wall_limit(self):
         out = self.go(

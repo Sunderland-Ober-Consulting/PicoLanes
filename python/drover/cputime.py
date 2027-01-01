@@ -19,6 +19,9 @@ import lanebase
 from . import supported
 
 LEAST = 0.05  # seconds at least between two looks at a limit
+# A try that used so many times the lanes it held, and so many CPU seconds, is warned of
+# (`beyond`): the session's figures. Windows counts by ticks, and a start is often a burst.
+TIMES, MUCH = 1.5, 5.0
 
 
 class CpuTime:
@@ -29,6 +32,9 @@ class CpuTime:
         self.job, self.procs, self.now, self.warn = job, procs, now, warn
         self.all = None  # CPU seconds of every copy, read when the run is over (`close`)
         self.blind = False  # nothing outside WSL is measured here, and that was said (`note_job`)
+        # By process, the units with a try far beyond its lanes: their keys, and the worst such
+        # try as (CPU seconds beyond, key, CPU seconds, wall, lanes on the average).
+        self.wide = {}
 
     @property
     def limit(self):
@@ -71,11 +77,39 @@ class CpuTime:
         if used is not None:
             u.total_cpu = (u.total_cpu or 0.0) + used
             u.cpu = round(u.total_cpu, 3)
+            self._compare(u, used)
             limit = u.spec.cpu
             if limit is not None and used > limit and u.limit is None and self.kept(u):
                 over = "it used %.3f s of CPU time, over its CPU limit of %g s" % (used, limit)
         u.meter = None
         return over
+
+    def _compare(self, u, used):
+        """The try that has ended used `used` CPU seconds: note it if that is far beyond the lanes
+        it held, those of a build's tokens and of a backstop among them. Warden counts on a unit
+        keeping to its lanes, and what it starts beside them nobody has made room for (the owner,
+        2027-01-01, "Build the warning")."""
+        held = u.w * u.wall + (u.js.count() if u.js is not None else 0.0)
+        if used < MUCH or used < TIMES * held:
+            return
+        keys, worst = self.wide.get(u.by, (set(), None))
+        keys.add(u.key)
+        this = (used - held, u.key, used, u.wall, held / u.wall if u.wall else float(u.w))
+        self.wide[u.by] = keys, max(worst or this, this)
+
+    def beyond(self):
+        """The warnings of units that used far more than their lanes, one for each process."""
+        out = []
+        for p, (keys, (_, key, used, wall, lanes)) in self.wide.items():
+            which, field = key, "width"
+            if not p.plain:
+                which, field = "process %s: %d unit(s), the most %s" % (p.name, len(keys), key), "w"
+            out.append(
+                "%s: used far more processors than its lanes: %.1f s of CPU time in %.1f s, on "
+                "%.3g lane(s); it is to claim what it uses (`%s`), or to use less"
+                % (which, used, wall, lanes, field)
+            )
+        return out
 
     @staticmethod
     def _latest(meter):

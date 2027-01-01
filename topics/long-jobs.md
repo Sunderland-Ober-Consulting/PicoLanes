@@ -27,7 +27,8 @@ Runs of more than 60 s: 2,845, 282 hours between the first offer and the last en
 - **Hardly.** With units waiting and the brake on, 13.9 of 16 processors were busy, and 9.2 lanes in use. With the brake off and every lane taken, 12 or more were busy for most of the time.
 - **A budget that grew while processors stand idle** would have had at most 23 processor-hours in the week, up to 13 busy, which is 3.6% of the lane-hours. Up to 14 it is 36, and there the brake comes on.
 - **Lanes that stood free while a unit that fitted waited** were 0.5% (`python -m warden.waits 168`).
-- **The units use the lanes they say.** Counted with the lanes that a following process is given, none uses many more than it has; vitest's 93 lane-hours had 100 hours of CPU time.
+- **Most units use the lanes they say.** Counted with the lanes that a following process is given, vitest's 93 lane-hours had 100 hours of CPU time. That none uses many more than it has, as this note
+  first said, was wrong: some use 5 to 9 times as many, 12% of the week's CPU time in all (`brake.md` section 12).
 
 So no rule of Warden's makes the whole of the work end sooner by more than some hundredths. What can change is how much work there is, and **whose comes first**.
 

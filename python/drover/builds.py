@@ -43,6 +43,30 @@ class Build:
     sated = None  # under Warden: the tokens it used when Warden was told it
     #                                  holds lanes it does not use; None while it was not told
     #                                  so, or since it was told that it uses more again
+    _out = 0  # `out`
+    lent = 0.0  # lane-seconds of its tokens since `timed`
+    clock = since = None  # the runner's clock, and when `lent` was last counted
+
+    @property
+    def out(self):
+        return self._out
+
+    @out.setter
+    def out(self, n):
+        self.count()
+        self._out = n
+
+    def timed(self, clock, t0):
+        """The lanes of its tokens are counted from `t0`, by `clock`."""
+        self.clock, self.since = clock, t0
+
+    def count(self):
+        """The lane-seconds of its tokens up to now."""
+        if self.clock is not None:
+            now = self.clock()
+            self.lent += self._out * max(0.0, now - self.since)
+            self.since = now
+        return self.lent
 
     def sated_lanes(self, now):
         """Lanes it holds and has shown it does not use, for Warden's share between jobs

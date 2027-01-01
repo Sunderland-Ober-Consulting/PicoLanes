@@ -1551,6 +1551,7 @@ class Runner(BuildPolicy):
         if js is not None:
             u.js = js
             js.key, js.chain = u.key, u.chain
+            js.timed(self.time.now, t0)
             self.builds.append(js)
         self.trace("+ %s" % u.key)
         if js is not None:
@@ -2363,7 +2364,7 @@ class Runner(BuildPolicy):
         # was renamed would be green for ever.
         errors, warnings = self._unmatched()
         self.errors.extend(errors)
-        self.warnings.extend(warnings)
+        self.warnings.extend(warnings + self.cpu.beyond())
         out = report.Outcome(
             job=self.job,
             width=self.width,

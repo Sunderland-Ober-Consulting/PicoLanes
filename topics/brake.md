@@ -224,3 +224,31 @@ among them; 19.2 h awake, the brake on for 7.4 h of it. Each is counted for the 
   Drover's own time in it and the measured has the units inside WSL, so how much of the unseen is units' is not settled by it.
   It was 3.9 in the 547 snapshots that have `csrss.exe`, which takes part in each process start, and 2.0 in the rest: in keeping
   with short processes, and no proof.
+
+## 12. What jobs use beyond their lanes (2027-01-01)
+
+The owner asked whether jobs start heavy threads and processes that should claim a lane and do not. From the history of the
+seven days before, and the 8,357 snapshots since 2026-12-29 20:10, 24.8 h with the brake on. The scripts were the session's, not kept.
+
+- **Some do. It is 54 of the 432 CPU hours measured,** 12%, counted for each run of a unit as what it used above the lanes it
+  held, a build's tokens among them.
+- **With the brake on it is 1.0 of the 14.3 processors busy,** in bursts: 2 or more for 16% of that time, 4 or more for 4%.
+- **A few jobs have most of it:**
+
+| Job | CPU hours above its lanes, in the week | |
+|---|---|---|
+| z80js, `test` | 16.7 | `node.exe`; most runs are a little over, and there are many |
+| The docs site's `one`, `book` and `tbdocs` | 9.2 | One lane claimed, 7 to 9 processors at the most. `one` is gone; `tbdocs` used 5.4 on 2027-01-01 |
+| stride, `dev` and `mutate` | 7.1 | Two self-tests, 2 to 3 times their lane, 5.8 at the most |
+| z80js, `regen` | 3.4 | `cl.exe`, up to 2.7 times |
+| tbLauncher, `tblaunch-automation` | 3.0 | `msedgewebview2.exe`; two units near 5 times |
+
+- **The rest of what was busy:** the jobs' processes in all 7.5, on 9.5 lanes; unseen 2.2, interrupts among them; WSL 1.05; other
+  programs about 3.5. So most of the load that is not the lanes' is not this.
+- **The unseen is in part the jobs':** Drover measured 8.4 processors for the units where the snapshots saw 7.5, but what runs inside WSL is in the
+  first alone. Of the jobs, only stride's `dev` goes with more unseen, 0.3 to 0.4 a lane.
+- **Little sign of processes that get away from Drover:** `node.exe` of no owner had 0.08.
+- **Not known:** 40 lane-hours of units whose CPU time was not measured, over half of them the docs site's `gates` and `package-tests`.
+
+**Built:** Drover's warning (`spec/running.md` section 4; `drover/cputime.py`, `beyond`). It does not lessen the work; a unit that claims what it uses has no
+other started on the same processors.
