@@ -305,3 +305,8 @@ when,platform,commit,dirty,kind,words,tests,ran,passed,failed,skipped,wall,verdi
 2027-01-01 13:54:43,windows,9e45cc9e2b8b,yes,part,--only tests/test_drover_clock.* --only tests/test_drover.* --only tests/test_style.* --only tests/test_docs.* --only tests/test_release.*,999,360,349,4,7,66,FAIL,test_drover.Run.test_a_unit_inside_wsl_is_ended_at_its_cpu_limit test_drover.Run.test_cpu_time_inside_wsl_is_that_of_the_copys_cgroup test_drover.Run.test_the_units_of_a_wsl_copy_with_slots_are_limited_by_what_they_report test_drover.Run.test_with_no_cgroup_the_units_of_a_copy_with_slots_have_no_cpu_limit_kept,,,,,
 2027-01-01 13:56:20,windows,9e45cc9e2b8b,yes,part,--only tests/test_drover.Run.* --only tests/test_drover_clock.CpuTime.* --only tests/test_style.* --only tests/test_docs.*,999,147,145,0,2,49,PASS,,,,,,
 2027-01-01 13:57:24,windows,546a73889b8f,yes,part,--only tests/test_style.* --only tests/test_docs.* --only tests/test_release.* --only tests/test_drover.JobFile.* --only tests/test_drover.*ersion* --only tests/test_drover_clock.CpuTime.*,999,66,66,0,0,12,PASS,,,,,,
+2027-01-01 14:09:06,windows,69b4063d9926,no,whole,,999,999,956,0,43,691,PASS,,,,,,
+2027-01-01 14:13:38,windows,69b4063d9926,no,whole,,999,999,956,0,43,269,PASS,,,,,,
+2027-01-01 14:20:50,windows,69b4063d9926,yes,part,--only tests/test_docs.* --only tests/test_release.* --only tests/test_style.*,999,35,35,0,0,7,PASS,,,,,,
+2027-01-01 14:21:38,windows,c543308d2e02,yes,part,--only tests/test_docs.*,999,15,15,0,0,13,PASS,,,,,,
+2027-01-01 14:22:04,windows,70509c0fcadc,yes,part,--only tests/test_docs.*,999,15,15,0,0,8,PASS,,,,,,

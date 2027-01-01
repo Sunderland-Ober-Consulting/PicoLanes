@@ -1776,6 +1776,12 @@ estimates if we have those available." The design is in `lookout.md`, `monitor-a
   same command on both systems. The rule that `--alone` is for special circumstances only, and
   that a routine run goes under Warden, holds on Windows. Chosen over a run on Linux that stops
   and names the flag.
+- **Drover is to go alone by force in two places only, Linux CI and inside WSL, and not on every system like Unix** (2027-01-01; "It's later
+  work", not built). On CI lone Drovers run one after another, and a Warden would only be overhead. In WSL it is for now: there "we have
+  Windows warden we want to speak to eventually", which stays held. Where `--alone` was not on the command line there, Drover says in a short note that
+  it goes alone: a reminder to the owner, and no warning. A Mac, where this repository is used too, is to have Drover with Warden, and Lookout in the
+  end. Any other Linux is as a Mac ("Yes, that should do fine just like a Mac"): alone as long as no Warden runs there, and not by force.
+  Until it is built, every system but Windows goes alone, by the platform (`supported.WARDEN`).
 - **On Linux a process's tree is held by a session of its own, with Drover a subreaper**
   (2026-12-26, "Sessions and a subreaper"): each process starts in a session of its own and is
   ended with its group; what leaves its session comes back to Drover, which ends it when the

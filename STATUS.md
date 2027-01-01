@@ -9,10 +9,10 @@ owner's decisions in `topics/owner-decisions.md`.
 
 - **The spec is at version 0.39; the newest release is `spec-0.39.0`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.39.0..` lists what is committed since.
-- **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: every tag up to `spec-0.38.0`, and `main` at `5d5ca5c`.
+- **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: every tag up to `spec-0.39.0`, and `main` at `c543308`.
   `git log origin/main..` lists what is not pushed.
 - **The machine's Warden runs 0.38.0** (process 31632, since 2027-01-01 13:32, by `--replace` under two jobs; the owner, "Reload the warden"), and with it the order "least".
-  0.36.0 and 0.37.0 are there too, the last three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`). The history as it was before 0.34.2 is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
+  0.37.0 and 0.39.0 are there too, the last three kept; 0.39.0 is installed since 2027-01-01 and taken up by the next run that finds the Warden idle (`bin\warden.cmd --installed`; `topics/installed-warden.md`). The history as it was before 0.34.2 is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
   deleted at the owner's word, once 0.34.2 or later has run for some days. Warden has the defaults for what its settings do not name: the
   brake (14, 13 and 2 s) and `wall`, 2 hours. A swap under running jobs is `bin\warden.cmd --replace`, each use the
   owner's word (`topics/replace-under-jobs.md`): done seventeen times to 2027-01-01, with up to twelve
@@ -20,7 +20,8 @@ owner's decisions in `topics/owner-decisions.md`.
 - **Where the projects' pins stand,** read in their last commits on 2027-01-01 at 13:36: `spec-0.37.0` in stride, tbIDEAutomation (`ext/PicoLanes`), twinBASIC-documentation and z80js; `spec-0.34.3` in
   PELoader, whose checkout has 0.35.0, and in tbLauncher; `spec-0.29.2` in VideoCreator and tbSkiaSVGInterop. Each has GitHub's URL for its submodule, so it gets a tag only once the owner has
   pushed it. Moving a pin is each project's, at the owner's word there.
-- **What the projects were told:** nothing of 0.38.0, which is Warden's alone, but the rule for names in it (below); of 0.37.0 on 2027-01-01, with the word that its tag is not on GitHub yet, as of 0.36.0 and of its push before: stride-42, PELoader-10, tbLauncher-10,
+- **What the projects were told:** of 0.39.0 on 2027-01-01, with the word that its tag is not on GitHub yet (it is since; the owner tells the sessions of that: "I'll let other sessions know myself"): PELoader-10, tbLauncher-10, tbIDEAutomation-10, z80js-11, z80js-10 and one project no file here names.
+  stride-42 and the other unnamed one had no session open, and are the owner's to tell. tbdocs-12 was not told of it (the owner, "Not this time"). Nothing of 0.38.0, which is Warden's alone, but the rule for names in it (below); of 0.37.0 on 2027-01-01, with the word that its tag is not on GitHub yet, as of 0.36.0 and of its push before: stride-42, PELoader-10, tbLauncher-10,
   tbIDEAutomation-10, z80js-11, z80js-10 and two projects no file here names. These are told of each release that is not Warden's
   alone. Whether their being told of a push too is wanted each time is asked: the owner said yes for 0.34.2, 0.34.3, 0.35.0 and 0.36.0, no for 0.34.1 and 0.37.0.
   Of stride's two sessions stride-42 alone is told (the owner, 2027-01-01), and not stride-10.
@@ -42,7 +43,7 @@ owner's decisions in `topics/owner-decisions.md`.
 2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. Due, or waited for:
    - **about 2027-01-08, whether runs end sooner** since the job with the least left is served first ("In hand"; `topics/long-jobs.md`, its end, has the two commands and the figures before). It only reads the history;
    - **a word from PELoader-10,** if it comes, on a unit that hung ("In hand"). It need not answer;
-   - **a release with Drover's new warning** ("In hand"), which the projects get with their pins, and the owner's answer to the session's choices in it.
+   - **the owner's answer to the session's choices in 0.39.0** ("In hand").
 
    What else could come is under "In hand" and "Open"; none is chosen. Held by the owner: a Linux Drover inside
    WSL as a client of the Windows Warden ("Not now", 2026-12-29). Each mend has a test that fails on
@@ -59,7 +60,7 @@ owner's decisions in `topics/owner-decisions.md`.
 - **The same name is the same work** (`spec/job-file.md` section 1a): nine sessions were told on 2027-01-01, tbdocs-11 among them, whose jobs `one` were the worst and are gone since 2026-12-29.
 - **In release 0.39.0** (the owner, 2027-01-01, "Build the warning" and "Make the release"), Drover's alone: **Drover warns of a unit that uses far more processors than its lanes**
   (`spec/running.md` section 4). What was found before it, and in which jobs, is in `topics/brake.md` section 12.
-  The session's choices in it are in `topics/owner-decisions.md`, not answered. The projects it names were not told.
+  The session's choices in it are in `topics/owner-decisions.md`, not answered. The sessions told of the release had their own project's figures with it.
 - **Two notes to projects, at the owner's word on 2027-01-01, the first answered:** to tbIDEAutomation-10, that some four of the six minutes of each conformance run are, by its code and its logs, a 10 s timer
   that each of its 24 test files leaves running (`stopIde`), and not to split the run before that is mended. It says the same day that it is mended (its commit `e713b0f`): each of the two units takes 102 s where it took about 360, by its account. To PELoader-10, that `win-live/inherit_pipe` had hung for over an hour in J-14614: the job
   was stopped at 13:35, and why it hung is not known here. It hung under 0.37.0, an hour before the swap to 0.38.0.
@@ -151,7 +152,7 @@ owner's decisions in `topics/owner-decisions.md`.
 - **The projects' Linux runs inside WSL go alone, outside Warden** (seen 2026-12-28: z80js's vitest and pe-ci's
   `batch/linux.job.json`), and the machine's Warden sees them only as load. A Linux Drover there as a client of the Windows
   Warden is held by the owner. Telling those sessions of their load was offered, and the owner chose tests that are robust to load instead.
-- **The WSL clone** (`/root/lanes-trial`) is at the commit the last release check checked, `80b26f5` by the check's record. The check resets
+- **The WSL clone** (`/root/lanes-trial`) is at the commit the last release check checked, `69b4063` by the check's record. The check resets
   it; reset it by hand before a Linux run of one's own.
 - **The LLVM cache service at two threads and two lanes** (`lease-v6-t2-2`) was seen on 2026-12-31 held by two projects'
   jobs at once, its two lanes counted. How well it served them was not looked at.
@@ -173,6 +174,9 @@ owner's decisions in `topics/owner-decisions.md`.
 
 ## Open, none of it ordered
 
+- **Alone by force on Linux CI and inside WSL alone, with a short note, and Warden on a Mac** (the owner, 2027-01-01, "It's later work";
+  `topics/owner-decisions.md`, "Making PicoLanes public"). Not built. The session's proposals, not answered: CI is told by `GITHUB_ACTIONS` or `CI`, WSL by the kernel's release, which has
+  "microsoft" in it. A Mac needs another transport than named pipes, another way to hold a process's tree, and CPU time, which is not measured there now.
 - **Several runs on Linux share no budget** (the review of 0.29.0, DE-5): each goes to its own width. A pool of slot locks in
   the user's lock folder would share it, with no fairness between jobs and no history. Runs alone have Warden's rules since 0.35.0, each for itself.
 - **PicoLanes made public, Drover to run alone on Linux** (the owner, 2026-12-26;
