@@ -24,7 +24,7 @@ owner's decisions in `topics/owner-decisions.md`.
   pushed it. Moving a pin is each project's, at the owner's word there.
 - **What the projects were told:** of 0.37.0 on 2027-01-01, with the word that its tag is not on GitHub yet, as of 0.36.0 and of its push before: stride-42, PELoader-10, tbLauncher-10,
   tbIDEAutomation-10, z80js-11, z80js-10 and two projects no file here names. These are told of each release that is not Warden's
-  alone. Whether their being told of a push too is wanted each time is asked: the owner said yes for 0.34.2, 0.34.3, 0.35.0 and 0.36.0, no for 0.34.1.
+  alone. Whether their being told of a push too is wanted each time is asked: the owner said yes for 0.34.2, 0.34.3, 0.35.0 and 0.36.0, no for 0.34.1 and 0.37.0.
   Of stride's two sessions stride-42 alone is told (the owner, 2027-01-01), and not stride-10.
   tbdocs had no session open since 0.33.1, and knows of no later release; tbSkiaSVGInterop and VideoCreator none since 0.29.5.
   Whether a notice was read is not known, and a session's name passes to a new one as it is cleared, so a notice is written
