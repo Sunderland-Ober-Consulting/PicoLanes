@@ -29,24 +29,35 @@ is the owner's (2027-01-01, `owner-decisions.md`, "Services"), and so are four p
 numbers of its own, so a lease taken through Warden and one taken from the broker never collide.
 This is no part of dispatch: a lease holds no lane.
 
+**All that the broker offers passes through, and the broker's scope stays as it is** (the owner, 2027-01-01): a slot,
+its desktop, a port, `hold`, `release`, the queue and the status. No temporary folders, which it never had.
+
 ```json
-{"t":"lease","k":7,"desktop":true,"port":false,"tag":"app:ui/copy 2","wait":true}
-{"t":"leased","k":7,"lease":181,"slot":3,"desktop":"tbpool-3"}
+{"t":"lease","k":7,"port":true,"tag":"app:ui/copy 2","wait":true}
+{"t":"leased","k":7,"lease":181,"slot":3,"desktop":"tbpool-3","port":48000}
 {"t":"no","k":7,"code":"full","why":"all 32 slots are leased or not yet empty"}
+{"t":"hold","lease":181,"pid":4242}
 {"t":"release","lease":181}
+{"t":"leases"}
 ```
 
+- **A lease is always a slot with its desktop,** and a port if `port` is true (`0` in the answer if not), as the broker's own.
+- **`hold`** has one more process keep the lease, such as an IDE that outlives the tool that started it. **`leases`** is
+  answered with the broker's `status`. The broker's `stop` is not passed on: it voids everybody's leases.
+- **The codes of a `no`** are the broker's (`full`, `no-port`, `desktop`, `no-lease`, `not-yours`, `no-process`).
 - **`k` is the asker's number for the request,** apart from the numbers of its offers, so an answer to
   a `lease` has to be told from one to an `offer`. In the lines above a `no` is told by its `code`.
 - **Any process of the user's may ask,** with no `hello`, as for `watch`; a Drover asks on the
   connection of its job. *Confirmed*, over jobs alone.
 - **A lease is kept by the process that asked, not by its connection** (*confirmed*). Warden knows which process is at
-  the pipe's other end, and has the broker `hold` that process at once. So a lease
-  outlives a swap of Wardens, and a Warden that is lost, and ends with the process or at `release`.
-- **The broker needs one addition for `release` after a swap.** It answers `not-yours` to any connection
-  but the one that took the lease. So (*confirmed*) a member `keeper` in `hello`; the leases of a keeper are
-  any connection's that says the same name. Protocol 1 ignores members it does not know, so under
-  today's broker such a lease ends with its process only.
+  the pipe's other end and names it to the broker. So a lease outlives a swap of Wardens, and a Warden
+  that is lost, and ends with the process or at `release`, once no process of a `hold` runs.
+- **The broker needs two additions for that.** `keeper` in `hello` (*confirmed*): the leases of a keeper are any connection's
+  that says the same name, where today `release` from another connection is `not-yours`. And `for` in a keeper's `lease`, a
+  process id: that process keeps the lease in the place of the connection, and `release` lets go of it. The broker's
+  `hold` does not serve for this, since a lease does not end at `release` while a held process runs.
+- **Under a broker without them,** today's `tbbroker.exe` or tblaunch's, Warden answers a `lease` with `no` and says why; its `hello`
+  would say what a broker has. Clients of the broker's own protocol go on with either.
 - **Warden starts the broker when it is first asked** and none answers, outside Warden's own job, and never stops it (*confirmed*).
 - **Waiting is the broker's queue,** the same for everybody. A wait never holds up Warden's loop: the
   link to the broker has a thread of its own.
@@ -54,10 +65,21 @@ This is no part of dispatch: a lease holds no lane.
   again of the new one. It then waits at the end of the queue.
 - **A broker that is lost** voids its leases, as now. Warden says so to those who have one (`unleased`).
 
-**Drover's `desktop` field** asks for one lease for each copy of the process, sets `DROVER_DESKTOP` to
-the name and a variable for the slot, and releases it as the copy ends. It asks before it offers the
-copy's units, so that no lane waits for a desktop. To be looked at before it is built: where in Drover
-a copy's start can wait so. A Warden of before has no `lease`; `welcome` says which has.
+**In Drover,** `"desktop": true` asks for one lease for each copy of the process and releases it as the copy ends.
+
+| The process finds | In | And as |
+|---|---|---|
+| The desktop's name | `DROVER_DESKTOP` (specified, not built) | `{desktop}` |
+| The slot's number | `DROVER_SLOT` | `{slot}` |
+| The port | `DROVER_PORT` (built) | `{port}` (built) |
+
+- It asks before it offers the copy's units, so that no lane waits for a desktop. To be looked at before it is built:
+  where in Drover a copy's start can wait so. A Warden of before has no `lease`; `welcome` says which has.
+- **A slot here is not the `slots` of Droverish,** which are the units a process can run at once; the spec has to say so.
+- **Where `"port": true` has its port from is not decided.** It is built, from Warden's range 7700 to 7999, for the job's
+  run, and works on Linux and in a run alone too ([ports.md](ports.md)). The broker's are 48000 to 48199, one for each
+  lease, on Windows. The session's proposal: it stays as it is, and the broker's ports are for who sends `lease`. More than one port for
+  a copy is asked for by nobody yet.
 
 ## 4. What the move has to mind
 

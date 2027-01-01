@@ -893,7 +893,9 @@ accident, add one line "replaces the choice of DATE to ...".
   executable, once the Python one is there (`broker.md`). **The session's four choices for it stand** (the same day, "I
   confirm your 4 choices"): any process of the user's may ask Warden, not jobs alone; a lease is kept by the process that
   asked, not by its connection; the broker's protocol gains the optional `keeper`; Warden starts the broker when it is
-  first asked and none answers, and never stops it.
+  first asked and none answers, and never stops it. **Its scope stays as it is, with no temporary folders, and all it
+  offers goes through Warden's messages,** not desktops alone (the same day): "They are genuinely useful, and Drover could
+  expose the slot number and tcp port(s)."
 
 ## Builds, ninja and a width that follows
 
