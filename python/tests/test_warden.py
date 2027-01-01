@@ -5967,7 +5967,8 @@ class DefaultWall(WardenCase):
     def test_a_reload_changes_it_and_says_so(self):
         path = os.path.join(self.dir, "warden.json")
         with open(path, "w", encoding="utf-8") as f:
-            json.dump({"budget": self.budget, "grace": self.grace, "brake": None, "wall": 60}, f)
+            said = {"budget": self.budget, "grace": self.grace, "brake": None, "order": "even"}
+            json.dump(dict(said, wall=60), f)
         self.server.settings_path = path
         link = Link.connect(self.pipe)
         self.addCleanup(link.close)
