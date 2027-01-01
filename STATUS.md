@@ -11,8 +11,8 @@ owner's decisions in `topics/owner-decisions.md`.
   which release of Warden each feature needs. `git log spec-0.37.0..` lists what is committed since.
 - **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: every tag up to `spec-0.36.0`, and `main` at `171acb7`. **Not pushed: the tag `spec-0.37.0`** and its commit, `e06fb6f`.
   `git log origin/main..` lists what is not pushed.
-- **The machine's Warden runs 0.36.0** (process 17092, since the restart of the machine, 2027-01-01 00:13). The tag was made and the release installed at 00:10, not by the session: by the owner, as it takes it. **0.37.0 is installed since** (2027-01-01 02:30) and takes over when a run finds this one idle, or at a restart.
-  0.35.0 is there too, the last three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`). The history as it was before 0.34.2 is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
+- **The machine's Warden runs 0.37.0** (process 52696, since 2027-01-01 02:36, by itself once a run found 0.36.0 idle).
+  0.35.0 and 0.36.0 are there too, the last three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`). The history as it was before 0.34.2 is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
   deleted at the owner's word, once 0.34.2 or later has run for some days. Warden has the defaults for what its settings do not name: the
   brake (14, 13 and 2 s) and `wall`, 2 hours. A swap under running jobs is `bin\warden.cmd --replace`, each use the
   owner's word (`topics/replace-under-jobs.md`): done sixteen times to 2026-12-31, with up to twelve
