@@ -56,8 +56,8 @@ owner's decisions in `topics/owner-decisions.md`.
 ## In hand
 
 - **tbbroker becomes a Python program of this repository** (the owner, 2027-01-01; `topics/broker.md`): a process of its own, with its own
-  protocol, and Warden offers the same brokerage in its messages. Nothing is built. **Not yet read by the owner:** that file's sections 2 to 4, among them
-  that any process may ask Warden and not jobs alone, that a lease is kept by the process that asked, and the addition `keeper` to the broker's protocol.
+  protocol, and Warden offers the same brokerage in its messages. Nothing is built. **Not yet read by the owner:** that file's text. The four choices of its
+  section 3 that were put to the owner stand ("I confirm your 4 choices"); the order of the slices and the names of the messages were shown and not remarked on.
   **Not decided:** where the twinBASIC sources go, which tblaunch compiles in. stride's `tools/run_launch.py` has to take a broker that is not named `tbbroker.exe` before the service changes.
 - **In release 0.40.0** (the owner, 2027-01-01, "Build it" and "Make the release"), Drover's alone: **a plain process's unit has its peak memory in `result.json`** (`spec/running.md` section 4),
   `peak_process` and `peak_tree`, in bytes. A project no file here names asked for it. Of the session's own choice: the names, bytes,

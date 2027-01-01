@@ -2,7 +2,8 @@
 
 tbbroker, the broker of private desktops, slots and ports, becomes a Python program of this
 repository. What it is today is in [tbbroker.md](tbbroker.md). **Nothing here is built.** Section 1
-is the owner's (2027-01-01, `owner-decisions.md`, "Services"); the rest is the session's proposal.
+is the owner's (2027-01-01, `owner-decisions.md`, "Services"), and so are four points of section 3, marked
+*confirmed*; the rest is the session's proposal.
 
 ## 1. Decided
 
@@ -38,15 +39,15 @@ This is no part of dispatch: a lease holds no lane.
 - **`k` is the asker's number for the request,** apart from the numbers of its offers, so an answer to
   a `lease` has to be told from one to an `offer`. In the lines above a `no` is told by its `code`.
 - **Any process of the user's may ask,** with no `hello`, as for `watch`; a Drover asks on the
-  connection of its job. Jobs alone would be the narrower choice.
-- **A lease is kept by the process that asked, not by its connection.** Warden knows which process is at
+  connection of its job. *Confirmed*, over jobs alone.
+- **A lease is kept by the process that asked, not by its connection** (*confirmed*). Warden knows which process is at
   the pipe's other end, and has the broker `hold` that process at once. So a lease
   outlives a swap of Wardens, and a Warden that is lost, and ends with the process or at `release`.
 - **The broker needs one addition for `release` after a swap.** It answers `not-yours` to any connection
-  but the one that took the lease. Proposed: a member `keeper` in `hello`; the leases of a keeper are
+  but the one that took the lease. So (*confirmed*) a member `keeper` in `hello`; the leases of a keeper are
   any connection's that says the same name. Protocol 1 ignores members it does not know, so under
   today's broker such a lease ends with its process only.
-- **Warden starts the broker when it is first asked** and none answers, outside Warden's own job, and never stops it.
+- **Warden starts the broker when it is first asked** and none answers, outside Warden's own job, and never stops it (*confirmed*).
 - **Waiting is the broker's queue,** the same for everybody. A wait never holds up Warden's loop: the
   link to the broker has a thread of its own.
 - **A `lease` that still waits as Wardens are swapped is lost** with the connection or the old Warden's link, and is asked

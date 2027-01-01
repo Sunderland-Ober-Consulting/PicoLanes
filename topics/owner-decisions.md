@@ -890,7 +890,10 @@ accident, add one line "replaces the choice of DATE to ...".
   process"), chosen over inside Warden, where each swap would void the leases. **Its own protocol stays, and Warden
   offers brokerage too** (the same day): "the separate broker protocol can of course stay, but I want Warden to expose
   brokerage via its usual message system." Replaces the choice of 2026-12-07 that the broker is the docs repository's
-  executable, once the Python one is there (`broker.md`).
+  executable, once the Python one is there (`broker.md`). **The session's four choices for it stand** (the same day, "I
+  confirm your 4 choices"): any process of the user's may ask Warden, not jobs alone; a lease is kept by the process that
+  asked, not by its connection; the broker's protocol gains the optional `keeper`; Warden starts the broker when it is
+  first asked and none answers, and never stops it.
 
 ## Builds, ninja and a width that follows
 
