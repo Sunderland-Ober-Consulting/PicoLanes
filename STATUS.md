@@ -9,13 +9,13 @@ owner's decisions in `topics/owner-decisions.md`.
 
 - **The spec is at version 0.40; the newest release is `spec-0.40.0`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.40.0..` lists what is committed since.
-- **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: every tag up to `spec-0.39.0`, and `main` at `11e472a`; `spec-0.40.0` is not.
+- **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: every tag up to `spec-0.40.0`, and `main` at `2236410`.
   `git log origin/main..` lists what is not pushed.
-- **The machine's Warden runs 0.39.0** (process 18472, since 2027-01-01 14:32, taken up by a run that found the one before idle), and with it the order "least" of 0.38.0.
-  0.38.0 and 0.40.0 are there too, the last three kept; 0.40.0 is installed since 2027-01-01 and taken up by the next run that finds the Warden idle (`bin\warden.cmd --installed`; `topics/installed-warden.md`). The history as it was before 0.34.2 is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
+- **The machine's Warden runs 0.40.0** (process 51816, since 2027-01-01 14:59, by `--replace` under five jobs; the owner, "Install and update Warden please"), and with it the order "least" of 0.38.0.
+  0.38.0 and 0.39.0 are there too, the last three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`). The history as it was before 0.34.2 is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
   deleted at the owner's word, once 0.34.2 or later has run for some days. Warden has the defaults for what its settings do not name: the
   brake (14, 13 and 2 s) and `wall`, 2 hours. A swap under running jobs is `bin\warden.cmd --replace`, each use the
-  owner's word (`topics/replace-under-jobs.md`): done seventeen times to 2027-01-01, with up to twelve
+  owner's word (`topics/replace-under-jobs.md`): done eighteen times to 2027-01-01, with up to twelve
   jobs, in 1.2 to 3.1 s but for the one to 0.38.0, 4.1 s, whose first start gives the history a column, and the one to 0.34.1, 4.6 s; why was not looked into, and the next was quick again.
 - **Where the projects' pins stand,** read in their last commits on 2027-01-01 after 0.39.0 was pushed, none moved to it yet: `spec-0.37.0` in stride, tbIDEAutomation (`ext/PicoLanes`), twinBASIC-documentation and z80js; `spec-0.34.3` in
   PELoader, whose checkout has 0.35.0, and in tbLauncher; `spec-0.29.2` in VideoCreator and tbSkiaSVGInterop. Each has GitHub's URL for its submodule, so it gets a tag only once the owner has
@@ -24,7 +24,7 @@ owner's decisions in `topics/owner-decisions.md`.
   z80js-10 and two projects no file here names. **Of 0.39.0** on 2027-01-01 those with a session open were told, all but stride-42 and one of the unnamed, with the word that its tag was not on GitHub yet.
   It is there since, and **the owner tells the sessions of that, and the rest of them** ("I'll let other sessions know myself"): nothing is left to send. tbdocs-12 was not told ("Not this time"); tbdocs-11 had been
   told that 0.37.0 is the newest. Whether the docs site is told of each release is not decided: ask each time. Of 0.38.0, Warden's alone, they were told only the rule for names ("In hand").
-  **Of 0.40.0** on 2027-01-01 PELoader-10, tbLauncher-10, tbIDEAutomation-10, z80js-11, z80js-10 and one of the unnamed, the one that asked for it, were told, with the word that its tag was not on GitHub yet; stride-42 and the
+  **Of 0.40.0** on 2027-01-01 PELoader-10, tbLauncher-10, tbIDEAutomation-10, z80js-11, z80js-10 and one of the unnamed, the one that asked for it, were told, with the word that its tag was not on GitHub yet (it is since; they were not told of that); stride-42 and the
   other unnamed one had no session open, and tbdocs-12 was not told.
   Whether they are told of a push too is asked each time: yes for 0.34.2, 0.34.3, 0.35.0 and 0.36.0, no for 0.34.1 and 0.37.0. tbSkiaSVGInterop and VideoCreator had no session open since 0.29.5.
   Whether a notice was read is not known, and a session's name passes to a new one as it is cleared, so a notice is written
