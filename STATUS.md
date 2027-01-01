@@ -211,10 +211,13 @@ owner's decisions in `topics/owner-decisions.md`.
   a better figure for a job's end (`topics/history-store.md` section 5).
 - **Not tried in Lookout:** two screens of different DPI, a High Contrast theme, the taskbar itself set to
   hide.
-- **The rate of short units:** 250 to 390 a second, 8 at once, in jobs of 250 to 4,000 units (trial
-  Warden of budget 8, 2026-12-18), about 70 one at a time. What is left is the same for each
-  unit, its temporary folder the most of it. A run alone still walks every ready unit in each pass.
-  Not measured since: a machine that others keep full, where 13 a second were seen before.
+- **The rate of short units: measured again on 2027-01-01** (the owner, "Let's tackle the rate of short units next"), on 0.37.0, a trial Warden of budget 8 and a machine a quarter to half busy.
+  4,000 units of 10 ms, 8 at once, go at 510 to 520 a second; units that do nothing at some 1,000, and one at a time at some 800, so that a round trip is about 1 ms. Of processor time Drover takes 0.6 ms a unit
+  and Warden 0.4; the temporary folder is 0.3 ms of Drover's, and not the most.
+  **What it costs the projects,** by the week's history to that day, 446,000 units: those under 0.25 s are a quarter of them and have 0.4% of the lane time. A lane is held 3 to 4 ms past such a
+  unit's end (median), also with 12 to 16 processors busy, 0.2 lane-hours in the week; the gap to a process's next unit is 1 ms (median). At 5 ms for each, short units are 0.3% at most of a
+  kind of job's time. **The session's recommendation is to build nothing; put to the owner.** The same jobs had 1.3 to 3.5 lanes in use on the average (one had 5.1): what holds
+  them back is not looked at.
 - **Sleep and hibernation** (the owner, 2026-12-13: "A, then B if needed"; `topics/design-server.md`
   section 8.1): A is built. Open is B, Windows' own record of standby, if a Modern Standby that lets work
   trickle on proves to be counted.
