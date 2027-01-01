@@ -8,11 +8,11 @@ owner's decisions in `topics/owner-decisions.md`.
 ## Where things stand
 
 - **The spec is at version 0.41; the newest release is `spec-0.41.0`.** `spec/CHANGES.md` says
-  which release of Warden each feature needs. `git log spec-0.40.0..` lists what is committed since.
+  which release of Warden each feature needs. `git log spec-0.41.0..` lists what is committed since.
 - **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: every tag up to `spec-0.40.0`, and `main` at `2236410`.
   `git log origin/main..` lists what is not pushed.
 - **The machine's Warden runs 0.40.0** (process 51816, since 2027-01-01 14:59, by `--replace` under five jobs; the owner, "Install and update Warden please"), and with it the order "least" of 0.38.0.
-  0.38.0 and 0.39.0 are there too, the last three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`). The history as it was before 0.34.2 is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
+  **0.41.0 is installed and does not run yet:** the next run that finds Warden idle replaces it, or `--replace` at the owner's word; until then a process that asks for ports is answered that there are none. 0.39.0 is there too, the last three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`). The history as it was before 0.34.2 is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
   deleted at the owner's word, once 0.34.2 or later has run for some days. Warden has the defaults for what its settings do not name: the
   brake (14, 13 and 2 s) and `wall`, 2 hours. A swap under running jobs is `bin\warden.cmd --replace`, each use the
   owner's word (`topics/replace-under-jobs.md`): done eighteen times to 2027-01-01, with up to twelve
@@ -26,6 +26,7 @@ owner's decisions in `topics/owner-decisions.md`.
   told that 0.37.0 is the newest. Whether the docs site is told of each release is not decided: ask each time. Of 0.38.0, Warden's alone, they were told only the rule for names ("In hand").
   **Of 0.40.0** on 2027-01-01 PELoader-10, tbLauncher-10, tbIDEAutomation-10, z80js-11, z80js-10 and one of the unnamed, the one that asked for it, were told, with the word that its tag was not on GitHub yet (it is since, and the owner tells them: "I'll tell them"); stride-42 and the
   other unnamed one had no session open, and tbdocs-12 was not told.
+  **Of 0.41.0** tbLauncher-10 and one of the unnamed were told on 2027-01-01, and no other (the owner: "The only sessions that need to know"), with the word that its tag was not on GitHub yet.
   Whether they are told of a push too is asked each time: yes for 0.34.2, 0.34.3, 0.35.0 and 0.36.0, no for 0.34.1, 0.37.0 and 0.40.0. tbSkiaSVGInterop and VideoCreator had no session open since 0.29.5.
   Whether a notice was read is not known, and a session's name passes to a new one as it is cleared, so a notice is written
   to stand on its own.
@@ -57,7 +58,8 @@ owner's decisions in `topics/owner-decisions.md`.
 
 - **In release 0.41.0** (the owner, 2027-01-01, "Build it first" and "Make the release"), Drover's, Warden's and both modules': **a process asks for `n` ports in
   Droverish while it runs,** 32 at most at a time (`spec/droverish.md` section 4d, `topics/ports.md` section 1a; the session's choices in it are in section 2 there). It needs both: the machine's
-  Warden gives such ports once it is of that release. Not tried with a real IDE or compiler.
+  Warden gives such ports once it is of that release. Not tried with a real IDE or compiler. **Tagged by hand with no complete check** (the owner, "Do not re-run all tests", then "Tag it as it is"): a Linux step that failed for
+  a test's own fault stopped the first, and the owner the second. The simulator's and Lookout's steps were not run for it, Node's and skew's only before its last changes; the tag's message says so. The next release's check runs them.
 - **tbbroker becomes a Python program of this repository** (the owner, 2027-01-01; `topics/broker.md`): a process of its own, with its own
   protocol, and Warden offers the same brokerage in its messages. Nothing is built. **Not yet read by the owner:** that file's text. The four choices of its
   section 3 that were put to the owner stand ("I confirm your 4 choices"); the order of the slices and the names of the messages were shown and not remarked on.
