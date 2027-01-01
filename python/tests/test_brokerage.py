@@ -144,6 +144,45 @@ class Brokerage(test_warden.WardenCase):
         self.until("it is found", lambda: sum("the broker is" in x for x in self.log) == 2)
         self.assertEqual(json.loads(broker_client.ask(self.broker_pipe, "hello"))["pid"], pid)
 
+    def of_release(self, release):
+        older = os.path.join(HERE, "fixtures", "olderbroker.py")
+        self.serve([sys.executable, older, release])
+        return self.hello()["pid"]
+
+    def hello(self):
+        return json.loads(broker_client.ask(self.broker_pipe, "hello"))
+
+    def said(self, text):
+        self.until("Warden says: " + text, lambda: any(text in x for x in self.log))
+
+    def test_an_older_broker_of_ours_that_is_idle_gives_way_as_warden_begins(self):
+        pid = self.of_release("0.43.0")
+        self.server.brokerage.begin()
+        self.said("the broker was of release 0.43.0 and idle, and has stopped")
+        self.said("the broker is 1.0 PicoLanes " + lanebase.VERSION)
+        self.assertNotEqual(self.hello()["pid"], pid)
+
+    def test_one_that_is_in_use_or_newer_or_not_ours_stays(self):
+        pid = self.of_release("0.43.0")
+        a = self.connect()
+        lease = self.ask(a, "lease", k=1)["lease"]  # as a job does before Warden is replaced
+        self.server.brokerage.link.close()
+        self.until("the link is over", lambda: self.server.brokerage.link.lost)
+        self.server.brokerage.begin()
+        self.said("the broker is of release 0.43.0, and stays, since it is in use")
+        self.assertEqual(self.hello()["pid"], pid)
+        self.assertEqual([x["lease"] for x in self.leases()], [lease])
+        for serve in (lambda: self.of_release("99.0.0"), self.plain):
+            self.server.brokerage.link.close()
+            self.stop_broker()
+            self.brokers.clear()
+            self.log.clear()
+            serve()
+            pid = self.hello()["pid"]
+            self.server.brokerage.begin()
+            self.said("the broker is 1.0")
+            self.assertEqual(self.hello()["pid"], pid)
+
     def test_only_the_machine_s_warden_has_it_so(self):
         usual = r"\\.\pipe\warden.%s" % lanebase.user()
         # Of a user that a test makes up it is the usual pipe too (test_installed.Replaced).

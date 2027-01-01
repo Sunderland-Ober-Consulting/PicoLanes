@@ -217,12 +217,15 @@ Of slice 1:
 ## 6. Any broker that answers, and no service
 
 The owner, 2027-01-01, once the machine had switched: "if our broker is not running, but the broker's pipe is responding, we should use it. That broker may come e.g. from `tblauncher`, and it's
-fine. Ours basically is there to fill a gap for projects that don't use tB". **Built, in no release yet:**
+fine. Ours basically is there to fill a gap for projects that don't use tB". **In release 0.44.0:**
 
 - **Warden takes leases from whichever broker serves the pipe.** To one that does not say `keeper` and `ports` in `can` it speaks the protocol as it first was: the lease is Warden's connection's, and Warden
   releases it at the asker's word or as the asker's process ends, looked at in each pass of its loop (`warden/brokerage.py`, `Kept`). `hold` would not do for that: a held process that runs
   keeps the lease after `release`.
 - **A Warden that stops, or is replaced, has the broker `hold` the asker's process first,** so that the lease outlives it. From then on only the end of that process ends it.
+- **An older broker of ours gives way** (the owner, 2027-01-01, "Yes, build it into 0.44.0"): as the machine's Warden starts and finds a broker of this repository's of an older release than would be started, it
+  asks it to `stop` if `idle`, five times a second apart, since the Warden before may be connected still, and starts the newer. The broker decides in one step: no lease, none that waits, no other connection. One that
+  does not say `idle` in `can`, as 0.43.0's, is left alone, since it would pass the word over and stop; so is another program's.
 - **Such a broker gives a lease one port at most.** Warden answers `no-port` to more. It could give more from its own range; nobody asks for that yet.
 - **Tried with the real `tbbroker.exe`** on 2027-01-01, on a pipe of its own: leases through Warden, one that outlived its Warden, and a job with `"desktop": true`. The tests have a stand-in
   (`fixtures/plainbroker.py`), since the executable is no longer carried here. Not tried with `tblaunch`'s own.

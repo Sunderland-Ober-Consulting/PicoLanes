@@ -11,10 +11,11 @@ from .pool import Refused, local_time
 from .request import Request
 
 PROTOCOL = 1  # every client asks for exactly this; what is added does not change it
-CAN = ["keeper", "ports"]  # what was added, for `hello` to say
+CAN = ["keeper", "ports", "idle"]  # what was added, for `hello` to say
 PORTS = 32  # the most ports one lease may ask for with `ports`
 # "1.0" is the protocol's first broker, and what follows says which program this is.
-BROKER = "1.0 PicoLanes " + VERSION
+OURS = "1.0 PicoLanes "  # and the release
+BROKER = OURS + VERSION
 
 
 def reply(request_id, ok, members):
@@ -150,6 +151,14 @@ class Answers:
         return {"broker": broker, "connections": connections, **self.pool.status()}
 
     def _stop(self, conn, request):
+        if request.flag("idle"):
+            others = len(self.connections) - 1
+            if self.pool.leases or self.pool.queue or others:
+                raise Refused(
+                    "busy",
+                    "%d lease(s), %d that wait and %d other connection(s)"
+                    % (len(self.pool.leases), len(self.pool.queue), others),
+                )
         self.log("stop requested by pid %s" % conn.pid)
         self.stopping = True
         conn.ending = True  # once it has the reply

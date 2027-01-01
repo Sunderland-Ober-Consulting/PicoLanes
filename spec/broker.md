@@ -63,12 +63,12 @@ A reply is `{"id":...,"ok":true,...}` or `{"id":...,"ok":false,"error":"<code>",
 
 | `op` | Members | The reply's members |
 |---|---|---|
-| `hello` | `client`, optional: a name for this connection, shown by `status`. `keeper`, optional (new): section 3a | `protocol`, 1; `version`, a string; `pid`, the broker's; `client`, the process id of the caller as the broker sees it; `can` (new), a list of what this broker has beyond the first: `keeper`, `ports` |
+| `hello` | `client`, optional: a name for this connection, shown by `status`. `keeper`, optional (new): section 3a | `protocol`, 1; `version`, a string; `pid`, the broker's; `client`, the process id of the caller as the broker sees it; `can` (new), a list of what this broker has beyond the first: `keeper`, `ports`, `idle` |
 | `lease` | `port` (bool), a port as well; `tag` (string), what it is for, shown by `status`; `wait` (bool), wait for a slot; `ports` (new), how many ports, 32 at most, beside that of `port`; `for` (new), section 3a. All optional | `lease`, its number; `slot`; `desktop`, its name; `port`, 0 if none was asked for; `ports` (new), a list, if any were asked for so |
 | `hold` | `lease`, `pid`; `for` (new) | None. The lease is kept for as long as that process runs too. A lease may have several held processes |
 | `release` | `lease`; `for` (new) | None. This connection keeps the lease no longer. It ends at once if no held process runs, else when the last has ended |
 | `status` | | `broker`, `connections`, `slots`, `leases`, `waiting` (section 5) |
-| `stop` | | None. The broker then ends, and its desktops and every lease with it |
+| `stop` | `idle` (bool; new, where `can` has it): only if nobody uses the broker. **One without it in `can` passes it over and stops** | None. The broker then ends, and its desktops and every lease with it |
 
 | Code | When |
 |---|---|
@@ -80,6 +80,7 @@ A reply is `{"id":...,"ok":true,...}` or `{"id":...,"ok":false,"error":"<code>",
 | `no-lease` | `hold` or `release` of a lease that is not there, or no longer |
 | `not-yours` | `hold` or `release` of a lease that another connection took, or that this one has released |
 | `no-process` | `hold` of a process that cannot be opened or has ended |
+| `busy` (new) | A `stop` with `idle`, and there is a lease, one that waits or another connection |
 | `too-long` | Section 2 |
 
 A lease that finds no slot is `full` also when there is no port either: the slot is looked for first.
@@ -191,7 +192,8 @@ the pool: a lease taken through Warden and one taken from the broker never colli
   Only that process, on any connection, may `hold` or `release` it. So a lease outlives a Warden that is replaced or lost.
 - **A `lease` that still waits** is lost with its connection, and with that Warden: ask again.
 - **Warden starts the broker** when a lease is asked for and none runs, outside its own job, and never stops it. The machine's Warden, on its usual pipe, also
-  has it started as it starts itself (since release 0.43.0), so that the broker is there before any job. One that runs already stays, whichever it is.
+  has it started as it starts itself (since release 0.43.0), so that the broker is there before any job. One that runs already stays, but for one: a broker of this repository's of an
+  older release than would be started, if it is idle, is asked to stop, and the newer one started (since release 0.44.0).
 - **`{"t": "unleased", "lease": 181}`** is sent, unasked, on the connection that took the lease, if it is still open and to the same Warden, when the broker is lost
   and the lease with it.
 - **Any broker that serves the pipe will do** (since release 0.44.0), also one with nothing of what is new, such as `tblaunch`'s. Warden then watches the process that asked by itself, and the

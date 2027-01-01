@@ -119,13 +119,27 @@ class Answering(unittest.TestCase):
             self.assertEqual(self.a.got[-1]["error"], "bad-request", text)
         for c in (self.a, self.b):
             self.ask(c, '{"op":"hello","keeper":"k"}')
-            self.assertEqual(c.got[-1]["can"], ["keeper", "ports"])
+            self.assertEqual(c.got[-1]["can"], ["keeper", "ports", "idle"])
         self.ask(self.a, '{"op":"lease","for":7,"ports":2}')
         self.assertEqual((self.a.got[-1]["port"], self.a.got[-1]["ports"]), (0, [50, 51]))
         self.ask(self.b, '{"op":"release","lease":1,"for":8}')
         self.assertEqual(self.b.got[-1]["error"], "not-yours")
         self.ask(self.b, '{"op":"release","lease":1,"for":7}')
         self.assertEqual(self.b.got[-1], {"ok": True})
+
+    def test_a_stop_if_idle_is_refused_while_anybody_is_there(self):
+        def asked():
+            self.ask(self.a, '{"op":"stop","idle":true}')
+            return self.a.got[-1].get("error")
+
+        self.assertEqual(asked(), "busy")  # `b` is connected
+        self.answers.closed(self.b)
+        self.ask(self.a, '{"op":"lease"}')
+        self.assertEqual(asked(), "busy")
+        self.ask(self.a, '{"op":"release","lease":1}')
+        self.assertFalse(self.answers.stopping)
+        self.assertIsNone(asked())
+        self.assertTrue(self.answers.stopping)
 
     def test_once_it_is_stopping_nothing_more_is_answered(self):
         self.ask(self.a, '{"op":"stop"}')

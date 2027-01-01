@@ -22,13 +22,14 @@ import threading
 import time
 import traceback
 
-from lanebase import installed, win
+from lanebase import VERSION, installed, release_key, win
 
 # Not messages: Warden has begun, and the broker is to be there; Warden leaves.
 BEGIN, LEAVES = "begin", "leaves"
 
 KEEPER = "warden"  # by this name any Warden has a word on the leases of another
 NEEDS = {"keeper", "ports"}  # what a broker that takes leases for others says that it can
+RENEW = 5  # times an older broker of ours is asked to stop, a second apart
 LEAVE = 3.0  # seconds a Warden that leaves gives another program's broker to take its word
 
 
@@ -177,7 +178,7 @@ class Brokerage:
         kind = msg["t"]
         if pid is None:
             raise Unable("no-process", "Windows does not say which process asks")
-        link = self._linked(start=kind in ("lease", BEGIN))
+        link = self._linked(start=kind in ("lease", BEGIN), renew=kind == BEGIN)
         if kind == BEGIN:
             whose = "" if link.full else ", another program's, and is used"
             self.say("warden: the broker is %s, process %s%s" % (link.version, link.pid, whose))
@@ -245,7 +246,40 @@ class Brokerage:
         while link.asked and not link.lost and time.monotonic() < until:
             time.sleep(0.02)
 
-    def _linked(self, start):
+    def _older(self, hello, usual):
+        """The release of a broker of ours that is older than the one that would be started, or
+        None: a newer one, another program's, or one that does not know how to stop if idle."""
+        from broker.answers import OURS
+
+        said = str(hello.get("version"))
+        release = said[len(OURS) :] if said.startswith(OURS) else None
+        newest = installed.newest_broker(usual)
+        ours = release_key(newest[0] if newest else VERSION)
+        known = release_key(release)
+        return release if known and known < ours and "idle" in (hello.get("can") or ()) else None
+
+    def _renewed(self, link, pipe, release):
+        """Have an older broker stop if nobody uses it (the owner, 2027-01-01). It decides that
+        itself, in one step, so that no lease is lost. True once it has gone."""
+        from broker import client
+
+        link.send({"op": "status"})
+        status = link.reply(10000) or {}
+        busy = status.get("leases") or status.get("waiting")
+        for n in range(0 if busy else RENEW):
+            if n:
+                time.sleep(1.0)  # the Warden before this one may be connected still
+            link.send({"op": "stop", "idle": True})
+            if (link.reply(10000) or {}).get("ok"):
+                until = time.monotonic() + 10
+                while client.serves(pipe) and time.monotonic() < until:
+                    time.sleep(0.02)
+                self.say("warden: the broker was of release %s and idle, and has stopped" % release)
+                return True
+        self.say("warden: the broker is of release %s, and stays, since it is in use" % release)
+        return False
+
+    def _linked(self, start, renew=False):
         """The link, made anew if there is none; None if no broker runs and none is to be started.
         Raises Unable."""
         from broker import client, options
@@ -255,6 +289,7 @@ class Brokerage:
             return self.link
         # LANES_TEST_BROKER stands in for the usual pipe, for tests of a run alone.
         pipe = self.pipe or os.environ.get("LANES_TEST_BROKER") or options.usual_pipe()
+        usual = pipe.lower() == options.usual_pipe().lower()
         try:
             try:
                 link = client.Link(pipe)
@@ -263,7 +298,6 @@ class Brokerage:
                     return None
                 warned = []
                 words = options.words_of(options.options(["--pipe", pipe, *self.options]))
-                usual = pipe.lower() == options.usual_pipe().lower()
                 ok = start_broker(pipe, words, usual, lambda text: None, warned.append)
                 for text in warned:
                     self.say("warden: the broker: " + text)
@@ -273,6 +307,10 @@ class Brokerage:
                 link = client.Link(pipe)
             link.send({"op": "hello", "client": "Warden", "keeper": KEEPER})
             hello = link.reply(10000)
+            older = self._older(hello or {}, usual) if renew else None
+            if older and self._renewed(link, pipe, older):
+                link.free()
+                return self._linked(start)
         except (OSError, client.Mute) as e:
             raise Unable("broker", "the broker does not answer: %s" % e) from e
         if not hello or not hello.get("ok") or hello.get("protocol") != 1:
