@@ -9,7 +9,7 @@ owner's decisions in `topics/owner-decisions.md`.
 
 - **The spec is at version 0.43; the newest release is `spec-0.43.0`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.42.0..` lists what is committed since.
-- **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: every tag up to `spec-0.42.0`, and `main` at `f7f7d38`; `spec-0.43.0` is not.
+- **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: every tag up to `spec-0.43.0`, and `main` at `3cf2bbc`.
   `git log origin/main..` lists what is not pushed.
 - **The machine's Warden runs 0.43.0** (process 50520, since 2027-01-01 20:27, by the owner's run of `bootstrap\switch-warden.ps1`), **and its broker is the Python one** (process 56248), which Warden starts as it starts itself. It serves the jobs evenly and with no `boost`, and gives ports to a process that asks.
   0.41.0 and 0.42.0 are there too, the last three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`). The history as it was before 0.34.2 is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
@@ -63,7 +63,8 @@ owner's decisions in `topics/owner-decisions.md`.
 - **To look at after some days of 0.43.0 and the Python broker** (both since 2027-01-01 20:27): how the projects' clients do on it, which none had been tried on; `FAULT` in
   `%LOCALAPPDATA%\tbbroker\tbbroker.log`, which a session reads from outside the app, since inside it sees the app's own old copy. A job of two processes with `"desktop": true` ran on it that evening, each on its own desktop.
   **stride's `tools/run_launch.py` takes no broker that is not named `tbbroker.exe`:** until it does, its launches make desktops of their own, which leak in DWM. stride had no session open to be told.
-  **No session is told of 0.43.0 yet:** who is, and when, is the owner's to say. The declared service `tbbroker` and its `hold.py` are as before, and hold on to the Python broker where it runs;
+  **Told of 0.43.0 and the new broker on 2027-01-01,** at the owner's word: tbLauncher-10, tbIDEAutomation-10, PELoader-10, z80js-10 and z80js-11. Not stride, which had no session, nor tbdocs-12, whose own
+  client speaks to the broker, nor a parked one. The declared service `tbbroker` and its `hold.py` are as before, and hold on to the Python broker where it runs;
   where none does, as after `bin\broker.cmd stop`, they start `tbbroker.exe`.
 - **tbbroker becomes a Python program of this repository** (the owner, 2027-01-01; `topics/broker.md`): a process of its own, with its own
   protocol, and Warden offers the same brokerage in its messages. **In release 0.43.0** (the owner, 2027-01-01, "Let's make the release"): **slice 1,** `spec/broker.md` and `python/tests/test_broker.py`, which `tbbroker.exe` passes, **and slice 2,** the pool, `python/broker/pool.py`, **slice 3,** Windows' calls, `python/broker/machine.py`, **slice 4,** the server, **slice 5,** its command, `bin\broker.cmd`, which a Warden's install takes along, **slice 6,** Warden's messages, `python/warden/brokerage.py`, **and of slice 7** Drover's `desktop`, `python/drover/desktops.py`; nothing that runs has changed. **Not yet read by the owner:** `spec/broker.md`, and `topics/broker.md`'s text. The four choices of its
