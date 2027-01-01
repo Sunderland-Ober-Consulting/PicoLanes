@@ -1036,6 +1036,7 @@ class AskedPorts(Case):
         self.assertEqual(got[2]["why"], "unit b is not running there")
         self.assertEqual(len(out.record["warnings"]), 2, out.record["warnings"])
 
+    @unittest.skipUnless(sys.platform == "win32", "a WSL process is started from Windows only")
     def test_a_process_inside_wsl_is_given_none(self):
         job = self.v.job([{"name": "p", "host": "wsl", "run": ["true"]}])
         out = self.v.run(job, {"p": Script(["a"], says=self.SAYS)}, warden=False)
