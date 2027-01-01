@@ -5858,6 +5858,7 @@ class Moves(unittest.TestCase):
 
         from drover.asked import Asked
         from drover.builds import Follower
+        from drover.desktops import Desktops
         from drover.offers import Grant
         from drover.session import Session
         from drover.waits import Silence, Stuck
@@ -5878,7 +5879,10 @@ class Moves(unittest.TestCase):
             stops=0,
             time=SimpleNamespace(now=lambda: self.now),
             say=lambda line: None,
+            job=SimpleNamespace(project="t", job="j"),
+            width=3,
         )
+        run.desktops = Desktops(run)
         s = self.s = Session(run, Silence(5, 10, 300, 2), Stuck(1))
         s.link, s.hello, s.sated_ok, s.job_id = self.Link(), {"t": "hello"}, True, "J-7"
         s.t_hello, s.t_welcome, s.n_done, s.next_k = 1.0, 2.0, 9, 4
@@ -5950,6 +5954,33 @@ class Moves(unittest.TestCase):
         # Nobody waits for an answer to a request that was answered: what it gives goes back.
         s.on_message({"t": "ports", "a": 2, "ports": [4, 5, 6]})
         self.assertEqual(second.sent[-1], {"t": "ports_back", "ports": [4, 5, 6]})
+
+    def test_a_desktop_asked_for_or_given_back_meanwhile_is_said_to_the_other(self):
+        from types import SimpleNamespace
+
+        s, run = self.s, self.s.run
+        run.way, run.fixed, s.leases = s, None, True
+        a, b = (
+            SimpleNamespace(name=n, spec=SimpleNamespace(desktop=True), copies=[]) for n in "ab"
+        )
+        run.procs = [a, b]
+        self.assertFalse(run.desktops.ready(a))  # asked of the first, which does not answer
+        lease = {"t": "lease", "k": 1, "tag": "t:j/a", "wait": True}
+        self.assertEqual(s.link.sent, [lease])
+        s.leave()
+        self.assertFalse(run.desktops.ready(b))  # while there is none
+        run.desktops.give({"lease": 9})
+        second = self.Link()
+        s.arrived(second)
+        said = [m for m in second.sent if m["t"] in ("lease", "release")]
+        self.assertEqual(said, [])  # before it has welcomed the job
+        s.back({"t": "welcome", "id": "J-7", "leases": True})
+        said = [m for m in second.sent if m["t"] in ("lease", "release")]
+        other = {"t": "lease", "k": 2, "tag": "t:j/b", "wait": True}
+        self.assertEqual(said, [{"t": "release", "lease": 9}, lease, other])
+        s.on_message({"t": "leased", "k": 1, "lease": 4, "slot": 1, "desktop": "d1", "ports": []})
+        self.assertTrue(run.desktops.ready(a))
+        self.assertFalse(run.desktops.ready(b))
 
     def test_what_ends_meanwhile_is_not_among_what_it_holds(self):
         self.s.leave()

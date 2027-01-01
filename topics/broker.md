@@ -177,7 +177,7 @@ tested on the set clock (`test_drover_clock.Desktops`) and with a real Warden an
   `tbbroker.exe`, every process that asks fails.** A project can use the field once the service has changed.
 - **No more leases are asked for than could run,** as many as the job has lanes, beside those that run. A lease refused because the broker was lost is asked for once more.
 - **A run alone** asks by the same code as Warden, `warden/brokerage.py`, in its own process.
-- **Not tried:** a desktop's lease through a swap of Wardens; a real IDE on one; the `{slot}` of a process with a `follows` or a ninja build.
+- **Not tried:** a desktop's lease through a real swap of Wardens (what Drover says then is tested, `test_drover.Moves`); a real IDE on one; the `{slot}` of a process with a `follows` or a ninja build.
 
 **What is left: the service.** `hold.py` and the service's `version`, once stride's `run_launch.py` takes a broker of another name and the projects' clients were tried on this one, each at the owner's word;
 then `lookout/trial.py`. And the broker's range of ports.
