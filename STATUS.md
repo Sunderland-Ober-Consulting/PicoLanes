@@ -219,8 +219,7 @@ owner's decisions in `topics/owner-decisions.md`.
   kind of job's time. **The session's recommendation is to build nothing; put to the owner.** The same jobs had 1.3 to 3.5 lanes in use on the average (one had 5.1); why is next.
 - **What holds long jobs back** (the owner, 2027-01-01, "Look at that"; `topics/long-jobs.md`): some 60% of their time is the queue for a machine that is full, and no more than 4% could be won by using it better.
   **In release 0.38.0, Warden's alone** (the owner, "Make the release"): **the job with the least left to do is served first,** by times that are not in doubt (section 5 there; the owner, "Go ahead with your work."), 8% sooner by the
-  week's runs replayed. `order` in `warden.json` goes back. **The session's choices, not read by the owner:** the default is the new order; a unit's times more than three times apart are not known, nor is a unit whose lanes come
-  and go; what is left counts half at 5 minutes. To look at after a week of use: section 5's end.
+  week's runs replayed. `order` in `warden.json` goes back. The session's three choices in it stand (the owner, 2027-01-01, "They stand"; `topics/owner-decisions.md`). To look at after a week of use: section 5's end.
 - **The same name is the same work** (`spec/job-file.md` section 1a): nine sessions were told on 2027-01-01, tbdocs-11 among them, whose jobs `one` were the worst and are gone since 2026-12-29.
 - **Sleep and hibernation** (the owner, 2026-12-13: "A, then B if needed"; `topics/design-server.md`
   section 8.1): A is built. Open is B, Windows' own record of standby, if a Modern Standby that lets work

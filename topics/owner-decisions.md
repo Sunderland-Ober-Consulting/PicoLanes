@@ -595,7 +595,8 @@ accident, add one line "replaces the choice of DATE to ...".
 - **The job with the least left to do is served first** (2027-01-01: "Simulate it", then "Go ahead with your work."), in place of the even share past a job's
   first 30 lane-seconds; the setting `order` has the even share back. **On the owner's conditions:** a unit whose CPU time was never measured is one whose time
   is not known; what projects read says that the same name is the same work; and their sessions are told what not to do. The session added that times far
-  apart are not known either (`long-jobs.md` section 5).
+  apart are not known either (`long-jobs.md` section 5). Its three choices stand ("They stand", the same day): the new order is the default; times more
+  than three times apart are not known; and what a job has left counts for half once it is there 5 minutes, a guess of which no other value was tried.
 
 ## Resources and cycles
 
