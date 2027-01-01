@@ -918,7 +918,7 @@ accident, add one line "replaces the choice of DATE to ...".
   room for it, by the machine's default, since Drover is not told Warden's.
 - **Drover warns of a unit that uses far more processors than its lanes** (2027-01-01, "Build the warning"; in release 0.39.0; the owner had asked
   whether jobs start heavy threads and processes that claim no lane; what was found: `brake.md` section 12). Chosen over telling the projects
-  only. The session's choices, not answered: from 5 s of CPU time and 1.5 times the lanes held; one warning for each process, which
+  only. The session's choices stand ("They stand", the same day): from 5 s of CPU time and 1.5 times the lanes held; one warning for each process, which
   names the worst of its units; a backstop's lanes count as held; no member of its own in result.json.
 - **The even share stays, frozen** (2026-12-15, the review of 0.17.2, AR-7: "Keep, frozen"): no new
   work on it until a job runs two builds at once, which none had by then. Chosen over removing

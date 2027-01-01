@@ -42,8 +42,7 @@ owner's decisions in `topics/owner-decisions.md`.
    commit: commit it (below, "In hand").
 2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. Due, or waited for:
    - **about 2027-01-08, whether runs end sooner** since the job with the least left is served first ("In hand"; `topics/long-jobs.md`, its end, has the two commands and the figures before). It only reads the history;
-   - **a word from PELoader-10,** if it comes, on a unit that hung ("In hand"). It need not answer;
-   - **the owner's answer to the session's choices in 0.39.0** ("In hand").
+   - **a word from PELoader-10,** if it comes, on a unit that hung ("In hand"). It need not answer.
 
    What else could come is under "In hand" and "Open"; none is chosen. Held by the owner: a Linux Drover inside
    WSL as a client of the Windows Warden ("Not now", 2026-12-29). Each mend has a test that fails on
@@ -60,7 +59,7 @@ owner's decisions in `topics/owner-decisions.md`.
 - **The same name is the same work** (`spec/job-file.md` section 1a): nine sessions were told on 2027-01-01, tbdocs-11 among them, whose jobs `one` were the worst and are gone since 2026-12-29.
 - **In release 0.39.0** (the owner, 2027-01-01, "Build the warning" and "Make the release"), Drover's alone: **Drover warns of a unit that uses far more processors than its lanes**
   (`spec/running.md` section 4). What was found before it, and in which jobs, is in `topics/brake.md` section 12.
-  The session's choices in it are in `topics/owner-decisions.md`, not answered. The sessions told of the release had their own project's figures with it.
+  The session's choices in it stand (the owner, 2027-01-01, "They stand"; `topics/owner-decisions.md`). The sessions told of the release had their own project's figures with it.
 - **Two notes to projects, at the owner's word on 2027-01-01, the first answered:** to tbIDEAutomation-10, that some four of the six minutes of each conformance run are, by its code and its logs, a 10 s timer
   that each of its 24 test files leaves running (`stopIde`), and not to split the run before that is mended. It says the same day that it is mended (its commit `e713b0f`): each of the two units takes 102 s where it took about 360, by its account. To PELoader-10, that `win-live/inherit_pipe` had hung for over an hour in J-14614: the job
   was stopped at 13:35, and why it hung is not known here. It hung under 0.37.0, an hour before the swap to 0.38.0.
