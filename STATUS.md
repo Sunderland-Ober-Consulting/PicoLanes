@@ -61,7 +61,7 @@ owner's decisions in `topics/owner-decisions.md`.
   Warden has it. Not tried with a real IDE or compiler. It was tagged by hand with no complete check
   ("Tag it as it is"; the tag's message says what was run); the check of 0.42.0, whose tree has it, was complete and passed.
 - **Built, and not released: version 0.44** (the owner, 2027-01-01; `topics/broker.md` section 6): the shared service `tbbroker` is gone, and a job file that declares it is refused; Warden takes leases from any
-  broker that serves the pipe; `lookout/trial.py` has its desktop through Drover. The tree names release 0.44.0 and **there is no tag yet.** **Waits for the owner:** the broker's range of ports, 7100 to 7599 proposed.
+  broker that serves the pipe; `lookout/trial.py` has its desktop through Drover. The tree names release 0.44.0 and **there is no tag yet.** The broker's ports are 7100 to 7599 in it, and 48000 to 48199 in the one that runs until it is started anew.
   The projects are to be told that the service goes, as it stops their job files at the new pin.
 - **To look at after some days of 0.43.0 and the Python broker** (both since 2027-01-01 20:27): how the projects' clients do on it, which none had been tried on; `FAULT` in
   `%LOCALAPPDATA%\tbbroker\tbbroker.log`, which a session reads from outside the app, since inside it sees the app's own old copy. A job of two processes with `"desktop": true` ran on it that evening, each on its own desktop.
@@ -75,7 +75,7 @@ owner's decisions in `topics/owner-decisions.md`.
   `for` and the form of several ports stand ("They stand"). **Not read by the owner:** the session's choices in slices 2 to 7, listed in that file's section 5.
   How a compiler is told its ports is the owner's.
   The broker goes on giving desktops, slots and ports by its own protocol, until everything uses Drover (the owner).
-  **Not decided:** the broker's range of ports; where the twinBASIC sources go, which tblaunch compiles in.
+  **Not decided:** where the twinBASIC sources go, which tblaunch compiles in.
 - **In release 0.40.0** (the owner, 2027-01-01, "Build it" and "Make the release"), Drover's alone: **a plain process's unit has its peak memory in `result.json`** (`spec/running.md` section 4),
   `peak_process` and `peak_tree`, in bytes. A project no file here names asked for it. Of the session's own choice: the names, bytes,
   the largest of a unit's tries, each put to the owner before "Build it". Not yet read by the owner: the text of section 4 on committed memory, and the lines in `spec/limits.md` and `spec/README.md`.

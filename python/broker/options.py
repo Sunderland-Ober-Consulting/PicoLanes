@@ -23,7 +23,9 @@ def options(args):
         "--pipe": usual_pipe(),
         "--prefix": "tbpool-",
         "--max": "32",
-        "--ports": "48000-48199",
+        # Below what Windows lends to outgoing connections, which may begin at 10081, and beside
+        # Warden's own 7700-7999 (lanebase/ports.py; the owner, 2027-01-01).
+        "--ports": "7100-7599",
         "--log": os.path.join(home, "tbbroker", "tbbroker.log"),
     }
     verb = None
@@ -51,7 +53,7 @@ def options(args):
     ports = got["--ports"]
     got["--ports"] = None if ports == "none" else span_of(ports)
     if ports != "none" and got["--ports"] is None:
-        raise Usage("--ports takes a range from 1024 to 65535, such as 48000-48199, or none")
+        raise Usage("--ports takes a range from 1024 to 65535, such as 7100-7599, or none")
     # Whole, since the broker that `start` starts has another current folder.
     got["--log"] = "" if got["--log"] == "none" else os.path.abspath(got["--log"])
     return dict(got, verb=verb or "start")

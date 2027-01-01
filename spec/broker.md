@@ -113,7 +113,7 @@ A program that takes leases on behalf of other processes, as Warden does, says a
 
 | Member | What it is |
 |---|---|
-| `broker` | `pid`, `protocol`, `version`, `pipe` (its whole name), `prefix`, `max`, `ports` (`"48000-48199"`, or `""` for none), `started`, `log` (a path, or `""`) |
+| `broker` | `pid`, `protocol`, `version`, `pipe` (its whole name), `prefix`, `max`, `ports` (`"7100-7599"`, or `""` for none), `started`, `log` (a path, or `""`) |
 | `connections` | For each, `connection` (its number), `pid`, `client` (its name from `hello`, or `""`) |
 | `slots` | For each slot whose desktop is made, `slot`, `desktop`, `state` (`free`, `leased` or `dirty`), `lease` (0 if none), `windows`, how many top-level windows are on it now |
 | `leases` | For each, `lease`, `slot`, `desktop`, `port`, `tag`, `client` (the process that took it), `connected` (whether its connection, or the process it was taken for, still keeps it), `holds` (the held process ids), `taken`; `ports`, a list, and `keeper`, a name or `""` (new) |
@@ -135,7 +135,7 @@ tbbroker --serve [options]   be the broker; what `start` runs
 | `--pipe` | The pipe, with or without `\\.\pipe\` before it | `\\.\pipe\tbbroker-<USERNAME>` |
 | `--prefix` | What the desktops' names begin with. No backslash in it | `tbpool-` |
 | `--max` | The most slots, 1 to 256 | 32 |
-| `--ports` | The range for ports, first and last, within 1024 to 65535; or `none` | `48000-48199` |
+| `--ports` | The range for ports, first and last, within 1024 to 65535; or `none` | `7100-7599` |
 | `--log` | The log file, or `none`. It becomes `.1` at 1 MB | `%LOCALAPPDATA%\tbbroker\tbbroker.log` |
 
 | Exit code | When |

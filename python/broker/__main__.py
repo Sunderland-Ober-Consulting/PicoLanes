@@ -8,7 +8,7 @@
     --pipe NAME      the pipe, with or without \\\\.\\pipe\\ before it (tbbroker-<user name>)
     --prefix TEXT    what the desktops' names begin with (tbpool-)
     --max N          the most slots, 1 to 256 (32)
-    --ports A-B      the range for ports, or none (48000-48199)
+    --ports A-B      the range for ports, or none (7100-7599)
     --log FILE       the log, or none (%LOCALAPPDATA%\\tbbroker\\tbbroker.log)
 
 Exit codes: 0 done; 1 it could not be started, or did not answer; 2 a mistake in the command line;

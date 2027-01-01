@@ -15,6 +15,7 @@ from broker.log import Log  # noqa: E402
 from broker.options import Usage, options, words_of  # noqa: E402
 from broker.pool import Pool  # noqa: E402
 from broker.request import Request  # noqa: E402
+from lanebase import ports  # noqa: E402
 from tests.test_broker_pool import Machine  # noqa: E402
 
 
@@ -138,7 +139,9 @@ class TheRest(unittest.TestCase):
         self.assertEqual(got["--pipe"], "\\\\.\\pipe\\x")
         self.assertEqual((got["--ports"], got["--log"], got["--max"]), (None, "", 256))
         self.assertEqual(options(["--pipe", "\\\\.\\pipe\\y"])["--pipe"], "\\\\.\\pipe\\y")
-        self.assertEqual(options([])["--ports"], (48000, 48199))
+        self.assertEqual(options([])["--ports"], (7100, 7599))
+        low, high = ports.DEFAULT  # Warden's: no port is in both ranges
+        self.assertFalse(low <= 7599 and 7100 <= high)
         self.assertEqual([options(x)["verb"] for x in ([], ["stop"])], ["start", "stop"])
         for args in ([], ["--ports", "none", "--log", "none"], ["--max", "7", "--log", "here.log"]):
             got = options(args)  # what `start` passes on means the same again

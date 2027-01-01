@@ -180,7 +180,7 @@ tested on the set clock (`test_drover_clock.Desktops`) and with a real Warden an
 - **A run alone** asks by the same code as Warden, `warden/brokerage.py`, in its own process.
 - **Not tried:** a desktop's lease through a real swap of Wardens (what Drover says then is tested, `test_drover.Moves`); a real IDE on one; the `{slot}` of a process with a `follows` or a ninja build.
 
-**What is left:** the broker's range of ports (section 6), and where the twinBASIC sources go.
+**What is left:** where the twinBASIC sources go.
 
 Of slice 1:
 
@@ -230,6 +230,6 @@ fine. Ours basically is there to fill a gap for projects that don't use tB". **B
 **The service `tbbroker` is removed** (the same day: "The service should be removed I think. That will force the projects that use newest PicoLanes to update, and I do want that"), with its `hold.py` and the copy of
 `tbbroker.exe`. Drover refuses a job file that still declares it and says what to do. A project on an older pin has its own copy, and is as before. **`lookout/trial.py` has its desktop through Drover.**
 
-**The ports: 48000 to 48199 lie in what Windows lends here,** from 10081 up to 65535, though none was in use on 2027-01-01. **Proposed, and the owner's to say: 7100 to 7599.** It is below that, 500 ports in place of
+**The ports are 7100 to 7599** (the owner, 2027-01-01, "Yes, 7100 to 7599"), and were 48000 to 48199, which lie in what Windows lends here, from 10081 up to 65535. The range is below that, 500 ports in place of
 200 (32 leases of 6 want 192), just below Warden's 7700 to 7999, with no listener and no exclusion of Windows' in it that day, and with none of the ports to which Chromium refuses a
 WebSocket (6000, 6566, 6665 to 6669, 6679, 6697 and 10080 are the near ones, by memory and not looked up). A port in use is passed over in any case, as 7474 would be where a Neo4j runs.
