@@ -9,7 +9,7 @@ owner's decisions in `topics/owner-decisions.md`.
 
 - **The spec is at version 0.37; the newest release is `spec-0.37.0`.** `spec/CHANGES.md` says
   which release of Warden each feature needs. `git log spec-0.37.0..` lists what is committed since.
-- **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: every tag up to `spec-0.36.0`, and `main` at `171acb7`. **Not pushed: the tag `spec-0.37.0`** and its commit, `e06fb6f`.
+- **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: every tag up to `spec-0.37.0`, and `main` at `a5b3e58`.
   `git log origin/main..` lists what is not pushed.
 - **The machine's Warden runs 0.37.0** (process 52696, since 2027-01-01 02:36, by itself once a run found 0.36.0 idle).
   0.35.0 and 0.36.0 are there too, the last three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`). The history as it was before 0.34.2 is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
