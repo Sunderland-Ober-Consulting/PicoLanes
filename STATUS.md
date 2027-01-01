@@ -11,11 +11,11 @@ owner's decisions in `topics/owner-decisions.md`.
   which release of Warden each feature needs. `git log spec-0.42.0..` lists what is committed since.
 - **Pushed by the owner,** as read with `git ls-remote` on 2027-01-01: every tag up to `spec-0.40.0`, and `main` at `2236410`.
   `git log origin/main..` lists what is not pushed.
-- **The machine's Warden runs 0.41.0** (process 28388, since 2027-01-01 16:28, by a run that found 0.40.0 idle), so a process that asks for ports is given them, and it serves the jobs evenly by its settings file ("In hand").
-  **0.42.0 is installed and does not run yet:** the next run that finds Warden idle replaces it, or `--replace` at the owner's word; until then a new job is served first for its first 30 lane-seconds. 0.40.0 is there too, the last three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`). The history as it was before 0.34.2 is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
+- **The machine's Warden runs 0.42.0** (process 47024, since 2027-01-01 17:04, by `--replace` under one job; the owner, "Switch it now"). It serves the jobs evenly and with no `boost`, and gives ports to a process that asks.
+  0.40.0 and 0.41.0 are there too, the last three kept (`bin\warden.cmd --installed`; `topics/installed-warden.md`). The history as it was before 0.34.2 is `history-before-0.34.2.db` beside `history.db` (187 MB, checked): to be
   deleted at the owner's word, once 0.34.2 or later has run for some days. Warden has the defaults for what its settings do not name: the
   brake (14, 13 and 2 s) and `wall`, 2 hours. A swap under running jobs is `bin\warden.cmd --replace`, each use the
-  owner's word (`topics/replace-under-jobs.md`): done eighteen times to 2027-01-01, with up to twelve
+  owner's word (`topics/replace-under-jobs.md`): done nineteen times to 2027-01-01, with up to twelve
   jobs, in 1.2 to 3.1 s but for the one to 0.38.0, 4.1 s, whose first start gives the history a column, and the one to 0.34.1, 4.6 s; why was not looked into, and the next was quick again.
 - **Where the projects' pins stand,** read in their last commits on 2027-01-01 after 0.39.0 was pushed, none moved to it yet: `spec-0.37.0` in stride, tbIDEAutomation (`ext/PicoLanes`), twinBASIC-documentation and z80js; `spec-0.34.3` in
   PELoader, whose checkout has 0.35.0, and in tbLauncher; `spec-0.29.2` in VideoCreator and tbSkiaSVGInterop. Each has GitHub's URL for its submodule, so it gets a tag only once the owner has
