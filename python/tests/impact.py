@@ -40,7 +40,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PYTHON = os.path.dirname(HERE)
 ROOT = os.path.dirname(PYTHON)
 MAP = "impact.json"  # in bootstrap/
-CODE = ("python/warden/", "python/drover/", "python/lanebase/", "python/tests/")
+CODE = (
+    "python/warden/",
+    "python/drover/",
+    "python/broker/",
+    "python/lanebase/",
+    "python/tests/",
+)
 # The tests run whatever has changed: they take no time, and hold the whole tree.
 ALWAYS = ("test_style.*", "test_release.*")
 # Files outside the map: the tests they pick, or None for the whole suite. The first that fits.

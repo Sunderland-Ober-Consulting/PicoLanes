@@ -1,7 +1,7 @@
 # The broker in Python
 
 tbbroker, the broker of private desktops, slots and ports, becomes a Python program of this
-repository. What it is today is in [tbbroker.md](tbbroker.md). **Its first slice is built, the contract and its tests (section 5); nothing that runs is.** Section 1
+repository. What it is today is in [tbbroker.md](tbbroker.md). **Its first two slices are built, the contract with its tests and the pool (section 5); there is no program to run yet.** Section 1
 is the owner's (2027-01-01, `owner-decisions.md`, "Services"), and so are four points of section 3, marked
 *confirmed*; the rest is the session's proposal.
 
@@ -18,7 +18,7 @@ is the owner's (2027-01-01, `owner-decisions.md`, "Services"), and so are four p
 | Slice | What | Where |
 |---|---|---|
 | 1. Contract, *built* | The protocol as the docs repository's `WIP.Broker.md` has it, and its 14 tests, run first against `tbbroker.exe` and then against the new broker | `spec/`, `python/tests/` |
-| 2. Pool | Slots, leases, held processes, the queue, dirty desktops. It calls nothing of Windows, so it is tested on a virtual clock | `python/broker/` |
+| 2. Pool, *built* | Slots, leases, held processes, the queue, dirty desktops. It calls nothing of Windows, so it is tested on a virtual clock | `python/broker/` |
 | 3. Windows' calls | Make and open a desktop, count its windows. Process handles and the check of a port are there | `python/lanebase/` |
 | 4. Pipe server | One JSON object a line, in byte mode. Warden's connections are framed as messages and do not serve for it | `python/broker/` |
 | 5. Command and start | `start`, `status`, `stop`; an installed copy, as Warden has; a start outside the app's job through WMI | `python/broker/`, `warden/install.py`, `warden/outside.py` |
@@ -109,7 +109,19 @@ Windows lends to outgoing connections, from 10081 up: a wider range below that i
 
 **Slice 1 is built** (the owner, 2027-01-01, "Start slice 1"): `spec/broker.md` has the protocol, and `python/tests/test_broker.py` holds
 `services/tbbroker/tbbroker.exe` to it, each test with a broker on a pipe and with desktop names of its own, so that the owner's is never touched.
-**Slice 2, the pool, is next.** The new broker is held to the same tests by a class of `Contract` with its own `command`.
+The new broker is held to the same tests by a class of `Contract` with its own `command`.
+
+**Slice 2 is built** (the owner, 2027-01-01, "Start slice 2"): `python/broker/pool.py`, tested by `python/tests/test_broker_pool.py` on a machine and a clock
+that the test sets, and by 200 random schedules. Each of ten faults put into it on a copy was caught. **Slice 3, Windows' calls, is next.**
+
+- **The pool asks a `machine`** for all that is Windows': seven calls, listed at the head of `pool.py`. Slice 3 is that class, real.
+- **It has no time of its own:** slice 4 calls `tick` four times a second and sends the answers it returns to those that waited.
+- **Who keeps a lease is an `owner`,** which the pool only compares: a connection now, and the name of a `keeper` once slice 6 has it. Neither `keeper` and `for`
+  nor several ports for a lease are in it yet: the form of both is the session's and not read by the owner.
+- **It behaves as the twinBASIC one does,** the gap before a tick too: a slot let go is given to those that wait at the next tick, up to 250 ms later, and
+  a lease without `wait` that comes between takes it.
+
+Of slice 1:
 
 - **The tests are the docs repository's 14, less one of its Node client, and three more,** 16 in all: whom `hello` and `status` name, the `id` as it was written,
   and a line too long. The one of a full broker also has the order of those that wait and which code comes first.
