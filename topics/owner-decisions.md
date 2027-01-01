@@ -898,7 +898,7 @@ accident, add one line "replaces the choice of DATE to ...".
   expose the slot number and tcp port(s)." **Several ports for one lease, and for one copy of a process, are needed** (the
   same day): "tB needs several ports for each compiler, since the ide<->compiler communications are websockets over tcp." **A process asks for them in Droverish, while it
   runs** (the same day): "As long as a process talking droverish can ask for `n` ports and get a result back, I'll handle
-  it from there." **That is built before the broker** ("Build it first"). **The broker goes on giving its three services,
+  it from there." **That is built before the broker** ("Build it first"), **with 32 ports at most for one request** ("The compiler uses <10"). **The broker goes on giving its three services,
   desktops, slots and ports, by its own protocol** (the same day): "the broker still has to work with legacy applications
   that speak its protocol ... In the long run, the broker protocol will be retired as everything uses drover. But that will take
   some time still."

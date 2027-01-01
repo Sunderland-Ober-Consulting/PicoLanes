@@ -1032,7 +1032,7 @@ class AskedPorts(Case):
         out = self.go(Script(["a", "b"], says=says), warden=False)
         got = self.answers(out)
         self.assertEqual(sorted(got), [1, 2])  # one with no `id` cannot be
-        self.assertIn("a whole number from 1 to 1000, not 0", got[1]["why"])
+        self.assertIn("a whole number from 1 to 32, not 0", got[1]["why"])
         self.assertEqual(got[2]["why"], "unit b is not running there")
         self.assertEqual(len(out.record["warnings"]), 2, out.record["warnings"])
 

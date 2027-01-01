@@ -65,7 +65,8 @@ They stand (the owner, 2026-12-13, `owner-decisions.md`, "The session's choices 
 - Warden's state does not show a job's ports.
 
 **Of release 0.41.0, put to the owner before "Build it first":** the form of the lines, all or none with no waiting, until the unit's
-`done` or the copy's end, from Warden's range. **Not seen by the owner yet:** the most for one line, 1000; that `try` takes a
+`done` or the copy's end, from Warden's range. The most for one line is 32 (the owner, the same day; the session had 1000).
+**Shown to the owner and not remarked on:** that `try` takes a
 wrong `ports` line for an error and a run warns of it; the names `keep` and `NoPorts` in the modules, and that too few ports raise there.
 
 ## 3. Open

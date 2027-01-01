@@ -57,7 +57,7 @@ owner's decisions in `topics/owner-decisions.md`.
 
 - **Built, and not released: a process asks for `n` ports in Droverish while it runs** (the owner, 2027-01-01, "Build it first"; `spec/droverish.md` section 4d,
   `topics/ports.md` section 1a), Drover's, Warden's and both modules'. The tree names release 0.41.0 already, since a process goes by the version to know whether it is answered; **there is no tag
-  `spec-0.41.0` yet.** Its check has whole runs, so it waits for the owner's word, and the machine's Warden gives such ports once it is of that release. The session's choices not seen by the owner are in `topics/ports.md` section 2.
+  `spec-0.41.0` yet.** Its check has whole runs, so it waits for the owner's word, and the machine's Warden gives such ports once it is of that release. The session's choices in it are in `topics/ports.md` section 2.
 - **tbbroker becomes a Python program of this repository** (the owner, 2027-01-01; `topics/broker.md`): a process of its own, with its own
   protocol, and Warden offers the same brokerage in its messages. Nothing is built. **Not yet read by the owner:** that file's text. The four choices of its
   section 3 that were put to the owner stand ("I confirm your 4 choices"); the order of the slices and the names of the messages were shown and not remarked on.

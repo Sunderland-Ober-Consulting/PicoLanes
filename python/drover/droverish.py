@@ -35,7 +35,7 @@ UNIT = {
 # How a unit's work stands to everything else on the machine (since version 0.17): `batch`, below
 # normal priority, or `timing`, above it, on a limited number of lanes over all jobs.
 PRIORITIES = ("batch", "timing")
-MOST_PORTS = 1000  # that one `ports` line may ask for
+MOST_PORTS = 32  # that one `ports` line may ask for
 
 
 def parse(line):

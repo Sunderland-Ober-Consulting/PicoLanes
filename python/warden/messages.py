@@ -339,8 +339,8 @@ def _sated(msg):
 def _ports(msg):
     if not _key(msg.get("a")):
         return "`a` is a whole number, not %s" % _shown(msg.get("a"))
-    if not (_whole(msg.get("n"), 1) and msg["n"] <= 1000):
-        return "`n` is how many ports, 1 to 1000, not %s" % _shown(msg.get("n"))
+    if not (_whole(msg.get("n"), 1) and msg["n"] <= 32):
+        return "`n` is how many ports, 1 to 32, not %s" % _shown(msg.get("n"))
     return None
 
 

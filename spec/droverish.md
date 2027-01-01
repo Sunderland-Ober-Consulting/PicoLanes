@@ -260,7 +260,7 @@ one port for its whole run has it with no asking by `"port": true` (job-file.md 
 ```
 
 - **The first line is the process's. Drover answers on its standard input** with one of the other two.
-  `ports` is a whole number from 1 to 1000. `id`, a string or a whole number, comes back as it was sent,
+  `ports` is a whole number from 1 to 32. `id`, a string or a whole number, comes back as it was sent,
   and tells the answers of several requests apart: an answer may come between `run` lines, and after
   that of a later request. So a process that waits for one goes on reading its standard input.
 - **All or none,** and at once: nothing waits for a port to come free. They need not be consecutive.

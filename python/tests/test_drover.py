@@ -142,7 +142,7 @@ class Process(unittest.TestCase):
         "    for port in got:\n"
         "        held.append(socket.socket()); held[-1].bind(('127.0.0.1', port))\n"
         "    for s in held: s.close()\n"
-        "    try: unit.ports(1001)\n"
+        "    try: unit.ports(33)\n"
         "    except NoPorts as e: unit.case(str(e))\n"
         "    return 'pass', json.dumps(got)\n"
         "sys.exit(serve(['a', 'b', 'c'], run, slots=int(sys.argv[1])))\n"
@@ -162,8 +162,8 @@ class Process(unittest.TestCase):
                 self.assertEqual(len(set(kept)), 3, got)  # each for as long as the process runs
                 # `try` refuses the line that asks for too many, and the unit is told.
                 self.assertEqual(len(rep.errors), 3, rep.errors)
-                self.assertIn("a whole number from 1 to 1000, not 1001", rep.errors[0])
-                self.assertIn("not 1001", rep.results[0]["cases"][0]["name"])
+                self.assertIn("a whole number from 1 to 32, not 33", rep.errors[0])
+                self.assertIn("not 33", rep.results[0]["cases"][0]["name"])
 
     def test_a_unit_that_cannot_be_given_ports_is_told_why(self):
         from unittest import mock
@@ -604,10 +604,10 @@ class Reader(unittest.TestCase):
         self.assertEqual(d.read({"listed": 1}), d.Listed(None, ("`listed` is not true",)))
         self.assertEqual(d.read({"log": "a", "text": "x"}), d.Log("a", "x"))
         self.assertEqual(d.read({"ports": 6, "id": 1, "unit": "a"}), d.Ports(6, 1, "a"))
-        self.assertEqual(d.read({"ports": 1000, "id": "x"}), d.Ports(1000, "x"))
+        self.assertEqual(d.read({"ports": 32, "id": "x"}), d.Ports(32, "x"))
         for wrong in (
             {"ports": 0, "id": 1},
-            {"ports": 1001, "id": 1},
+            {"ports": 33, "id": 1},
             {"ports": True, "id": 1},
             {"ports": "6", "id": 1},
             {"ports": 6},

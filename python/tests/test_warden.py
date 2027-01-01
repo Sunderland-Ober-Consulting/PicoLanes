@@ -691,12 +691,12 @@ class AskedPorts(WardenCase):
     def test_a_message_that_warden_cannot_use_is_told_so(self):
         from warden.messages import problem
 
-        self.assertIsNone(problem({"t": "ports", "a": 1, "n": 1000}))
+        self.assertIsNone(problem({"t": "ports", "a": 1, "n": 32}))
         self.assertIsNone(problem({"t": "ports_back", "ports": [7700]}))
         for wrong in (
             {"t": "ports", "n": 1},
             {"t": "ports", "a": 1, "n": 0},
-            {"t": "ports", "a": 1, "n": 1001},
+            {"t": "ports", "a": 1, "n": 33},
             {"t": "ports", "a": 1, "n": "6"},
             {"t": "ports_back"},
             {"t": "ports_back", "ports": 7700},
