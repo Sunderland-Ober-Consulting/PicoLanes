@@ -212,6 +212,13 @@ alone at a width of 4, the whole of it a unit of four lanes under the machine's 
 
 These builds are short, a minute at most. A long one was not tried.
 
-## 6. Not yet put
+## 6. Decided and not built: where a run goes alone
+
+The owner, 2027-01-01 (`owner-decisions.md`, "Making PicoLanes public"): alone by force on Linux CI and inside WSL, and nowhere else, with a short note where `--alone` was not given; a Mac is to have
+Warden, and any other Linux is as a Mac. **Today every system but Windows goes alone** (`supported.WARDEN`). A Drover started inside WSL has a width of its own, beside the budget of the
+Windows Warden, which sees it only as load. To keep one within the budget, it is run as a unit of N lanes of a Windows job, with `--width N`. A process with `"host": "wsl"` in a job run on Windows
+is under Warden as any other.
+
+## 7. Not yet put
 
 - What `host: "wsl"` means on Linux (such a job file is refused); a service's `ready.pipe` there.

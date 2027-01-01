@@ -107,6 +107,8 @@ PicoLanes is in [bootstrap.md](bootstrap.md).
 - **Several parts at once, each on a copy of its own:** the tests' job holds its tree, so two runs of one tree follow each other. Copies of the
   working tree in the scratchpad (`git ls-files`, and the new files) with `--tree` run side by side, and the checkout can be edited meanwhile. A run
   with `--tree` adds no line to `runs.csv`.
+- **A test whose made-up process says it used seconds of CPU time in no time gets Drover's warning** of a unit far beyond its lanes, since release 0.39.0: one that compares all the
+  warnings of a run leaves it out (`test_drover.Run.but_beyond`). On the set clock it comes from 5 s of CPU time and 1.5 times the lanes.
 - **`--only` knows `*` and `?` alone** (`drover/match.py`): `[!R]*` fits nothing, is only warned of, and the run passes without those tests. Read
   the warnings and how many tests have run; `--exclude` leaves some out.
 - **The tests need `markdown-it-py` and `ruff`,** pinned in `python/tests/requirements.txt`, and nothing

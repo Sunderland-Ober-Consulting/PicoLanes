@@ -250,5 +250,12 @@ seven days before, and the 8,357 snapshots since 2026-12-29 20:10, 24.8 h with t
 - **Little sign of processes that get away from Drover:** `node.exe` of no owner had 0.08.
 - **Not known:** 40 lane-hours of units whose CPU time was not measured, over half of them the docs site's `gates` and `package-tests`.
 
+**To measure it again,** from `history.db` opened read-only (`file:...?mode=ro`), some seconds for a week:
+
+- **By unit:** a row of `held` with `kind` 0 is a unit's run. Its `cpu` against `w` times (`ended` - `began`), and to that the lanes lent to a build: the rows of `kind` 1 with the
+  same `job` and `unit`, for the time they overlap the run. A row with `cpu` null was not measured.
+- **By snapshot:** `cause.what` is JSON compressed by zlib (`spec/monitor.md` section 8e). For each job in it, the `busy` of its processes against the lanes its rows of `held` had over the same `secs`;
+  a snapshot counts until the next, 30 s at the most. A job's `id` there is that of the table `job`.
+
 **Built, in release 0.39.0:** Drover's warning (`spec/running.md` section 4; `drover/cputime.py`, `beyond`). It does not lessen the work; a unit that claims what it uses has no
 other started on the same processors.

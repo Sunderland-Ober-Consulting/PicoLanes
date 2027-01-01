@@ -17,16 +17,14 @@ owner's decisions in `topics/owner-decisions.md`.
   brake (14, 13 and 2 s) and `wall`, 2 hours. A swap under running jobs is `bin\warden.cmd --replace`, each use the
   owner's word (`topics/replace-under-jobs.md`): done seventeen times to 2027-01-01, with up to twelve
   jobs, in 1.2 to 3.1 s but for the one to 0.38.0, 4.1 s, whose first start gives the history a column, and the one to 0.34.1, 4.6 s; why was not looked into, and the next was quick again.
-- **Where the projects' pins stand,** read in their last commits on 2027-01-01 at 13:36: `spec-0.37.0` in stride, tbIDEAutomation (`ext/PicoLanes`), twinBASIC-documentation and z80js; `spec-0.34.3` in
+- **Where the projects' pins stand,** read in their last commits on 2027-01-01 after 0.39.0 was pushed, none moved to it yet: `spec-0.37.0` in stride, tbIDEAutomation (`ext/PicoLanes`), twinBASIC-documentation and z80js; `spec-0.34.3` in
   PELoader, whose checkout has 0.35.0, and in tbLauncher; `spec-0.29.2` in VideoCreator and tbSkiaSVGInterop. Each has GitHub's URL for its submodule, so it gets a tag only once the owner has
   pushed it. Moving a pin is each project's, at the owner's word there.
-- **What the projects were told:** of 0.39.0 on 2027-01-01, with the word that its tag is not on GitHub yet (it is since; the owner tells the sessions of that: "I'll let other sessions know myself"): PELoader-10, tbLauncher-10, tbIDEAutomation-10, z80js-11, z80js-10 and one project no file here names.
-  stride-42 and the other unnamed one had no session open, and are the owner's to tell. tbdocs-12 was not told of it (the owner, "Not this time"). Nothing of 0.38.0, which is Warden's alone, but the rule for names in it (below); of 0.37.0 on 2027-01-01, with the word that its tag is not on GitHub yet, as of 0.36.0 and of its push before: stride-42, PELoader-10, tbLauncher-10,
-  tbIDEAutomation-10, z80js-11, z80js-10 and two projects no file here names. These are told of each release that is not Warden's
-  alone. Whether their being told of a push too is wanted each time is asked: the owner said yes for 0.34.2, 0.34.3, 0.35.0 and 0.36.0, no for 0.34.1 and 0.37.0.
-  Of stride's two sessions stride-42 alone is told (the owner, 2027-01-01), and not stride-10.
-  tbdocs-11, open since 2027-01-01, was told that 0.37.0 is the newest, with the rule for names, and passed it on to tbdocs-12: whether it is told of each release from now on is not asked. tbSkiaSVGInterop and VideoCreator
-  had no session open since 0.29.5.
+- **What the projects were told.** Each release that is not Warden's alone is told to stride-42 (and not stride-10), PELoader-10, tbLauncher-10, tbIDEAutomation-10, z80js-11,
+  z80js-10 and two projects no file here names. **Of 0.39.0** on 2027-01-01 those with a session open were told, all but stride-42 and one of the unnamed, with the word that its tag was not on GitHub yet.
+  It is there since, and **the owner tells the sessions of that, and the rest of them** ("I'll let other sessions know myself"): nothing is left to send. tbdocs-12 was not told ("Not this time"); tbdocs-11 had been
+  told that 0.37.0 is the newest. Whether the docs site is told of each release is not decided: ask each time. Of 0.38.0, Warden's alone, they were told only the rule for names ("In hand").
+  Whether they are told of a push too is asked each time: yes for 0.34.2, 0.34.3, 0.35.0 and 0.36.0, no for 0.34.1 and 0.37.0. tbSkiaSVGInterop and VideoCreator had no session open since 0.29.5.
   Whether a notice was read is not known, and a session's name passes to a new one as it is cleared, so a notice is written
   to stand on its own.
 - **The reviews of 0.17.2, 0.21.2 and 0.29.0 are worked through,** every finding mended, dropped or decided (`topics/review-0.17.2.md`,
@@ -41,15 +39,17 @@ owner's decisions in `topics/owner-decisions.md`.
    `python/tests/runs.csv` changed and not committed holds the lines of runs since the last
    commit: commit it (below, "In hand").
 2. **Then ask the owner what comes next: no work is under way,** and nothing is half done. Due, or waited for:
-   - **about 2027-01-08, whether runs end sooner** since the job with the least left is served first ("In hand"; `topics/long-jobs.md`, its end, has the two commands and the figures before). It only reads the history;
+   - **about 2027-01-08, whether runs end sooner** since the job with the least left is served first ("In hand"; `topics/long-jobs.md`, its end, has the two commands and the figures before). It only reads the history. tbIDEAutomation's conformance runs are much shorter since that day for a reason of their own ("In hand"), so leave them out;
+   - **once projects pin 0.39.0, which units its warning names,** and whether those that `topics/brake.md` section 12 lists claim more or use less. How to measure it again is there;
    - **a word from PELoader-10,** if it comes, on a unit that hung ("In hand"). It need not answer.
 
-   What else could come is under "In hand" and "Open"; none is chosen. Held by the owner: a Linux Drover inside
+   What else could come is under "In hand" and "Open"; none is chosen. Named by the owner as later work: alone by force on Linux CI and in WSL ("Open").
+   Offered by the session and not taken up: a survey of the history for work that the projects' suites waste, as units that hold lanes and use little CPU time. Held by the owner: a Linux Drover inside
    WSL as a client of the Windows Warden ("Not now", 2026-12-29). Each mend has a test that fails on
    the code before, run on a copy (`topics/testing.md`). Work is started only at the owner's word.
 3. For work on Lookout, Warden's messages or the history, read `topics/lookout.md` (sections 3, 9
    and 10), `topics/monitor-api.md` (sections 3, 4a and 9), `topics/history-store.md` (section 8)
-   and `spec/monitor.md`; for the brake and what loads the machine, `topics/brake.md` (sections 8 and 9).
+   and `spec/monitor.md`; for the brake and what loads the machine, `topics/brake.md` (sections 8, 9 and 12).
 
 ## In hand
 
